@@ -1,1 +1,22 @@
-export {}
+export {
+  ExpiredError,
+  LacreError,
+  PaddingOverflowError,
+  TamperedError,
+  UnknownCodecError,
+  UnknownKeyError,
+  VersionError,
+} from './errors.js'
+export { Mode } from './lacre.model.js'
+export type {
+  Codec,
+  CodecRecord,
+  Decoded,
+  DecodedEntry,
+  DecodedMap,
+  DecodeOptions,
+  EncodeOptions,
+  KeyLookup,
+  Keyring,
+  KeyringConfig,
+} from './lacre.model.js'

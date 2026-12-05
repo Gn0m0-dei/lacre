@@ -7,4 +7,14 @@ export const LACRE = Object.freeze({
     version: 'lacre: unsupported token version',
     paddingOverflow: 'lacre: payload larger than the largest padding bucket',
   }),
+  base64url: Object.freeze({
+    alphabet: /^[A-Za-z0-9_-]*$/,
+    trailingPadding: /=+$/,
+    blockLength: 4,
+    invalidRemainder: 1,
+    standardPlus: '+',
+    standardSlash: '/',
+    urlMinus: '-',
+    urlUnderscore: '_',
+  }),
 })

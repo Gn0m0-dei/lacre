@@ -1,5 +1,5 @@
 import type { LacreError } from '#lacre/errors.js'
-import type { LacreErrorName } from '#lacre/lacre.model.js'
+import type { BucketSizes, LacreErrorName } from '#lacre/lacre.model.js'
 
 export interface ErrorCase {
   readonly create: (options: ErrorOptions) => LacreError
@@ -13,6 +13,9 @@ export enum VectorSource {
   PayloadCodecsSpec = 'payload-codecs spec',
   Leb128ByHand = 'LEB128 by hand',
   PayloadCodecsSpecIdentityRule = 'identity rule of payload-codecs spec',
+  TokenEnvelopeSpec = 'token-envelope spec',
+  Iso7816PaddingByHand = 'ISO/IEC 7816-4 padding by hand',
+  V1CorePlan = 'v1-core plan',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -118,10 +121,83 @@ export interface BytesFixtures {
   readonly maxPropertyMarginBytes: number
 }
 
+export interface BucketCase {
+  readonly source: VectorSource
+  readonly length: number
+  readonly bucket: number
+}
+
+export interface PaddingKnownAnswer {
+  readonly source: VectorSource
+  readonly payloadHex: string
+  readonly bucket: number
+  readonly paddedHex: string
+}
+
+export interface PaddingOverflowCase {
+  readonly source: VectorSource
+  readonly length: number
+}
+
+export interface PaddingRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly hex: string
+}
+
+export interface BucketNormalizationCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly pad: BucketSizes
+  readonly buckets: readonly number[]
+}
+
+export interface BucketRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly pad: BucketSizes
+}
+
+export interface PaddingOutcome {
+  readonly payloadHex?: string
+}
+
+export interface PaddingPropertyCase {
+  readonly buckets: readonly number[]
+  readonly payload: Uint8Array
+}
+
+export interface Iso7816Reference {
+  readonly marker: number
+  readonly markerHex: string
+  readonly zeroHex: string
+  readonly paddedHex: RegExp
+  readonly maxByte: number
+}
+
+export interface PaddingFixtures {
+  readonly buckets: readonly number[]
+  readonly bucketCases: readonly BucketCase[]
+  readonly knownAnswers: readonly PaddingKnownAnswer[]
+  readonly overflowCases: readonly PaddingOverflowCase[]
+  readonly invalidPaddings: readonly PaddingRejectionCase[]
+  readonly normalizationCases: readonly BucketNormalizationCase[]
+  readonly invalidBuckets: readonly BucketRejectionCase[]
+  readonly invalidBucketSizes: readonly number[]
+  readonly reference: Iso7816Reference
+  readonly maxPropertyBuckets: number
+  readonly maxPropertyBucketBytes: number
+  readonly duplicateProneBucketMax: number
+  readonly maxPropertyOverflowBytes: number
+  readonly maxPropertyPaddedBytes: number
+  readonly maxPropertyZeroBytes: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
   readonly hex: HexFixtures
   readonly idSet: IdSetFixtures
   readonly bytes: BytesFixtures
+  readonly padding: PaddingFixtures
 }

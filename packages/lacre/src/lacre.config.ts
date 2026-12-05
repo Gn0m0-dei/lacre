@@ -24,4 +24,5 @@ export const LACRE = Object.freeze({
     maxBytes: 8,
     maxId: Number.MAX_SAFE_INTEGER,
   }),
+  padding: Object.freeze({ marker: 0x80, markerLength: 1 }),
 })

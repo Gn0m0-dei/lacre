@@ -92,6 +92,8 @@ export interface Header {
   readonly expiresAt?: number
 }
 
+export type HeaderExpiry = Pick<Header, 'expiresAt'>
+
 export interface ParsedHeader extends Header {
   readonly length: number
 }

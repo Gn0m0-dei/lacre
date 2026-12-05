@@ -45,3 +45,29 @@ const result = await decode(token, {
 `result.value` is `[5, 12, 87]`, `result.codec` is `'favorites'` and `result.keyId` is `1`. The token is URL-safe text that only your keys can open, and it is bound to its mode and purpose: decoding it with another mode or purpose fails.
 
 A valid token only proves that your application issued it. Before using the ids, still check that they exist and that the current user may see them.
+
+## Expiry
+
+Pass `expiresIn`, a lifetime in seconds, to give a token an expiry. It is stored in the authenticated header, so it cannot be changed without breaking the token:
+
+```ts
+const token = await encode([5, 12, 87], {
+  codec: idSet,
+  mode: Mode.Seal,
+  keys,
+  purpose: 'favorites',
+  expiresIn: 7 * 24 * 60 * 60,
+})
+```
+
+`decode` reads the clock when it is called. It accepts the token up to the last millisecond of its expiry second, returns that second as `result.expiresAt` (a `Date`), and fails with `ExpiredError` after it. A token issued without `expiresIn` never expires and its result has no `expiresAt`. `expiresIn` must be a positive whole number of seconds whose expiry fits in 32-bit Unix time (February 2106); anything else throws a `RangeError`.
+
+When the servers that issue and open tokens have clocks that drift apart, pass `clockTolerance` to `decode`: a whole number of seconds, 0 by default, during which a token is still accepted after its expiry. A `clockTolerance` that is not a non-negative whole number of seconds throws a `RangeError`.
+
+Expiry also bounds the keyring. A retired key has to stay in the keyring while tokens issued under it can still be opened: without expiry that is forever, with expiry it is the longest lifetime you issue (plus the clock tolerance). If you rotate the active key every rotation period, the keyring holds at most
+
+```text
+live keys = (maximum link lifetime + clock tolerance) / rotation period + 1
+```
+
+keys, the division rounded up. Rotating every 30 days with links that live 90 days needs 4 keys with no clock tolerance and 5 with any tolerance; remove a key once the last token issued under it has expired and the clock tolerance has passed.

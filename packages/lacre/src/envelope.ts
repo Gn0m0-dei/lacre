@@ -9,7 +9,7 @@ import {
   sealBytes,
   subkeyInfo,
 } from './crypto.js'
-import { TamperedError, UnknownCodecError } from './errors.js'
+import { ExpiredError, TamperedError, UnknownCodecError } from './errors.js'
 import { packHeader, parseHeader } from './format.js'
 import { assertKeyId, resolveMasterKey } from './keyring.js'
 import { LACRE } from './lacre.config.js'
@@ -21,6 +21,7 @@ import {
   type DecodeOptions,
   type EncodeContext,
   type EncodeOptions,
+  type HeaderExpiry,
   Mode,
   type ParsedHeader,
   type Protection,
@@ -46,6 +47,36 @@ const assertCodecId = (codecId: number) => {
     codecId <= LACRE.format.maxCodecId
   if (!isValidCodecId) {
     throw new RangeError('lacre: codec ids must be integers from 1 to 255')
+  }
+}
+
+const lifetimeError = () =>
+  new RangeError('lacre: expiresIn must be a positive whole number of seconds within 32-bit time')
+
+const expiryFrom = (now: number, expiresIn: number) => {
+  const isValidLifetime = Number.isSafeInteger(expiresIn) && expiresIn > 0
+  if (!isValidLifetime) {
+    throw lifetimeError()
+  }
+  const expiresAt = now + expiresIn
+  const isValidExpiry =
+    Number.isSafeInteger(expiresAt) && expiresAt >= 0 && expiresAt <= LACRE.format.maxExpiry
+  if (!isValidExpiry) {
+    throw lifetimeError()
+  }
+  return expiresAt
+}
+
+const assertClockTolerance = (clockTolerance: number) => {
+  const isValidTolerance = Number.isSafeInteger(clockTolerance) && clockTolerance >= 0
+  if (!isValidTolerance) {
+    throw new RangeError('lacre: clockTolerance must be a non-negative whole number of seconds')
+  }
+}
+
+const assertNotExpired = (expiresAt: number, now: number, clockTolerance: number) => {
+  if (now > expiresAt + clockTolerance) {
+    throw new ExpiredError()
   }
 }
 
@@ -109,6 +140,9 @@ const decodeEntry = <Values, Name extends keyof Values>(
     codec: name,
     value: runCodec(codecs[name], payload),
     keyId: header.keyId,
+    ...(header.expiresAt == null
+      ? {}
+      : { expiresAt: new Date(header.expiresAt * LACRE.envelope.millisecondsPerSecond) }),
   }
   return entry
 }
@@ -118,15 +152,17 @@ export const encodeToken = async <Value>(
   options: EncodeOptions<Value>,
   context: EncodeContext,
 ) => {
-  const { codec, mode, keys, purpose } = options
+  const { codec, mode, keys, purpose, expiresIn } = options
   const { activeKeyId } = keys
   const { id: codecId } = codec
   const purposeBytes = encodePurpose(purpose)
+  const expiry: HeaderExpiry =
+    expiresIn == null ? {} : { expiresAt: expiryFrom(context.now, expiresIn) }
   assertKeyId(activeKeyId)
   assertCodecId(codecId)
   const body = ownPayload(codec.encode(value))
   const nonce = ownBytes(context.nonce)
-  const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: false })
+  const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: false, ...expiry })
   const masterKey = await resolveMasterKey(keys, activeKeyId)
   const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
   return toBase64Url(
@@ -134,10 +170,15 @@ export const encodeToken = async <Value>(
   )
 }
 
-export const decodeToken = async <Values>(token: string, options: DecodeOptions<Values>) => {
-  const { mode, keys, purpose } = options
+export const decodeToken = async <Values>(
+  token: string,
+  options: DecodeOptions<Values>,
+  now: number,
+) => {
+  const { mode, keys, purpose, clockTolerance = LACRE.envelope.defaultClockTolerance } = options
   const codecs = { ...options.codecs }
   const purposeBytes = encodePurpose(purpose)
+  assertClockTolerance(clockTolerance)
   const bytes = fromBase64Url(token)
   const header = parseHeader(bytes, mode)
   const masterKey = await resolveMasterKey(keys, header.keyId)
@@ -147,6 +188,9 @@ export const decodeToken = async <Values>(token: string, options: DecodeOptions<
     bytes.subarray(0, header.length),
     bytes.subarray(header.length),
   )
+  if (header.expiresAt != null) {
+    assertNotExpired(header.expiresAt, now, clockTolerance)
+  }
   return decodeEntry(codecs, findCodecName(codecs, header.codecId), body, header)
 }
 
@@ -158,4 +202,4 @@ export const encode = <Value>(value: Value, options: EncodeOptions<Value>): Prom
 export const decode = <Values>(
   token: string,
   options: DecodeOptions<Values>,
-): Promise<Decoded<Values>> => decodeToken(token, options)
+): Promise<Decoded<Values>> => decodeToken(token, options, nowInSeconds())

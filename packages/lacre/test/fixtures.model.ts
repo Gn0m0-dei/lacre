@@ -40,6 +40,8 @@ export enum VectorSource {
   WebCryptoSpec = 'W3C Web Cryptography API',
   KeyManagementSpec = 'key-management spec',
   TokenBytesByHand = 'token bytes by hand',
+  UnixTimeByHand = 'Unix time by hand',
+  Ecma262SafeIntegers = 'ECMA-262 safe integers',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -641,6 +643,101 @@ export interface TokensFixtures {
   readonly reference: TokensReference
 }
 
+export enum ExpiryBoundary {
+  DecodedAtLimit = 'decoded at expiry plus tolerance',
+  DecodedOneSecondLate = 'decoded one second after that',
+  ExpiryAtMaximum = 'expiry at 2^32 - 1',
+  ZeroTolerance = 'clock tolerance 0',
+}
+
+export type DecodedField = keyof Decoded<FavoriteValues>
+
+export interface DecodedKnownAnswer {
+  readonly source: VectorSource
+  readonly entry: Decoded<FavoriteValues>
+}
+
+export interface ExpiryHeaderKnownAnswer {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly now: number
+  readonly expiresIn: number
+  readonly headerHex: string
+}
+
+export interface ToleranceCase {
+  readonly source: VectorSource
+  readonly overdue: number
+  readonly clockTolerance: number
+}
+
+export interface ToleranceRejectionCase {
+  readonly source: VectorSource
+  readonly clockTolerance: number
+}
+
+export interface ForgedExpiryCase {
+  readonly source: VectorSource
+  readonly expiresAt: number
+  readonly decodedAfter: number
+}
+
+export interface IssueClockRejectionCase {
+  readonly source: VectorSource
+  readonly now: number
+  readonly expiresIn: number
+}
+
+export interface SystemClockFixtures {
+  readonly source: VectorSource
+  readonly lastIssueInstant: Date
+  readonly headerHex: string
+  readonly lastValidInstant: Date
+  readonly firstExpiredInstant: Date
+}
+
+export interface ExpiryPropertyCase {
+  readonly mode: Mode
+  readonly issuedAt: number
+  readonly lifetime: number
+  readonly clockTolerance: number
+  readonly decodedAt: number
+}
+
+export type ExpiryBoundaryCheck = (expiryCase: ExpiryPropertyCase) => boolean
+
+export interface ExpiryReference {
+  readonly oneSecond: number
+  readonly noTolerance: number
+  readonly statisticsSuffix: RegExp
+}
+
+export interface ExpiryFixtures {
+  readonly lifetime: number
+  readonly expiredAfter: number
+  readonly farFuture: number
+  readonly expiring: EncodeOptions<readonly number[]>
+  readonly expiringDecode: DecodedKnownAnswer
+  readonly expiryField: DecodedField
+  readonly headers: readonly ExpiryHeaderKnownAnswer[]
+  readonly coveredByTolerance: ToleranceCase
+  readonly acceptedTolerances: readonly ToleranceCase[]
+  readonly rejectedTolerances: readonly ToleranceCase[]
+  readonly forgedExpiries: readonly ForgedExpiryCase[]
+  readonly invalidLifetimes: readonly number[]
+  readonly invalidIssueClocks: readonly IssueClockRejectionCase[]
+  readonly invalidTolerances: readonly ToleranceRejectionCase[]
+  readonly keylessKeyring: Keyring
+  readonly systemClock: SystemClockFixtures
+  readonly reference: ExpiryReference
+  readonly shortestLifetime: number
+  readonly toleranceBoundaries: readonly number[]
+  readonly decodeOffsetBoundaries: readonly number[]
+  readonly maxPropertyTolerance: number
+  readonly maxPropertyDecodeOffset: number
+  readonly propertyRuns: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -657,4 +754,5 @@ export interface Fixtures {
   readonly keyring: KeyringFixtures
   readonly envelope: EnvelopeFixtures
   readonly tokens: TokensFixtures
+  readonly expiry: ExpiryFixtures
 }

@@ -9,9 +9,9 @@ import {
   VersionError,
 } from '#lacre/errors.js'
 import { keyring } from '#lacre/keyring.js'
-import { type Codec, Mode } from '#lacre/lacre.model.js'
+import { type Codec, type KeyLookup, Mode } from '#lacre/lacre.model.js'
 import { VectorSource } from './fixtures.model.js'
-import type { ByteViewCase, Fixtures } from './fixtures.model.js'
+import type { ByteViewCase, Fixtures, ToleranceCase } from './fixtures.model.js'
 import { fromHex, sequenceBytes } from './hex.utils.js'
 import { appendByte, flipBit, setByte, setUint32, truncateBytes } from './tokens.utils.js'
 
@@ -61,6 +61,17 @@ const emptyApplicationCodec: Codec<readonly number[]> = {
 }
 const signSubkeyHex = '8937be97a61139c76d3a1747b3e359b5c19c4b0c43578e70e54e0834a7b1c24d'
 const sealSubkeyHex = '7c8573634da479186af825bbd13f4dac8c43b902db67e1ab3018e53183a184b1'
+const issueTime = 1_767_225_600
+const maxExpiry = 0xffffffff
+const lifetime = 60
+const signExpiringHeaderHex = '1201016955b93c'
+const maxPropertyTolerance = 64
+const missingKey: KeyLookup = {}
+const specTolerance: ToleranceCase = {
+  source: VectorSource.TokenEnvelopeSpec,
+  overdue: 5,
+  clockTolerance: 10,
+}
 
 export const FIXTURES = Object.freeze<Fixtures>({
   errors: [
@@ -616,7 +627,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       baseHeaderLength: 3,
       expiryLength: 4,
       maxByte: 0xff,
-      maxExpiry: 0xffffffff,
+      maxExpiry,
       radix: 16,
       byteHexWidth: 2,
       expiryHexWidth: 8,
@@ -631,7 +642,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     emptyTokenWeight: 1,
   },
   purpose,
-  context: { nonce: sequenceBytes(12, 0x00), now: 1_767_225_600 },
+  context: { nonce: sequenceBytes(12, 0x00), now: issueTime },
   keys: { masterKey1, masterKey2 },
   subkeys: [
     { source: VectorSource.V1CorePlan, mode: Mode.Sign, subkeyHex: signSubkeyHex },
@@ -1071,6 +1082,12 @@ export const FIXTURES = Object.freeze<Fixtures>({
           options.codec = emptyApplicationCodec
         },
       },
+      {
+        label: 'the lifetime',
+        change: ({ options }) => {
+          options.expiresIn = lifetime
+        },
+      },
     ],
     decodeInputChanges: [
       {
@@ -1101,6 +1118,12 @@ export const FIXTURES = Object.freeze<Fixtures>({
         label: 'an allowed codec',
         change: ({ codecs }) => {
           codecs.favorites = emptyApplicationCodec
+        },
+      },
+      {
+        label: 'the clock tolerance',
+        change: ({ options }) => {
+          options.clockTolerance = -1
         },
       },
     ],
@@ -1177,5 +1200,124 @@ export const FIXTURES = Object.freeze<Fixtures>({
       },
     ],
     reference: { textEncoding: 'base64url', hexEncoding: 'hex' },
+  },
+  expiry: {
+    lifetime,
+    expiredAfter: 61,
+    farFuture: Number.MAX_SAFE_INTEGER,
+    expiring: {
+      codec: idSet,
+      mode: Mode.Sign,
+      keys: standardKeyring,
+      purpose,
+      expiresIn: lifetime,
+    },
+    expiringDecode: {
+      source: VectorSource.UnixTimeByHand,
+      entry: {
+        codec: 'favorites',
+        value: favoriteIds,
+        keyId: 1,
+        expiresAt: new Date('2026-01-01T00:01:00Z'),
+      },
+    },
+    expiryField: 'expiresAt',
+    headers: [
+      {
+        source: VectorSource.HeaderBitsByHand,
+        mode: Mode.Sign,
+        now: issueTime,
+        expiresIn: lifetime,
+        headerHex: signExpiringHeaderHex,
+      },
+      {
+        source: VectorSource.HeaderBitsByHand,
+        mode: Mode.Seal,
+        now: issueTime,
+        expiresIn: lifetime,
+        headerHex: '1601016955b93c',
+      },
+      {
+        source: VectorSource.HeaderBitsByHand,
+        mode: Mode.Sign,
+        now: issueTime,
+        expiresIn: 1,
+        headerHex: '1201016955b901',
+      },
+      {
+        source: VectorSource.HeaderBitsByHand,
+        mode: Mode.Sign,
+        now: issueTime,
+        expiresIn: maxExpiry - issueTime,
+        headerHex: '120101ffffffff',
+      },
+      {
+        source: VectorSource.HeaderBitsByHand,
+        mode: Mode.Seal,
+        now: -lifetime,
+        expiresIn: lifetime,
+        headerHex: '16010100000000',
+      },
+    ],
+    coveredByTolerance: specTolerance,
+    acceptedTolerances: [
+      specTolerance,
+      { source: VectorSource.TokenEnvelopeSpec, overdue: 10, clockTolerance: 10 },
+      { source: VectorSource.TokenEnvelopeSpec, overdue: 0, clockTolerance: 0 },
+    ],
+    rejectedTolerances: [
+      { source: VectorSource.V1CorePlan, overdue: 5, clockTolerance: 4 },
+      { source: VectorSource.TokenEnvelopeSpec, overdue: 11, clockTolerance: 10 },
+      { source: VectorSource.TokenEnvelopeSpec, overdue: 1, clockTolerance: 0 },
+    ],
+    forgedExpiries: [
+      { source: VectorSource.TokenEnvelopeSpec, expiresAt: 1_767_229_200, decodedAfter: 120 },
+      { source: VectorSource.TokenEnvelopeSpec, expiresAt: 0, decodedAfter: 0 },
+    ],
+    invalidLifetimes: [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+      maxExpiry,
+      maxExpiry - issueTime + 1,
+    ],
+    invalidIssueClocks: [
+      { source: VectorSource.V1CorePlan, now: -100, expiresIn: 50 },
+      { source: VectorSource.V1CorePlan, now: issueTime + 0.5, expiresIn: lifetime },
+      { source: VectorSource.V1CorePlan, now: issueTime + 0.5, expiresIn: lifetime - 0.5 },
+      { source: VectorSource.V1CorePlan, now: Number.NaN, expiresIn: lifetime },
+      { source: VectorSource.V1CorePlan, now: maxExpiry, expiresIn: 1 },
+    ],
+    invalidTolerances: [
+      { source: VectorSource.V1CorePlan, clockTolerance: -1 },
+      { source: VectorSource.V1CorePlan, clockTolerance: 1.5 },
+      { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.NaN },
+      { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.POSITIVE_INFINITY },
+      { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.NEGATIVE_INFINITY },
+      { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.MAX_SAFE_INTEGER + 1 },
+    ],
+    keylessKeyring: { activeKeyId: 1, resolve: () => Promise.resolve(missingKey) },
+    systemClock: {
+      source: VectorSource.UnixTimeByHand,
+      lastIssueInstant: new Date('2026-01-01T00:00:00.999Z'),
+      headerHex: signExpiringHeaderHex,
+      lastValidInstant: new Date('2026-01-01T00:01:00.999Z'),
+      firstExpiredInstant: new Date('2026-01-01T00:01:01Z'),
+    },
+    reference: {
+      oneSecond: 1,
+      noTolerance: 0,
+      statisticsSuffix: /\.+\d[\d.]*%$/,
+    },
+    shortestLifetime: 1,
+    toleranceBoundaries: [0, maxPropertyTolerance],
+    decodeOffsetBoundaries: [-1, 0, 1],
+    maxPropertyTolerance,
+    maxPropertyDecodeOffset: 64,
+    propertyRuns: 100,
   },
 })

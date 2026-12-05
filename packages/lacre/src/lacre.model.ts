@@ -73,3 +73,25 @@ export type DecodedMap<Values> = {
 }
 
 export type Decoded<Values> = DecodedMap<Values>[keyof Values]
+
+export enum WireMode {
+  Sign = 0,
+  Seal = 1,
+}
+
+export enum HeaderFlag {
+  Padded = 0b01,
+  Expires = 0b10,
+}
+
+export interface Header {
+  readonly mode: Mode
+  readonly keyId: number
+  readonly codecId: number
+  readonly padded: boolean
+  readonly expiresAt?: number
+}
+
+export interface ParsedHeader extends Header {
+  readonly length: number
+}

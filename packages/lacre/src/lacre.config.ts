@@ -1,3 +1,5 @@
+import { Mode, WireMode } from './lacre.model.js'
+
 export const LACRE = Object.freeze({
   errorMessages: Object.freeze({
     tampered: 'lacre: invalid token',
@@ -25,4 +27,31 @@ export const LACRE = Object.freeze({
     maxId: Number.MAX_SAFE_INTEGER,
   }),
   padding: Object.freeze({ marker: 0x80, markerLength: 1 }),
+  format: Object.freeze({
+    version: 1,
+    baseHeaderLength: 3,
+    expiryLength: 4,
+    tagLength: 16,
+    keyLength: 32,
+    minKeyId: 0,
+    maxKeyId: 255,
+    minPurposeBytes: 1,
+    maxPurposeBytes: 255,
+    minCodecId: 1,
+    maxCodecId: 255,
+    maxExpiry: 0xffffffff,
+  }),
+  layout: Object.freeze({
+    first: 0,
+    keyId: 1,
+    codecId: 2,
+    expiry: 3,
+    versionShift: 4,
+    modeShift: 2,
+    modeMask: 0b11,
+  }),
+  modes: Object.freeze({
+    [Mode.Sign]: Object.freeze({ wireMode: WireMode.Sign, nonceLength: 0 }),
+    [Mode.Seal]: Object.freeze({ wireMode: WireMode.Seal, nonceLength: 12 }),
+  }),
 })

@@ -1,5 +1,6 @@
+import type { Arbitrary } from 'fast-check'
 import type { LacreError } from '#lacre/errors.js'
-import type { BucketSizes, LacreErrorName } from '#lacre/lacre.model.js'
+import type { BucketSizes, Header, LacreErrorName, Mode, ParsedHeader } from '#lacre/lacre.model.js'
 
 export interface ErrorCase {
   readonly create: (options: ErrorOptions) => LacreError
@@ -16,6 +17,7 @@ export enum VectorSource {
   TokenEnvelopeSpec = 'token-envelope spec',
   Iso7816PaddingByHand = 'ISO/IEC 7816-4 padding by hand',
   V1CorePlan = 'v1-core plan',
+  HeaderBitsByHand = 'header bits by hand',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -193,6 +195,105 @@ export interface PaddingFixtures {
   readonly maxPropertyZeroBytes: number
 }
 
+export interface HeaderKnownAnswer {
+  readonly label: string
+  readonly source: VectorSource
+  readonly header: Header
+  readonly length: number
+  readonly hex: string
+}
+
+export interface HeaderRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly headerHex: string
+  readonly bodyLength: number
+  readonly mode: Mode
+}
+
+export interface ConcatKnownAnswer {
+  readonly source: VectorSource
+  readonly partsHex: readonly string[]
+  readonly hex: string
+}
+
+export interface HeaderBits {
+  readonly version: number
+  readonly modeBits: number
+  readonly expires: boolean
+  readonly padded: boolean
+}
+
+export interface TokenCase {
+  readonly mode: Mode
+  readonly token: Uint8Array
+}
+
+export enum HeaderOutcomeKind {
+  Accepted = 'accepted',
+  Rejected = 'rejected',
+}
+
+export interface AcceptedHeaderOutcome {
+  readonly kind: HeaderOutcomeKind.Accepted
+  readonly header: ParsedHeader
+}
+
+export interface RejectedHeaderOutcome {
+  readonly kind: HeaderOutcomeKind.Rejected
+  readonly rejection: `${LacreErrorName}`
+}
+
+export type HeaderOutcome = AcceptedHeaderOutcome | RejectedHeaderOutcome
+
+export type HeaderParser = (tokenCase: TokenCase) => HeaderOutcome
+
+export type ModeBitsFor = (mode: Mode) => Arbitrary<number>
+
+export type LengthFor = (minLength: number) => Arbitrary<number>
+
+export interface HeaderReference {
+  readonly version: number
+  readonly maxVersion: number
+  readonly maxModeBits: number
+  readonly versionWeight: number
+  readonly modeWeight: number
+  readonly expiresWeight: number
+  readonly paddedWeight: number
+  readonly wireModes: Readonly<Record<Mode, number>>
+  readonly nonceLengths: Readonly<Record<Mode, number>>
+  readonly tagLength: number
+  readonly baseHeaderLength: number
+  readonly expiryLength: number
+  readonly maxByte: number
+  readonly maxExpiry: number
+  readonly radix: number
+  readonly byteHexWidth: number
+  readonly expiryHexWidth: number
+  readonly versionRejection: `${LacreErrorName}`
+  readonly tamperedRejection: `${LacreErrorName}`
+}
+
+export interface FormatFixtures {
+  readonly knownAnswers: readonly HeaderKnownAnswer[]
+  readonly versionRejections: readonly HeaderRejectionCase[]
+  readonly headerRejections: readonly HeaderRejectionCase[]
+  readonly concatKnownAnswers: readonly ConcatKnownAnswer[]
+  readonly keyIdBoundaries: readonly number[]
+  readonly codecIdBoundaries: readonly number[]
+  readonly expiryBoundaries: readonly number[]
+  readonly otherVersionBoundaries: readonly number[]
+  readonly everyFirstByte: readonly number[]
+  readonly longTokenLength: number
+  readonly reference: HeaderReference
+  readonly maxPropertyExtraBytes: number
+  readonly maxPropertyMarginBytes: number
+  readonly maxPropertyParts: number
+  readonly maxPropertyPartBytes: number
+  readonly nonEmptyTokenWeight: number
+  readonly emptyTokenWeight: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -200,4 +301,5 @@ export interface Fixtures {
   readonly idSet: IdSetFixtures
   readonly bytes: BytesFixtures
   readonly padding: PaddingFixtures
+  readonly format: FormatFixtures
 }

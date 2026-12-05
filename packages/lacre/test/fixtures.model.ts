@@ -1,6 +1,14 @@
+import type { CipherGCMTypes } from 'node:crypto'
 import type { Arbitrary } from 'fast-check'
 import type { LacreError } from '#lacre/errors.js'
-import type { BucketSizes, Header, LacreErrorName, Mode, ParsedHeader } from '#lacre/lacre.model.js'
+import type {
+  BucketSizes,
+  EncodeContext,
+  Header,
+  LacreErrorName,
+  Mode,
+  ParsedHeader,
+} from '#lacre/lacre.model.js'
 
 export interface ErrorCase {
   readonly create: (options: ErrorOptions) => LacreError
@@ -18,6 +26,12 @@ export enum VectorSource {
   Iso7816PaddingByHand = 'ISO/IEC 7816-4 padding by hand',
   V1CorePlan = 'v1-core plan',
   HeaderBitsByHand = 'header bits by hand',
+  Rfc5869TestCase3 = 'RFC 5869 test case 3',
+  Rfc4231TestCase2 = 'RFC 4231 test case 2',
+  GcmSpecTestCase16 = 'GCM spec test case 16',
+  HkdfInfoByHand = 'HKDF info by hand',
+  ByteEqualityByHand = 'byte equality by hand',
+  WebCryptoSpec = 'W3C Web Cryptography API',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -294,6 +308,131 @@ export interface FormatFixtures {
   readonly emptyTokenWeight: number
 }
 
+export interface KeyFixtures {
+  readonly masterKey1: Uint8Array
+  readonly masterKey2: Uint8Array
+}
+
+export interface SubkeyCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly subkeyHex: string
+}
+
+export interface SubkeyInfoCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly infoHex: string
+}
+
+export interface HkdfKnownAnswer {
+  readonly source: VectorSource
+  readonly ikmHex: string
+  readonly infoHex: string
+  readonly okmHex: string
+}
+
+export interface HmacKnownAnswer {
+  readonly label: string
+  readonly source: VectorSource
+  readonly keyHex: string
+  readonly dataHex: string
+  readonly tagHex: string
+}
+
+export interface GcmKnownAnswer {
+  readonly label: string
+  readonly source: VectorSource
+  readonly keyHex: string
+  readonly nonceHex: string
+  readonly plaintextHex: string
+  readonly additionalDataHex: string
+  readonly sealedHex: string
+}
+
+export interface EqualityCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly leftHex: string
+  readonly rightHex: string
+  readonly equal: boolean
+}
+
+export interface ByteInput {
+  readonly content: Uint8Array
+  readonly view: Uint8Array
+}
+
+export interface ByteInputPair {
+  readonly left: ByteInput
+  readonly right: ByteInput
+}
+
+export interface PurposeCase {
+  readonly mode: Mode
+  readonly purpose: string
+}
+
+export interface GcmInput {
+  readonly key: ByteInput
+  readonly nonce: ByteInput
+  readonly plaintext: ByteInput
+  readonly additionalData: ByteInput
+}
+
+export interface GcmOpening {
+  readonly key: Uint8Array
+  readonly nonce: Uint8Array
+  readonly sealed: Uint8Array
+  readonly additionalData: Uint8Array
+}
+
+export type GcmOpeningField = keyof GcmOpening
+
+export interface BitFlip {
+  readonly field: GcmOpeningField
+  readonly bit: number
+}
+
+export interface CryptoReference {
+  readonly infoLabel: string
+  readonly infoSeparator: number
+  readonly wireModes: Readonly<Record<Mode, number>>
+  readonly hash: string
+  readonly cipher: CipherGCMTypes
+  readonly textEncoding: BufferEncoding
+  readonly keyLength: number
+  readonly subkeyLength: number
+  readonly nonceLength: number
+  readonly tagLength: number
+  readonly minPurposeBytes: number
+  readonly maxPurposeBytes: number
+  readonly maxPurposeCodePoints: number
+  readonly purposeFiller: string
+  readonly bitsPerByte: number
+  readonly maxByte: number
+}
+
+export interface CryptoFixtures {
+  readonly hkdfKnownAnswers: readonly HkdfKnownAnswer[]
+  readonly subkeyInfos: readonly SubkeyInfoCase[]
+  readonly hmacKnownAnswers: readonly HmacKnownAnswer[]
+  readonly gcmKnownAnswers: readonly GcmKnownAnswer[]
+  readonly equalityCases: readonly EqualityCase[]
+  readonly purposeBoundaries: readonly string[]
+  readonly viewCases: readonly ByteViewCase[]
+  readonly headerLengths: readonly number[]
+  readonly invalidAesKeyLength: number
+  readonly nonceDraws: number
+  readonly reference: CryptoReference
+  readonly maxPropertyDataBytes: number
+  readonly maxPropertyAdditionalDataBytes: number
+  readonly maxPropertyMarginBytes: number
+  readonly maxPropertyExtraBytes: number
+  readonly emptyDataWeight: number
+  readonly nonEmptyDataWeight: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -302,4 +441,9 @@ export interface Fixtures {
   readonly bytes: BytesFixtures
   readonly padding: PaddingFixtures
   readonly format: FormatFixtures
+  readonly purpose: string
+  readonly context: EncodeContext
+  readonly keys: KeyFixtures
+  readonly subkeys: readonly SubkeyCase[]
+  readonly crypto: CryptoFixtures
 }

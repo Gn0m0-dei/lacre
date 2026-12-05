@@ -28,3 +28,6 @@ export const toHexByte = (byte: number) => {
   }
   return `${HEX.bytePrefix}${toHex(Uint8Array.of(byte))}`
 }
+
+export const sequenceBytes = (length: number, start: number) =>
+  Uint8Array.from({ length }, (_entry, index) => start + index)

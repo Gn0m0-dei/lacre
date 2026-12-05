@@ -9,9 +9,26 @@ import {
 } from '#lacre/errors.js'
 import { Mode } from '#lacre/lacre.model.js'
 import { VectorSource } from './fixtures.model.js'
-import type { Fixtures } from './fixtures.model.js'
+import type { ByteViewCase, Fixtures } from './fixtures.model.js'
+import { sequenceBytes } from './hex.utils.js'
 
 const maxPropertyBytes = 512
+const tagLength = 16
+const sealNonceLength = 12
+const wireModes: Readonly<Record<Mode, number>> = { [Mode.Sign]: 0, [Mode.Seal]: 1 }
+const purpose = 'favorites'
+const uint8ArrayView: ByteViewCase = {
+  label: 'Uint8Array view',
+  allocate: (bytes) => Uint8Array.from(bytes),
+}
+const nodeBufferView: ByteViewCase = {
+  label: 'Node Buffer view',
+  allocate: (bytes) => Buffer.from(bytes),
+}
+const masterKey1 = sequenceBytes(32, 0x00)
+const masterKey2 = sequenceBytes(32, 0x20)
+const signSubkeyHex = '8937be97a61139c76d3a1747b3e359b5c19c4b0c43578e70e54e0834a7b1c24d'
+const sealSubkeyHex = '7c8573634da479186af825bbd13f4dac8c43b902db67e1ab3018e53183a184b1'
 
 export const FIXTURES = Object.freeze<Fixtures>({
   errors: [
@@ -179,10 +196,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       { source: VectorSource.PayloadCodecsSpec, hex: '' },
       { source: VectorSource.PayloadCodecsSpecIdentityRule, hex: '00ff10' },
     ],
-    viewCases: [
-      { label: 'Uint8Array view', allocate: (bytes) => Uint8Array.from(bytes) },
-      { label: 'Node Buffer view', allocate: (bytes) => Buffer.from(bytes) },
-    ],
+    viewCases: [uint8ArrayView, nodeBufferView],
     maxPropertyBytes,
     maxPropertyMarginBytes: 16,
   },
@@ -564,9 +578,9 @@ export const FIXTURES = Object.freeze<Fixtures>({
       modeWeight: 4,
       expiresWeight: 2,
       paddedWeight: 1,
-      wireModes: { [Mode.Sign]: 0, [Mode.Seal]: 1 },
-      nonceLengths: { [Mode.Sign]: 0, [Mode.Seal]: 12 },
-      tagLength: 16,
+      wireModes,
+      nonceLengths: { [Mode.Sign]: 0, [Mode.Seal]: sealNonceLength },
+      tagLength,
       baseHeaderLength: 3,
       expiryLength: 4,
       maxByte: 0xff,
@@ -583,5 +597,172 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyPartBytes: 16,
     nonEmptyTokenWeight: 9,
     emptyTokenWeight: 1,
+  },
+  purpose,
+  context: { nonce: sequenceBytes(12, 0x00), now: 1_767_225_600 },
+  keys: { masterKey1, masterKey2 },
+  subkeys: [
+    { source: VectorSource.V1CorePlan, mode: Mode.Sign, subkeyHex: signSubkeyHex },
+    { source: VectorSource.V1CorePlan, mode: Mode.Seal, subkeyHex: sealSubkeyHex },
+  ],
+  crypto: {
+    hkdfKnownAnswers: [
+      {
+        source: VectorSource.Rfc5869TestCase3,
+        ikmHex: '0b'.repeat(22),
+        infoHex: '',
+        okmHex: '8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d',
+      },
+    ],
+    subkeyInfos: [
+      {
+        source: VectorSource.HkdfInfoByHand,
+        mode: Mode.Sign,
+        infoHex: '6c616372652d763100006661766f7269746573',
+      },
+      {
+        source: VectorSource.V1CorePlan,
+        mode: Mode.Seal,
+        infoHex: '6c616372652d763100016661766f7269746573',
+      },
+    ],
+    hmacKnownAnswers: [
+      {
+        label: 'key "Jefe" and data "what do ya want for nothing?"',
+        source: VectorSource.Rfc4231TestCase2,
+        keyHex: '4a656665',
+        dataHex: '7768617420646f2079612077616e7420666f72206e6f7468696e673f',
+        tagHex: '5bdcc146bf60754e6a042426089575c7',
+      },
+      {
+        label: 'the sign known-answer header and payload under the sign subkey',
+        source: VectorSource.V1CorePlan,
+        keyHex: signSubkeyHex,
+        dataHex: '10010105064a',
+        tagHex: 'a7a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+    ],
+    gcmKnownAnswers: [
+      {
+        label: 'the seal known-answer payload under the seal subkey',
+        source: VectorSource.V1CorePlan,
+        keyHex: sealSubkeyHex,
+        nonceHex: '000102030405060708090a0b',
+        plaintextHex: '05064a',
+        additionalDataHex: '140101',
+        sealedHex: 'f0c722b90a34e63a267e75d0d52e68b0f84081',
+      },
+      {
+        label: 'the 60-byte AES-256 plaintext with 20 bytes of additional data',
+        source: VectorSource.GcmSpecTestCase16,
+        keyHex: 'feffe9928665731c6d6a8f9467308308feffe9928665731c6d6a8f9467308308',
+        nonceHex: 'cafebabefacedbaddecaf888',
+        plaintextHex:
+          'd9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39',
+        additionalDataHex: 'feedfacedeadbeeffeedfacedeadbeefabaddad2',
+        sealedHex:
+          '522dc1f099567d07f47f37a32a84427d643a8cdcbfe5c0c97598a2bd2555d1aa8cb08e48590dbb3da7b08b1056828838c5f61e6393ba7a0abcc9f66276fc6ece0f4e1768cddf8853bb2d551b',
+      },
+    ],
+    equalityCases: [
+      {
+        label: 'two equal arrays',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '0102',
+        rightHex: '0102',
+        equal: true,
+      },
+      {
+        label: 'two empty arrays',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '',
+        rightHex: '',
+        equal: true,
+      },
+      {
+        label: 'arrays that differ in the last byte',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '0102',
+        rightHex: '0103',
+        equal: false,
+      },
+      {
+        label: 'arrays that differ in the first byte',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '0102',
+        rightHex: '8102',
+        equal: false,
+      },
+      {
+        label: 'an array and its prefix',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '0102',
+        rightHex: '01',
+        equal: false,
+      },
+      {
+        label: 'a prefix and the longer array',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '01',
+        rightHex: '0102',
+        equal: false,
+      },
+      {
+        label: 'an empty array and a zero byte',
+        source: VectorSource.ByteEqualityByHand,
+        leftHex: '',
+        rightHex: '00',
+        equal: false,
+      },
+    ],
+    purposeBoundaries: [
+      'a',
+      '\u007f',
+      'ñ',
+      '😀',
+      'ñ'.repeat(127).concat('a'),
+      '€'.repeat(85),
+      '😀'.repeat(63).concat('abc'),
+      'a'.repeat(255),
+    ],
+    viewCases: [
+      uint8ArrayView,
+      nodeBufferView,
+      {
+        label: 'SharedArrayBuffer view',
+        allocate: (bytes) => {
+          const shared = new Uint8Array(new SharedArrayBuffer(bytes.length))
+          shared.set(bytes)
+          return shared
+        },
+      },
+    ],
+    headerLengths: [3, 7],
+    invalidAesKeyLength: 31,
+    nonceDraws: 64,
+    reference: {
+      infoLabel: 'lacre-v1',
+      infoSeparator: 0x00,
+      wireModes,
+      hash: 'sha256',
+      cipher: 'aes-256-gcm',
+      textEncoding: 'utf8',
+      keyLength: 32,
+      subkeyLength: 32,
+      nonceLength: sealNonceLength,
+      tagLength,
+      minPurposeBytes: 1,
+      maxPurposeBytes: 255,
+      maxPurposeCodePoints: 63,
+      purposeFiller: 'a',
+      bitsPerByte: 8,
+      maxByte: 0xff,
+    },
+    maxPropertyDataBytes: maxPropertyBytes,
+    maxPropertyAdditionalDataBytes: 16,
+    maxPropertyMarginBytes: 8,
+    maxPropertyExtraBytes: 4,
+    emptyDataWeight: 1,
+    nonEmptyDataWeight: 3,
   },
 })

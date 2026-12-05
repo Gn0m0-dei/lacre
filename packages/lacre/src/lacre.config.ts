@@ -54,4 +54,21 @@ export const LACRE = Object.freeze({
     [Mode.Sign]: Object.freeze({ wireMode: WireMode.Sign, nonceLength: 0 }),
     [Mode.Seal]: Object.freeze({ wireMode: WireMode.Seal, nonceLength: 12 }),
   }),
+  crypto: Object.freeze({
+    hash: 'SHA-256',
+    hkdf: 'HKDF',
+    hmac: 'HMAC',
+    aesGcm: 'AES-GCM',
+    keyFormat: 'raw',
+    usage: Object.freeze({
+      deriveBits: 'deriveBits',
+      sign: 'sign',
+      encrypt: 'encrypt',
+      decrypt: 'decrypt',
+    }),
+    subkeyBits: 256,
+    gcmTagBits: 128,
+    infoPrefix: 'lacre-v1',
+    infoSeparator: 0x00,
+  }),
 })

@@ -95,3 +95,8 @@ export interface Header {
 export interface ParsedHeader extends Header {
   readonly length: number
 }
+
+export interface EncodeContext {
+  readonly nonce: Uint8Array
+  readonly now: number
+}

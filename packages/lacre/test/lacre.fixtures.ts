@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import {
   ExpiredError,
   PaddingOverflowError,
@@ -89,6 +90,8 @@ export const FIXTURES = Object.freeze<Fixtures>({
   hex: {
     invalidTexts: ['abc', 'zz', '05 06', '05 06 4a'],
     maxPropertyBytes,
+    invalidBytes: [-1, 256, 1.5, Number.NaN],
+    maxByte: 0xff,
   },
   idSet: {
     knownAnswers: [
@@ -166,5 +169,18 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyIds: 64,
     maxPropertyPayloadBytes: 32,
     maxPropertySuffixBytes: 4,
+  },
+  bytes: {
+    codecId: { source: VectorSource.PayloadCodecsSpec, id: 0x02 },
+    knownAnswers: [
+      { source: VectorSource.PayloadCodecsSpec, hex: '' },
+      { source: VectorSource.PayloadCodecsSpecIdentityRule, hex: '00ff10' },
+    ],
+    viewCases: [
+      { label: 'Uint8Array view', allocate: (bytes) => Uint8Array.from(bytes) },
+      { label: 'Node Buffer view', allocate: (bytes) => Buffer.from(bytes) },
+    ],
+    maxPropertyBytes,
+    maxPropertyMarginBytes: 16,
   },
 })

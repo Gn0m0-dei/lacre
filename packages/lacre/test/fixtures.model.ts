@@ -12,6 +12,7 @@ export enum VectorSource {
   Rfc4648Section10 = 'RFC 4648 section 10',
   PayloadCodecsSpec = 'payload-codecs spec',
   Leb128ByHand = 'LEB128 by hand',
+  PayloadCodecsSpecIdentityRule = 'identity rule of payload-codecs spec',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -40,6 +41,8 @@ export interface Base64UrlFixtures {
 export interface HexFixtures {
   readonly invalidTexts: readonly string[]
   readonly maxPropertyBytes: number
+  readonly invalidBytes: readonly number[]
+  readonly maxByte: number
 }
 
 export interface IdSetKnownAnswer {
@@ -90,9 +93,33 @@ export interface IdSetFixtures {
   readonly maxPropertySuffixBytes: number
 }
 
+export interface CodecIdKnownAnswer {
+  readonly source: VectorSource
+  readonly id: number
+}
+
+export interface BytesKnownAnswer {
+  readonly source: VectorSource
+  readonly hex: string
+}
+
+export interface ByteViewCase {
+  readonly label: string
+  readonly allocate: (bytes: readonly number[]) => Uint8Array
+}
+
+export interface BytesFixtures {
+  readonly codecId: CodecIdKnownAnswer
+  readonly knownAnswers: readonly BytesKnownAnswer[]
+  readonly viewCases: readonly ByteViewCase[]
+  readonly maxPropertyBytes: number
+  readonly maxPropertyMarginBytes: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
   readonly hex: HexFixtures
   readonly idSet: IdSetFixtures
+  readonly bytes: BytesFixtures
 }

@@ -17,4 +17,11 @@ export const LACRE = Object.freeze({
     urlMinus: '-',
     urlUnderscore: '_',
   }),
+  varint: Object.freeze({
+    base: 128,
+    continuationBit: 0x80,
+    payloadMask: 0x7f,
+    maxBytes: 8,
+    maxId: Number.MAX_SAFE_INTEGER,
+  }),
 })

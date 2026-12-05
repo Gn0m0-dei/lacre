@@ -1,3 +1,4 @@
+export { idSet } from './codecs/id-set.js'
 export {
   ExpiredError,
   LacreError,

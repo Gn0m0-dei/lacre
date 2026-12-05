@@ -8,8 +8,10 @@ export interface ErrorCase {
 }
 
 export enum VectorSource {
-  Rfc4648Section5Alphabet = 'computed from the RFC 4648 section 5 alphabet',
+  Rfc4648Section5Alphabet = 'RFC 4648 section 5 alphabet',
   Rfc4648Section10 = 'RFC 4648 section 10',
+  PayloadCodecsSpec = 'payload-codecs spec',
+  Leb128ByHand = 'LEB128 by hand',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -40,8 +42,57 @@ export interface HexFixtures {
   readonly maxPropertyBytes: number
 }
 
+export interface IdSetKnownAnswer {
+  readonly source: VectorSource
+  readonly ids: readonly number[]
+  readonly hex: string
+}
+
+export interface PayloadRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly hex: string
+}
+
+export interface SparseIdsCase {
+  readonly label: string
+  readonly ids: readonly number[]
+}
+
+export interface IdSetOutcome {
+  readonly ids?: readonly number[]
+}
+
+export interface Leb128Reference {
+  readonly varintHex: RegExp
+  readonly continuationByte: number
+  readonly payloadMask: number
+  readonly base: bigint
+  readonly maxBytes: number
+  readonly nonMinimalEnding: number
+  readonly maxId: bigint
+}
+
+export interface IdSetFixtures {
+  readonly knownAnswers: readonly IdSetKnownAnswer[]
+  readonly unsorted: readonly number[]
+  readonly sortedUnique: readonly number[]
+  readonly maxSafeIdBytes: number
+  readonly sizeBoundaryIds: readonly number[]
+  readonly invalidIds: readonly number[]
+  readonly sparseIdLists: readonly SparseIdsCase[]
+  readonly nonCanonicalPayloads: readonly PayloadRejectionCase[]
+  readonly reference: Leb128Reference
+  readonly nearBoundarySpan: number
+  readonly smallIdMax: number
+  readonly maxPropertyIds: number
+  readonly maxPropertyPayloadBytes: number
+  readonly maxPropertySuffixBytes: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
   readonly hex: HexFixtures
+  readonly idSet: IdSetFixtures
 }

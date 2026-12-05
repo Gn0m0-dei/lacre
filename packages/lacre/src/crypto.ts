@@ -3,10 +3,9 @@ import { TamperedError } from './errors.js'
 import { wireMode } from './format.js'
 import { LACRE } from './lacre.config.js'
 import { Mode } from './lacre.model.js'
+import { ownBytes } from './own-bytes.js'
 
 const textEncoder = new TextEncoder()
-
-const ownBytes = (bytes: Uint8Array) => new Uint8Array(bytes)
 
 const aesKey = (subkey: Uint8Array, usage: KeyUsage) =>
   crypto.subtle.importKey(LACRE.crypto.keyFormat, ownBytes(subkey), LACRE.crypto.aesGcm, false, [

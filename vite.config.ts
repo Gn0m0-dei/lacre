@@ -1,0 +1,76 @@
+import { defineConfig } from 'vite-plus'
+
+export default defineConfig({
+  fmt: {
+    ignorePatterns: ['**/dist/**', '**/coverage/**'],
+    singleQuote: true,
+    semi: false,
+    sortPackageJson: true,
+  },
+  lint: {
+    plugins: ['typescript'],
+    ignorePatterns: ['**/dist/**', '**/coverage/**'],
+    options: { typeAware: true, typeCheck: true },
+    rules: {
+      'typescript/no-explicit-any': 'error',
+      'typescript/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
+      'typescript/no-non-null-assertion': 'error',
+    },
+    overrides: [
+      {
+        files: ['**/*.ts'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  regex: '^\\.\\./',
+                  message: 'Import through #lacre, #test or #scripts; only ./ is relative.',
+                },
+              ],
+            },
+          ],
+          'no-restricted-exports': [
+            'error',
+            {
+              restrictDefaultExports: {
+                direct: true,
+                named: true,
+                defaultFrom: true,
+                namedFrom: true,
+                namespaceFrom: true,
+              },
+            },
+          ],
+          'no-magic-numbers': [
+            'error',
+            {
+              ignore: [-1, 0, 1],
+              ignoreEnums: true,
+              ignoreNumericLiteralTypes: true,
+              ignoreTypeIndexes: true,
+              ignoreReadonlyClassProperties: true,
+              enforceConst: true,
+            },
+          ],
+          'no-console': ['error', { allow: ['error'] }],
+          curly: ['error', 'all'],
+          'typescript/no-unnecessary-type-arguments': 'error',
+          'typescript/no-unnecessary-type-parameters': 'error',
+          'typescript/no-unsafe-argument': 'error',
+          'typescript/no-unsafe-assignment': 'error',
+          'typescript/no-unsafe-call': 'error',
+          'typescript/no-unsafe-member-access': 'error',
+          'typescript/no-unsafe-return': 'error',
+          'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+          'typescript/ban-ts-comment': 'error',
+          'func-style': ['error', 'expression'],
+        },
+      },
+      { files: ['**/test/**'], plugins: ['vitest'], rules: { 'no-magic-numbers': 'off' } },
+      { files: ['**/vite.config.ts'], rules: { 'no-restricted-exports': 'off' } },
+    ],
+  },
+  staged: { '*': 'vp check --fix' },
+})

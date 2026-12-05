@@ -1,0 +1,49 @@
+{
+  "name": "lacre",
+  "version": "0.0.0",
+  "description": "Tamper-proof, compact links with no database: sign or seal small payloads such as id sets into URL-safe tokens with HMAC-SHA256 or AES-256-GCM.",
+  "keywords": [
+    "aes-gcm",
+    "compact",
+    "hmac",
+    "id-set",
+    "signed-urls",
+    "stateless",
+    "tamper-proof",
+    "url-state"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gn0m0-dei/lacre.git",
+    "directory": "packages/lacre"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#lacre/*": "./src/*",
+    "#scripts/*": "./scripts/*",
+    "#test/*": "./test/*"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "test": "vp test run --coverage",
+    "prepack": "node -e \"for (const file of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../../' + file, file)\""
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
+    "vite-plus": "1.9.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

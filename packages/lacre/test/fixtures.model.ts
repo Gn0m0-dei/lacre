@@ -77,9 +77,11 @@ export interface Leb128Reference {
 }
 
 export interface IdSetFixtures {
+  readonly codecId: CodecIdKnownAnswer
   readonly knownAnswers: readonly IdSetKnownAnswer[]
   readonly unsorted: readonly number[]
   readonly sortedUnique: readonly number[]
+  readonly maxSafeId: number
   readonly maxSafeIdBytes: number
   readonly sizeBoundaryIds: readonly number[]
   readonly invalidIds: readonly number[]

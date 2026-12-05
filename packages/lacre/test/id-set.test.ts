@@ -14,10 +14,10 @@ import { describe, expect, it } from 'vite-plus/test'
 import { idSet } from '#lacre/codecs/id-set.js'
 import { VectorSource } from './fixtures.model.js'
 import type { IdSetOutcome } from './fixtures.model.js'
-import { fromHex, toHex } from './hex.utils.js'
+import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 
-const { reference, unsorted, sortedUnique, maxSafeIdBytes } = FIXTURES.idSet
+const { codecId, reference, unsorted, sortedUnique, maxSafeId, maxSafeIdBytes } = FIXTURES.idSet
 
 const sortedUniqueIds = (ids: readonly number[]) =>
   Array.from(new Set(ids)).sort((left, right) => left - right)
@@ -117,8 +117,8 @@ const anyPayload = oneof(
 )
 
 describe('idSet codec', () => {
-  it('uses codec id 0x01', () => {
-    expect(idSet.id).toBe(0x01)
+  it(`uses codec id ${toHexByte(codecId.id)} (${codecId.source})`, () => {
+    expect(idSet.id).toBe(codecId.id)
   })
 
   it.each(FIXTURES.idSet.knownAnswers)('encodes $ids as hex "$hex" ($source)', ({ ids, hex }) => {
@@ -135,12 +135,18 @@ describe('idSet codec', () => {
 
   it(`encodes the empty set as an empty payload (${VectorSource.PayloadCodecsSpec})`, () => {
     expect(idSet.encode([]).length).toBe(0)
+  })
+
+  it(`decodes an empty payload as the empty set (${VectorSource.PayloadCodecsSpec})`, () => {
     expect(idSet.decode(new Uint8Array())).toEqual([])
   })
 
-  it(`round-trips the largest safe id (${VectorSource.PayloadCodecsSpec}) in ${String(maxSafeIdBytes)} bytes (${VectorSource.Leb128ByHand})`, () => {
-    expect(idSet.encode([Number.MAX_SAFE_INTEGER]).length).toBe(maxSafeIdBytes)
-    expect(idSet.decode(idSet.encode([Number.MAX_SAFE_INTEGER]))).toEqual([Number.MAX_SAFE_INTEGER])
+  it(`encodes the largest safe id ${String(maxSafeId)} in ${String(maxSafeIdBytes)} bytes (${VectorSource.Leb128ByHand})`, () => {
+    expect(idSet.encode([maxSafeId]).length).toBe(maxSafeIdBytes)
+  })
+
+  it(`round-trips the largest safe id ${String(maxSafeId)} (${VectorSource.PayloadCodecsSpec})`, () => {
+    expect(idSet.decode(idSet.encode([maxSafeId]))).toEqual([maxSafeId])
   })
 
   it('round-trips ids across varint size boundaries', () => {
@@ -163,10 +169,17 @@ describe('idSet codec', () => {
     expect(() => idSet.decode(fromHex(hex))).toThrow(RangeError)
   })
 
-  it('encodes every id list as a reference LEB128 encoder does and decodes it to its sorted unique ids (property)', () => {
+  it('encodes every id list as a reference LEB128 encoder does (property)', () => {
     assert(
       property(anyIds, (ids) => {
         expect(toHex(idSet.encode(ids))).toBe(toHex(referenceEncode(ids)))
+      }),
+    )
+  })
+
+  it('decodes every encoded id list to its sorted unique ids (property)', () => {
+    assert(
+      property(anyIds, (ids) => {
         expect(idSet.decode(idSet.encode(ids))).toEqual(sortedUniqueIds(ids))
       }),
     )

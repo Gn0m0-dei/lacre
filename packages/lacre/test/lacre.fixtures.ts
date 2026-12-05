@@ -94,6 +94,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxByte: 0xff,
   },
   idSet: {
+    codecId: { source: VectorSource.PayloadCodecsSpec, id: 0x01 },
     knownAnswers: [
       { source: VectorSource.PayloadCodecsSpec, ids: [5, 12, 87], hex: '05064a' },
       { source: VectorSource.PayloadCodecsSpec, ids: [], hex: '' },
@@ -116,6 +117,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     ],
     unsorted: [12, 87, 5, 12],
     sortedUnique: [5, 12, 87],
+    maxSafeId: Number.MAX_SAFE_INTEGER,
     maxSafeIdBytes: 8,
     sizeBoundaryIds: [0, 1, 2, 127, 128, 129, 16_383, 16_384, 1_000_000, 2 ** 32, 2 ** 40],
     invalidIds: [

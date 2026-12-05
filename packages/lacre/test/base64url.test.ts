@@ -1,7 +1,9 @@
+import { Buffer } from 'node:buffer'
 import { assert, constantFrom, oneof, property, string, uint8Array } from 'fast-check'
 import { describe, expect, it } from 'vite-plus/test'
 import { fromBase64Url, toBase64Url } from '#lacre/base64url.js'
 import { TamperedError } from '#lacre/errors.js'
+import { VectorSource } from './fixtures.model.js'
 import type { Base64UrlOutcome } from './fixtures.model.js'
 import { fromHex, toHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
@@ -76,11 +78,18 @@ describe('base64url', () => {
     )
   })
 
-  it('encodes any bytes in the URL-safe alphabet exactly as Node Buffer does (property)', () => {
+  it(`encodes any bytes in the URL-safe alphabet only (${VectorSource.Rfc4648Section5Alphabet}) (property)`, () => {
     const { urlSafeText, maxPropertyBytes } = FIXTURES.base64url
     assert(
       property(uint8Array({ maxLength: maxPropertyBytes }), (bytes) => {
         expect(toBase64Url(bytes)).toMatch(urlSafeText)
+      }),
+    )
+  })
+
+  it('encodes any bytes exactly as Node Buffer does (property)', () => {
+    assert(
+      property(uint8Array({ maxLength: FIXTURES.base64url.maxPropertyBytes }), (bytes) => {
         expect(toBase64Url(bytes)).toBe(Buffer.from(bytes).toString('base64url'))
       }),
     )

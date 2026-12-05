@@ -100,3 +100,13 @@ export interface EncodeContext {
   readonly nonce: Uint8Array
   readonly now: number
 }
+
+export interface Protection {
+  readonly protect: (
+    subkey: Uint8Array,
+    header: Uint8Array,
+    body: Uint8Array,
+    nonce: Uint8Array,
+  ) => Promise<Uint8Array>
+  readonly open: (subkey: Uint8Array, header: Uint8Array, rest: Uint8Array) => Promise<Uint8Array>
+}

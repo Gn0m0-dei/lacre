@@ -1,5 +1,6 @@
 export { bytes } from './codecs/bytes.js'
 export { idSet } from './codecs/id-set.js'
+export { decode, encode } from './envelope.js'
 export {
   ExpiredError,
   LacreError,

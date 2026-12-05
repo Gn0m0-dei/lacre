@@ -3,7 +3,11 @@ import type { Arbitrary } from 'fast-check'
 import type { LacreError } from '#lacre/errors.js'
 import type {
   BucketSizes,
+  CodecRecord,
+  Decoded,
+  DecodeOptions,
   EncodeContext,
+  EncodeOptions,
   Header,
   Keyring,
   KeyringConfig,
@@ -35,6 +39,7 @@ export enum VectorSource {
   ByteEqualityByHand = 'byte equality by hand',
   WebCryptoSpec = 'W3C Web Cryptography API',
   KeyManagementSpec = 'key-management spec',
+  TokenBytesByHand = 'token bytes by hand',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -486,6 +491,7 @@ export interface KeyringFixtures {
   readonly invalidKeyLengths: readonly number[]
   readonly viewCases: readonly ByteViewCase[]
   readonly keyIdBoundaries: readonly number[]
+  readonly invalidActiveKeyIds: readonly number[]
   readonly keyLengthBoundaries: readonly number[]
   readonly nonCanonicalKeyIdTexts: readonly string[]
   readonly passphrase: string
@@ -495,6 +501,144 @@ export interface KeyringFixtures {
   readonly maxPropertyKeyLength: number
   readonly maxPropertyKeys: number
   readonly maxPropertyMarginBytes: number
+}
+
+export type ByteViewChange = (view: DataView) => void
+
+export interface FavoriteValues {
+  readonly favorites: readonly number[]
+}
+
+export interface KnownTokenCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly token: string
+}
+
+export interface OverheadCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly overhead: number
+}
+
+export interface ModeMismatchCase {
+  readonly source: VectorSource
+  readonly issued: Mode
+  readonly expected: Mode
+}
+
+export interface PurposeRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly purpose: string
+}
+
+export interface CodecOutputCase {
+  readonly label: string
+  readonly disguise: (payload: Uint8Array) => Uint8Array
+}
+
+export interface ForeignRealm {
+  readonly runInNewContext: (code: string) => Uint8Array
+}
+
+export type Mutable<Shape> = {
+  -readonly [Key in keyof Shape]: Shape[Key]
+}
+
+export type MutableKeyring = Mutable<Keyring>
+
+export type MutableEncodeOptions = Mutable<EncodeOptions<readonly number[]>>
+
+export type MutableDecodeOptions = Mutable<DecodeOptions<FavoriteValues>>
+
+export type MutableFavoriteCodecs = Mutable<CodecRecord<FavoriteValues>>
+
+export interface EncodeInputs {
+  readonly ids: number[]
+  readonly keys: MutableKeyring
+  readonly options: MutableEncodeOptions
+}
+
+export interface DecodeInputs {
+  readonly codecs: MutableFavoriteCodecs
+  readonly options: MutableDecodeOptions
+}
+
+export interface InputChange<Inputs> {
+  readonly label: string
+  readonly change: (inputs: Inputs) => void
+}
+
+export interface ReferenceTokenInput {
+  readonly mode: Mode
+  readonly keyId: number
+  readonly codecId: number
+  readonly masterKey: Uint8Array
+  readonly purpose: string
+  readonly payload: Uint8Array
+  readonly nonce: Uint8Array
+}
+
+export type ReferenceProtection = (
+  subkey: Uint8Array,
+  header: Uint8Array,
+  payload: Uint8Array,
+  nonce: Uint8Array,
+) => Uint8Array
+
+export interface EnvelopeReference {
+  readonly tokenEncoding: BufferEncoding
+  readonly reservedCodecId: number
+}
+
+export interface EnvelopeFixtures {
+  readonly ids: readonly number[]
+  readonly unsortedIds: readonly number[]
+  readonly payloadHex: string
+  readonly otherPurpose: string
+  readonly maxPurpose: string
+  readonly favorites: EncodeOptions<readonly number[]>
+  readonly favoritesDecoding: DecodeOptions<FavoriteValues>
+  readonly favoritesEntry: Decoded<FavoriteValues>
+  readonly knownTokens: readonly KnownTokenCase[]
+  readonly overheads: readonly OverheadCase[]
+  readonly invalidPurposes: readonly PurposeRejectionCase[]
+  readonly modeMismatches: readonly ModeMismatchCase[]
+  readonly validCodecIdBoundaries: readonly number[]
+  readonly invalidCodecIds: readonly number[]
+  readonly nonByteOutputs: readonly CodecOutputCase[]
+  readonly outputMargin: Uint8Array
+  readonly foreignPayloadScript: string
+  readonly encodeInputChanges: readonly InputChange<EncodeInputs>[]
+  readonly decodeInputChanges: readonly InputChange<DecodeInputs>[]
+  readonly reference: EnvelopeReference
+  readonly maxPropertyPayloadBytes: number
+  readonly maxPropertyCodecId: number
+  readonly maxPropertyPurposeCodePoints: number
+  readonly maxPropertyPurposeFill: number
+}
+
+export type TokenAlteration = (token: string) => string
+
+export interface TokenAlterationCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly alter: TokenAlteration
+  readonly hex: string
+}
+
+export interface TokensReference {
+  readonly textEncoding: BufferEncoding
+  readonly hexEncoding: BufferEncoding
+}
+
+export interface TokensFixtures {
+  readonly source: VectorSource
+  readonly tokenText: string
+  readonly tokenHex: string
+  readonly alterations: readonly TokenAlterationCase[]
+  readonly reference: TokensReference
 }
 
 export interface Fixtures {
@@ -511,4 +655,6 @@ export interface Fixtures {
   readonly subkeys: readonly SubkeyCase[]
   readonly crypto: CryptoFixtures
   readonly keyring: KeyringFixtures
+  readonly envelope: EnvelopeFixtures
+  readonly tokens: TokensFixtures
 }

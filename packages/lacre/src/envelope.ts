@@ -1,0 +1,161 @@
+import { fromBase64Url, toBase64Url } from './base64url.js'
+import { concatBytes } from './concat-bytes.js'
+import {
+  constantTimeEqual,
+  deriveSubkey,
+  hmacTag,
+  openBytes,
+  randomNonce,
+  sealBytes,
+  subkeyInfo,
+} from './crypto.js'
+import { TamperedError, UnknownCodecError } from './errors.js'
+import { packHeader, parseHeader } from './format.js'
+import { assertKeyId, resolveMasterKey } from './keyring.js'
+import { LACRE } from './lacre.config.js'
+import {
+  type Codec,
+  type CodecRecord,
+  type Decoded,
+  type DecodedMap,
+  type DecodeOptions,
+  type EncodeContext,
+  type EncodeOptions,
+  Mode,
+  type ParsedHeader,
+  type Protection,
+} from './lacre.model.js'
+import { ownBytes } from './own-bytes.js'
+
+const textEncoder = new TextEncoder()
+
+const encodePurpose = (purpose: string) => {
+  const encoded = textEncoder.encode(purpose)
+  const hasValidLength =
+    encoded.length >= LACRE.format.minPurposeBytes && encoded.length <= LACRE.format.maxPurposeBytes
+  if (!hasValidLength) {
+    throw new RangeError('lacre: purpose must be 1 to 255 UTF-8 bytes')
+  }
+  return encoded
+}
+
+const assertCodecId = (codecId: number) => {
+  const isValidCodecId =
+    Number.isInteger(codecId) &&
+    codecId >= LACRE.format.minCodecId &&
+    codecId <= LACRE.format.maxCodecId
+  if (!isValidCodecId) {
+    throw new RangeError('lacre: codec ids must be integers from 1 to 255')
+  }
+}
+
+const ownPayload = (payload: Uint8Array) => {
+  const isBytes = ArrayBuffer.isView(payload) && payload[Symbol.toStringTag] === Uint8Array.name
+  if (!isBytes) {
+    throw new TypeError('lacre: a codec must encode its value to a Uint8Array')
+  }
+  return ownBytes(payload)
+}
+
+const signProtection: Protection = {
+  protect: async (subkey, header, body) =>
+    concatBytes(body, await hmacTag(subkey, concatBytes(header, body))),
+  open: async (subkey, header, rest) => {
+    const body = rest.subarray(0, rest.length - LACRE.format.tagLength)
+    const expected = await hmacTag(subkey, concatBytes(header, body))
+    const isAuthentic = constantTimeEqual(
+      rest.subarray(rest.length - LACRE.format.tagLength),
+      expected,
+    )
+    if (!isAuthentic) {
+      throw new TamperedError()
+    }
+    return body
+  },
+}
+
+const sealProtection: Protection = {
+  protect: async (subkey, header, body, nonce) =>
+    concatBytes(nonce, await sealBytes(subkey, nonce, body, header)),
+  open: (subkey, header, rest) => {
+    const { nonceLength } = LACRE.modes[Mode.Seal]
+    return openBytes(subkey, rest.subarray(0, nonceLength), rest.subarray(nonceLength), header)
+  },
+}
+
+const PROTECTIONS: Readonly<Record<Mode, Protection>> = Object.freeze({
+  [Mode.Sign]: signProtection,
+  [Mode.Seal]: sealProtection,
+})
+
+const findCodecName = <Values>(codecs: CodecRecord<Values>, codecId: number) => {
+  for (const name in codecs) {
+    if (codecs[name].id === codecId) {
+      return name
+    }
+  }
+  throw new UnknownCodecError()
+}
+
+const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => codec.decode(payload)
+
+const decodeEntry = <Values, Name extends keyof Values>(
+  codecs: CodecRecord<Values>,
+  name: Name,
+  payload: Uint8Array,
+  header: ParsedHeader,
+) => {
+  const entry: DecodedMap<Values>[Name] = {
+    codec: name,
+    value: runCodec(codecs[name], payload),
+    keyId: header.keyId,
+  }
+  return entry
+}
+
+export const encodeToken = async <Value>(
+  value: Value,
+  options: EncodeOptions<Value>,
+  context: EncodeContext,
+) => {
+  const { codec, mode, keys, purpose } = options
+  const { activeKeyId } = keys
+  const { id: codecId } = codec
+  const purposeBytes = encodePurpose(purpose)
+  assertKeyId(activeKeyId)
+  assertCodecId(codecId)
+  const body = ownPayload(codec.encode(value))
+  const nonce = ownBytes(context.nonce)
+  const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: false })
+  const masterKey = await resolveMasterKey(keys, activeKeyId)
+  const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
+  return toBase64Url(
+    concatBytes(header, await PROTECTIONS[mode].protect(subkey, header, body, nonce)),
+  )
+}
+
+export const decodeToken = async <Values>(token: string, options: DecodeOptions<Values>) => {
+  const { mode, keys, purpose } = options
+  const codecs = { ...options.codecs }
+  const purposeBytes = encodePurpose(purpose)
+  const bytes = fromBase64Url(token)
+  const header = parseHeader(bytes, mode)
+  const masterKey = await resolveMasterKey(keys, header.keyId)
+  const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
+  const body = await PROTECTIONS[mode].open(
+    subkey,
+    bytes.subarray(0, header.length),
+    bytes.subarray(header.length),
+  )
+  return decodeEntry(codecs, findCodecName(codecs, header.codecId), body, header)
+}
+
+const nowInSeconds = () => Math.floor(Date.now() / LACRE.envelope.millisecondsPerSecond)
+
+export const encode = <Value>(value: Value, options: EncodeOptions<Value>): Promise<string> =>
+  encodeToken(value, options, { nonce: randomNonce(), now: nowInSeconds() })
+
+export const decode = <Values>(
+  token: string,
+  options: DecodeOptions<Values>,
+): Promise<Decoded<Values>> => decodeToken(token, options)

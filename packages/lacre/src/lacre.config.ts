@@ -71,4 +71,5 @@ export const LACRE = Object.freeze({
     infoPrefix: 'lacre-v1',
     infoSeparator: 0x00,
   }),
+  envelope: Object.freeze({ millisecondsPerSecond: 1000 }),
 })

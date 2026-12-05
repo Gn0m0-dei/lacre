@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { idSet } from '#lacre/codecs/id-set.js'
 import {
   ExpiredError,
   PaddingOverflowError,
@@ -8,10 +9,11 @@ import {
   VersionError,
 } from '#lacre/errors.js'
 import { keyring } from '#lacre/keyring.js'
-import { Mode } from '#lacre/lacre.model.js'
+import { type Codec, Mode } from '#lacre/lacre.model.js'
 import { VectorSource } from './fixtures.model.js'
 import type { ByteViewCase, Fixtures } from './fixtures.model.js'
-import { sequenceBytes } from './hex.utils.js'
+import { fromHex, sequenceBytes } from './hex.utils.js'
+import { appendByte, flipBit, setByte, setUint32, truncateBytes } from './tokens.utils.js'
 
 const maxPropertyBytes = 512
 const tagLength = 16
@@ -37,6 +39,26 @@ const sharedArrayBufferView: ByteViewCase = {
 const masterKey1 = sequenceBytes(32, 0x00)
 const masterKey2 = sequenceBytes(32, 0x20)
 const standardKeyring = keyring({ active: 1, keys: { 1: masterKey1, 2: masterKey2 } })
+const rotatedActiveKeyId = 2
+const rotatedKeyring = keyring({
+  active: rotatedActiveKeyId,
+  keys: { 1: masterKey1, 2: masterKey2 },
+})
+const revokedKeyring = keyring({ active: rotatedActiveKeyId, keys: { 2: masterKey2 } })
+const favoriteIds: readonly number[] = [5, 12, 87]
+const favoritePayloadHex = '05064a'
+const maxTwoBytePurpose = 'ñ'.repeat(127).concat('a')
+const otherPurpose = 'unsubscribe'
+const signTokenText = 'EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA'
+const claimedByteTag: ReadonlyMap<PropertyKey, string> = new Map([
+  [Symbol.toStringTag, Uint8Array.name],
+])
+const otherModes: Readonly<Record<Mode, Mode>> = { [Mode.Sign]: Mode.Seal, [Mode.Seal]: Mode.Sign }
+const emptyApplicationCodec: Codec<readonly number[]> = {
+  id: 0x80,
+  encode: () => new Uint8Array(),
+  decode: () => [],
+}
 const signSubkeyHex = '8937be97a61139c76d3a1747b3e359b5c19c4b0c43578e70e54e0834a7b1c24d'
 const sealSubkeyHex = '7c8573634da479186af825bbd13f4dac8c43b902db67e1ab3018e53183a184b1'
 
@@ -124,7 +146,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
   idSet: {
     codecId: { source: VectorSource.PayloadCodecsSpec, id: 0x01 },
     knownAnswers: [
-      { source: VectorSource.PayloadCodecsSpec, ids: [5, 12, 87], hex: '05064a' },
+      { source: VectorSource.PayloadCodecsSpec, ids: favoriteIds, hex: favoritePayloadHex },
       { source: VectorSource.PayloadCodecsSpec, ids: [], hex: '' },
       { source: VectorSource.Leb128ByHand, ids: [0], hex: '00' },
       { source: VectorSource.Leb128ByHand, ids: [0, 1], hex: '0000' },
@@ -144,7 +166,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       },
     ],
     unsorted: [12, 87, 5, 12],
-    sortedUnique: [5, 12, 87],
+    sortedUnique: favoriteIds,
     maxSafeId: Number.MAX_SAFE_INTEGER,
     maxSafeIdBytes: 8,
     sizeBoundaryIds: [0, 1, 2, 127, 128, 129, 16_383, 16_384, 1_000_000, 2 ** 32, 2 ** 40],
@@ -658,7 +680,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
         source: VectorSource.V1CorePlan,
         keyHex: sealSubkeyHex,
         nonceHex: '000102030405060708090a0b',
-        plaintextHex: '05064a',
+        plaintextHex: favoritePayloadHex,
         additionalDataHex: '140101',
         sealedHex: 'f0c722b90a34e63a267e75d0d52e68b0f84081',
       },
@@ -730,7 +752,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       '\u007f',
       'ñ',
       '😀',
-      'ñ'.repeat(127).concat('a'),
+      maxTwoBytePurpose,
       '€'.repeat(85),
       '😀'.repeat(63).concat('abc'),
       'a'.repeat(255),
@@ -766,9 +788,9 @@ export const FIXTURES = Object.freeze<Fixtures>({
   },
   keyring: {
     standard: standardKeyring,
-    rotated: keyring({ active: 2, keys: { 1: masterKey1, 2: masterKey2 } }),
-    revoked: keyring({ active: 2, keys: { 2: masterKey2 } }),
-    rotatedActiveKeyId: 2,
+    rotated: rotatedKeyring,
+    revoked: revokedKeyring,
+    rotatedActiveKeyId,
     rotatedResolutions: [
       {
         label: 'retired key 1',
@@ -924,6 +946,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       Number.NEGATIVE_INFINITY,
       2 ** 32,
     ],
+    invalidActiveKeyIds: [256, -1, 1.5, Number.NaN],
     keyLengthBoundaries: [0, 31, 32, 33],
     nonCanonicalKeyIdTexts: ['', '01', ' 1', '1 ', '+1', '1e0', '0x1', '1.0', '-0'],
     passphrase: 'correct horse battery staple 123',
@@ -933,5 +956,226 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyKeyLength: 64,
     maxPropertyKeys: 8,
     maxPropertyMarginBytes: 8,
+  },
+  envelope: {
+    ids: favoriteIds,
+    unsortedIds: [87, 5, 12, 87],
+    payloadHex: favoritePayloadHex,
+    otherPurpose,
+    maxPurpose: maxTwoBytePurpose,
+    favorites: { codec: idSet, mode: Mode.Sign, keys: standardKeyring, purpose },
+    favoritesDecoding: {
+      codecs: { favorites: idSet },
+      mode: Mode.Sign,
+      keys: standardKeyring,
+      purpose,
+    },
+    favoritesEntry: { codec: 'favorites', value: favoriteIds, keyId: 1 },
+    knownTokens: [
+      { source: VectorSource.V1CorePlan, mode: Mode.Sign, token: signTokenText },
+      {
+        source: VectorSource.V1CorePlan,
+        mode: Mode.Seal,
+        token: 'FAEBAAECAwQFBgcICQoL8MciuQo05jomfnXQ1S5osPhAgQ',
+      },
+    ],
+    overheads: [
+      { source: VectorSource.TokenEnvelopeSpec, mode: Mode.Sign, overhead: 19 },
+      { source: VectorSource.TokenEnvelopeSpec, mode: Mode.Seal, overhead: 31 },
+    ],
+    invalidPurposes: [
+      { label: 'an empty purpose', source: VectorSource.TokenEnvelopeSpec, purpose: '' },
+      {
+        label: 'a purpose of 128 two-byte characters',
+        source: VectorSource.V1CorePlan,
+        purpose: 'ñ'.repeat(128),
+      },
+      {
+        label: 'a purpose of 256 one-byte characters',
+        source: VectorSource.TokenEnvelopeSpec,
+        purpose: 'a'.repeat(256),
+      },
+    ],
+    modeMismatches: [
+      { source: VectorSource.TokenEnvelopeSpec, issued: Mode.Sign, expected: Mode.Seal },
+      { source: VectorSource.TokenEnvelopeSpec, issued: Mode.Seal, expected: Mode.Sign },
+    ],
+    validCodecIdBoundaries: [0x01, 0x02, 0x7f, 0x80, 0xff],
+    invalidCodecIds: [
+      0,
+      256,
+      257,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ],
+    nonByteOutputs: [
+      {
+        label: 'a typed array moved onto the array prototype',
+        disguise: (payload) => {
+          Object.setPrototypeOf(payload, Array.prototype)
+          return payload
+        },
+      },
+      {
+        label: 'a typed array with no prototype',
+        disguise: (payload) => {
+          Object.setPrototypeOf(payload, null)
+          return payload
+        },
+      },
+      {
+        label: 'a proxy that only claims the Uint8Array tag',
+        disguise: (payload) =>
+          new Proxy(payload, { get: (_target, key) => claimedByteTag.get(key) }),
+      },
+    ],
+    outputMargin: sequenceBytes(4, 0xf0),
+    foreignPayloadScript: `Uint8Array.of(${Array.from(fromHex(favoritePayloadHex)).join(', ')})`,
+    encodeInputChanges: [
+      {
+        label: 'the ids',
+        change: ({ ids }) => {
+          ids.pop()
+        },
+      },
+      {
+        label: 'the mode',
+        change: ({ options }) => {
+          options.mode = otherModes[options.mode]
+        },
+      },
+      {
+        label: 'the purpose',
+        change: ({ options }) => {
+          options.purpose = otherPurpose
+        },
+      },
+      {
+        label: 'the keyring',
+        change: ({ options }) => {
+          options.keys = rotatedKeyring
+        },
+      },
+      {
+        label: 'the active key id',
+        change: ({ keys }) => {
+          keys.activeKeyId = rotatedActiveKeyId
+        },
+      },
+      {
+        label: 'the codec',
+        change: ({ options }) => {
+          options.codec = emptyApplicationCodec
+        },
+      },
+    ],
+    decodeInputChanges: [
+      {
+        label: 'the mode',
+        change: ({ options }) => {
+          options.mode = otherModes[options.mode]
+        },
+      },
+      {
+        label: 'the purpose',
+        change: ({ options }) => {
+          options.purpose = otherPurpose
+        },
+      },
+      {
+        label: 'the keyring',
+        change: ({ options }) => {
+          options.keys = revokedKeyring
+        },
+      },
+      {
+        label: 'the allowed codecs',
+        change: ({ options }) => {
+          options.codecs = { favorites: emptyApplicationCodec }
+        },
+      },
+      {
+        label: 'an allowed codec',
+        change: ({ codecs }) => {
+          codecs.favorites = emptyApplicationCodec
+        },
+      },
+    ],
+    reference: { tokenEncoding: 'base64url', reservedCodecId: 0x00 },
+    maxPropertyPayloadBytes: 64,
+    maxPropertyCodecId: 512,
+    maxPropertyPurposeCodePoints: 128,
+    maxPropertyPurposeFill: 300,
+  },
+  tokens: {
+    source: VectorSource.V1CorePlan,
+    tokenText: signTokenText,
+    tokenHex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+    alterations: [
+      {
+        label: 'flipping bit 0, the low bit of byte 0',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => flipBit(token, 0),
+        hex: '11010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+      {
+        label: 'flipping bit 7, the high bit of byte 0',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => flipBit(token, 7),
+        hex: '90010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+      {
+        label: 'flipping bit 8, the low bit of byte 1',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => flipBit(token, 8),
+        hex: '10000105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+      {
+        label: 'flipping bit 175, the high bit of the last byte',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => flipBit(token, 175),
+        hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8cf4',
+      },
+      {
+        label: 'setting byte 2 to 0x02',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => setByte(token, 2, 0x02),
+        hex: '10010205064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+      {
+        label: 'setting the last byte to 0xff',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => setByte(token, 21, 0xff),
+        hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8cff',
+      },
+      {
+        label: 'writing 0x01020304 big-endian at byte 3',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => setUint32(token, 3, 0x01020304),
+        hex: '10010101020304a3ef465c8fe4aec8ba7fe84cbb8c74',
+      },
+      {
+        label: 'keeping the first 4 bytes',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => truncateBytes(token, 4),
+        hex: '10010105',
+      },
+      {
+        label: 'keeping no byte',
+        source: VectorSource.TokenBytesByHand,
+        alter: (token) => truncateBytes(token, 0),
+        hex: '',
+      },
+      {
+        label: 'appending a zero byte',
+        source: VectorSource.TokenBytesByHand,
+        alter: appendByte,
+        hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c7400',
+      },
+    ],
+    reference: { textEncoding: 'base64url', hexEncoding: 'hex' },
   },
 })

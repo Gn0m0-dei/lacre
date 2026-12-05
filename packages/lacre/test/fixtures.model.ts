@@ -5,6 +5,8 @@ import type {
   BucketSizes,
   EncodeContext,
   Header,
+  Keyring,
+  KeyringConfig,
   LacreErrorName,
   Mode,
   ParsedHeader,
@@ -32,6 +34,7 @@ export enum VectorSource {
   HkdfInfoByHand = 'HKDF info by hand',
   ByteEqualityByHand = 'byte equality by hand',
   WebCryptoSpec = 'W3C Web Cryptography API',
+  KeyManagementSpec = 'key-management spec',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -433,6 +436,67 @@ export interface CryptoFixtures {
   readonly nonEmptyDataWeight: number
 }
 
+export interface KeyringConfigCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly config: KeyringConfig
+}
+
+export interface KeyResolutionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly keyId: number
+  readonly key: Uint8Array
+}
+
+export type ByteIterator = Uint8Array[typeof Symbol.iterator]
+
+export interface KeyTextEntry {
+  readonly keyIdText: string
+  readonly key: Uint8Array
+}
+
+export interface KeyEntry {
+  readonly keyId: number
+  readonly key: Uint8Array
+}
+
+export interface KeyringPropertyCase {
+  readonly entries: readonly KeyEntry[]
+  readonly config: KeyringConfig
+  readonly keyId: number
+}
+
+export interface KeyringReference {
+  readonly keyLength: number
+  readonly keyIdMask: number
+  readonly keyIdCount: number
+}
+
+export interface KeyringFixtures {
+  readonly standard: Keyring
+  readonly rotated: Keyring
+  readonly revoked: Keyring
+  readonly rotatedActiveKeyId: number
+  readonly rotatedResolutions: readonly KeyResolutionCase[]
+  readonly unlistedKeyId: number
+  readonly revokedKeyId: number
+  readonly validConfigs: readonly KeyringConfigCase[]
+  readonly invalidConfigs: readonly KeyringConfigCase[]
+  readonly invalidKeyLengths: readonly number[]
+  readonly viewCases: readonly ByteViewCase[]
+  readonly keyIdBoundaries: readonly number[]
+  readonly keyLengthBoundaries: readonly number[]
+  readonly nonCanonicalKeyIdTexts: readonly string[]
+  readonly passphrase: string
+  readonly marginByte: number
+  readonly reference: KeyringReference
+  readonly maxPropertyKeyId: number
+  readonly maxPropertyKeyLength: number
+  readonly maxPropertyKeys: number
+  readonly maxPropertyMarginBytes: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -446,4 +510,5 @@ export interface Fixtures {
   readonly keys: KeyFixtures
   readonly subkeys: readonly SubkeyCase[]
   readonly crypto: CryptoFixtures
+  readonly keyring: KeyringFixtures
 }

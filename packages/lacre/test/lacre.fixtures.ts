@@ -7,6 +7,7 @@ import {
   UnknownKeyError,
   VersionError,
 } from '#lacre/errors.js'
+import { keyring } from '#lacre/keyring.js'
 import { Mode } from '#lacre/lacre.model.js'
 import { VectorSource } from './fixtures.model.js'
 import type { ByteViewCase, Fixtures } from './fixtures.model.js'
@@ -25,8 +26,17 @@ const nodeBufferView: ByteViewCase = {
   label: 'Node Buffer view',
   allocate: (bytes) => Buffer.from(bytes),
 }
+const sharedArrayBufferView: ByteViewCase = {
+  label: 'SharedArrayBuffer view',
+  allocate: (bytes) => {
+    const shared = new Uint8Array(new SharedArrayBuffer(bytes.length))
+    shared.set(bytes)
+    return shared
+  },
+}
 const masterKey1 = sequenceBytes(32, 0x00)
 const masterKey2 = sequenceBytes(32, 0x20)
+const standardKeyring = keyring({ active: 1, keys: { 1: masterKey1, 2: masterKey2 } })
 const signSubkeyHex = '8937be97a61139c76d3a1747b3e359b5c19c4b0c43578e70e54e0834a7b1c24d'
 const sealSubkeyHex = '7c8573634da479186af825bbd13f4dac8c43b902db67e1ab3018e53183a184b1'
 
@@ -725,18 +735,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       '😀'.repeat(63).concat('abc'),
       'a'.repeat(255),
     ],
-    viewCases: [
-      uint8ArrayView,
-      nodeBufferView,
-      {
-        label: 'SharedArrayBuffer view',
-        allocate: (bytes) => {
-          const shared = new Uint8Array(new SharedArrayBuffer(bytes.length))
-          shared.set(bytes)
-          return shared
-        },
-      },
-    ],
+    viewCases: [uint8ArrayView, nodeBufferView, sharedArrayBufferView],
     headerLengths: [3, 7],
     invalidAesKeyLength: 31,
     nonceDraws: 64,
@@ -764,5 +763,175 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyExtraBytes: 4,
     emptyDataWeight: 1,
     nonEmptyDataWeight: 3,
+  },
+  keyring: {
+    standard: standardKeyring,
+    rotated: keyring({ active: 2, keys: { 1: masterKey1, 2: masterKey2 } }),
+    revoked: keyring({ active: 2, keys: { 2: masterKey2 } }),
+    rotatedActiveKeyId: 2,
+    rotatedResolutions: [
+      {
+        label: 'retired key 1',
+        source: VectorSource.KeyManagementSpec,
+        keyId: 1,
+        key: masterKey1,
+      },
+      { label: 'active key 2', source: VectorSource.KeyManagementSpec, keyId: 2, key: masterKey2 },
+    ],
+    unlistedKeyId: 3,
+    revokedKeyId: 1,
+    validConfigs: [
+      {
+        label: 'the lowest key id as the active key',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 0, keys: { 0: masterKey1 } },
+      },
+      {
+        label: 'the highest key id as the active key',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 255, keys: { 255: masterKey1 } },
+      },
+      {
+        label: 'key ids 0 and 255 together',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 0, keys: { 0: masterKey1, 255: masterKey2 } },
+      },
+    ],
+    invalidConfigs: [
+      {
+        label: 'an active key that is not listed',
+        source: VectorSource.V1CorePlan,
+        config: { active: 3, keys: { 1: masterKey1 } },
+      },
+      {
+        label: 'an empty key map',
+        source: VectorSource.V1CorePlan,
+        config: { active: 1, keys: {} },
+      },
+      {
+        label: 'an active key id above 255',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 256, keys: { 256: masterKey1 } },
+      },
+      {
+        label: 'a negative key id',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: -1, keys: { [-1]: masterKey1 } },
+      },
+      {
+        label: 'a fractional key id',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1.5, keys: { 1.5: masterKey1 } },
+      },
+      {
+        label: 'a NaN key id',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: Number.NaN, keys: { [Number.NaN]: masterKey1 } },
+      },
+      {
+        label: 'a retired key id above 255',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: masterKey1, 256: masterKey2 } },
+      },
+      {
+        label: 'a retired negative key id',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: masterKey1, [-1]: masterKey2 } },
+      },
+      {
+        label: 'a key shorter than 32 bytes',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: new Uint8Array(31) } },
+      },
+      {
+        label: 'a key longer than 32 bytes',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: new Uint8Array(33) } },
+      },
+      {
+        label: 'an empty key',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: new Uint8Array() } },
+      },
+      {
+        label: 'a retired key shorter than 32 bytes',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: { 1: masterKey1, 2: new Uint8Array(31) } },
+      },
+      {
+        label: 'colliding key id texts "1" and "01"',
+        source: VectorSource.KeyManagementSpec,
+        config: {
+          active: 1,
+          keys: Object.fromEntries([
+            ['1', masterKey1],
+            ['01', masterKey2],
+          ]),
+        },
+      },
+      {
+        label: 'an empty key id text',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 0, keys: Object.fromEntries([['', masterKey1]]) },
+      },
+      {
+        label: 'a key id text with a leading space',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([[' 1', masterKey1]]) },
+      },
+      {
+        label: 'a key id text with a leading zero',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([['01', masterKey1]]) },
+      },
+      {
+        label: 'a key id text with a plus sign',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([['+1', masterKey1]]) },
+      },
+      {
+        label: 'a key id text in exponent form',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([['1e0', masterKey1]]) },
+      },
+      {
+        label: 'a hexadecimal key id text',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([['0x1', masterKey1]]) },
+      },
+      {
+        label: 'a key id text with a fraction of zero',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 1, keys: Object.fromEntries([['1.0', masterKey1]]) },
+      },
+      {
+        label: 'a negative zero key id text',
+        source: VectorSource.KeyManagementSpec,
+        config: { active: 0, keys: Object.fromEntries([['-0', masterKey1]]) },
+      },
+    ],
+    invalidKeyLengths: [0, 16, 31, 33],
+    viewCases: [uint8ArrayView, nodeBufferView, sharedArrayBufferView],
+    keyIdBoundaries: [
+      0,
+      255,
+      -1,
+      256,
+      1.5,
+      254.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      2 ** 32,
+    ],
+    keyLengthBoundaries: [0, 31, 32, 33],
+    nonCanonicalKeyIdTexts: ['', '01', ' 1', '1 ', '+1', '1e0', '0x1', '1.0', '-0'],
+    passphrase: 'correct horse battery staple 123',
+    marginByte: 0xff,
+    reference: { keyLength: 32, keyIdMask: 0xff, keyIdCount: 256 },
+    maxPropertyKeyId: 512,
+    maxPropertyKeyLength: 64,
+    maxPropertyKeys: 8,
+    maxPropertyMarginBytes: 8,
   },
 })

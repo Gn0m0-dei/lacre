@@ -9,6 +9,7 @@ export {
   UnknownKeyError,
   VersionError,
 } from './errors.js'
+export { keyring } from './keyring.js'
 export { Mode } from './lacre.model.js'
 export type {
   Codec,

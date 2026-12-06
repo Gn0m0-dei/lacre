@@ -58,8 +58,6 @@ const modes = Object.values(Mode)
 
 const openingFields: readonly GcmOpeningField[] = ['key', 'nonce', 'sealed', 'additionalData']
 
-const errorCauseKey: keyof Error = 'cause'
-
 const textEncoder = new TextEncoder()
 
 const encodeText = (text: string) => textEncoder.encode(text)
@@ -360,7 +358,7 @@ describe('crypto', () => {
     async (knownAnswer) => {
       const opening = knownOpening(knownAnswer)
       const sealed = flipBit(opening.sealed, 0)
-      await expect(openWith({ ...opening, sealed })).rejects.not.toHaveProperty(errorCauseKey)
+      await expect(openWith({ ...opening, sealed })).rejects.not.toHaveProperty(FIXTURES.causeField)
     },
   )
 

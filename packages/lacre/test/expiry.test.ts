@@ -37,7 +37,6 @@ const {
   expiringDecode,
   expiryField,
   coveredByTolerance,
-  keylessKeyring,
   systemClock,
   reference,
   shortestLifetime,
@@ -47,6 +46,8 @@ const {
   maxPropertyDecodeOffset,
   propertyRuns,
 } = FIXTURES.expiry
+
+const keylessKeyring = FIXTURES.keyring.keyless
 
 const headerReference = FIXTURES.format.reference
 

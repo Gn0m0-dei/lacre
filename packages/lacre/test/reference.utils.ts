@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { createCipheriv, createHmac, hkdfSync } from 'node:crypto'
 import { Mode } from '#lacre/lacre.model.js'
 import type { ReferenceProtection, ReferenceTokenInput } from './fixtures.model.js'
+import { fromHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 
 const cryptoReference = FIXTURES.crypto.reference
@@ -63,6 +64,20 @@ export const referenceToken = (input: ReferenceTokenInput) => {
   const subkey = referenceSubkey(input.masterKey, input.mode, input.purpose)
   const body = referenceProtections[input.mode](subkey, header, input.payload, input.nonce)
   return Buffer.concat([header, body]).toString(tokenEncoding)
+}
+
+export const referencePaddedBytesToken = (mode: Mode, purposeText: string, paddedHex: string) => {
+  const input: ReferenceTokenInput = {
+    mode,
+    keyId: FIXTURES.keyring.standard.activeKeyId,
+    codecId: FIXTURES.bytes.codecId.id,
+    masterKey: FIXTURES.keys.masterKey1,
+    purpose: purposeText,
+    payload: fromHex(paddedHex),
+    nonce: FIXTURES.context.nonce,
+    padded: true,
+  }
+  return referenceToken(input)
 }
 
 export const referenceBucketFor = (length: number, sizes: readonly number[]) =>

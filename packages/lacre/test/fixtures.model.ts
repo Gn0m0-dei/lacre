@@ -1,8 +1,9 @@
 import type { CipherGCMTypes } from 'node:crypto'
 import type { Arbitrary } from 'fast-check'
-import type { LacreError } from '#lacre/errors.js'
+import type { LacreError, TamperedError } from '#lacre/errors.js'
 import type {
   BucketSizes,
+  Codec,
   CodecRecord,
   Decoded,
   DecodeOptions,
@@ -42,6 +43,7 @@ export enum VectorSource {
   TokenBytesByHand = 'token bytes by hand',
   UnixTimeByHand = 'Unix time by hand',
   Ecma262SafeIntegers = 'ECMA-262 safe integers',
+  Rfc4648PadBits = 'RFC 4648 section 3.5',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -485,6 +487,7 @@ export interface KeyringFixtures {
   readonly standard: Keyring
   readonly rotated: Keyring
   readonly revoked: Keyring
+  readonly keyless: Keyring
   readonly rotatedActiveKeyId: number
   readonly rotatedResolutions: readonly KeyResolutionCase[]
   readonly unlistedKeyId: number
@@ -729,7 +732,6 @@ export interface ExpiryFixtures {
   readonly invalidLifetimes: readonly number[]
   readonly invalidIssueClocks: readonly IssueClockRejectionCase[]
   readonly invalidTolerances: readonly ToleranceRejectionCase[]
-  readonly keylessKeyring: Keyring
   readonly systemClock: SystemClockFixtures
   readonly reference: ExpiryReference
   readonly shortestLifetime: number
@@ -794,6 +796,95 @@ export interface PaddingEnvelopeFixtures {
   readonly propertyRuns: number
 }
 
+export enum IssuedToken {
+  Favorites = 'favorites',
+  InvalidPadding = 'invalid padding',
+  FailingCodec = 'failing codec',
+}
+
+export type TokenIssuer = (mode: Mode) => Promise<string>
+
+export interface TamperingValues {
+  readonly favorites: readonly number[]
+  readonly files: Uint8Array
+  readonly failing: Uint8Array
+}
+
+export interface DecodeAttempt {
+  readonly token: string
+  readonly options: DecodeOptions<TamperingValues>
+}
+
+export type AttemptChange = (attempt: DecodeAttempt) => DecodeAttempt
+
+export interface RejectionShape {
+  readonly constructor: typeof TamperedError
+  readonly name: `${LacreErrorName}`
+  readonly message: string
+  readonly cause?: Error
+}
+
+export interface TamperingCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly issued: IssuedToken
+  readonly change: AttemptChange
+  readonly rejection: RejectionShape
+}
+
+export type ErrorField = keyof Error
+
+export interface UnknownVersionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly alter: TokenAlteration
+}
+
+export interface DuplicateCodecValues {
+  readonly first: readonly number[]
+  readonly second: Uint8Array
+  readonly third: Uint8Array
+}
+
+export type DuplicateCodecsFactory = () => CodecRecord<DuplicateCodecValues>
+
+export interface DuplicateCodecsCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly alter: TokenAlteration
+  readonly codecs: DuplicateCodecsFactory
+}
+
+export interface TokenRespelling {
+  readonly source: VectorSource
+  readonly respell: TokenAlteration
+}
+
+export interface NamedCodecValues {
+  readonly legacy: Uint8Array
+  readonly current: readonly number[]
+}
+
+export interface NamedCodecKnownAnswer {
+  readonly source: VectorSource
+  readonly entry: Decoded<NamedCodecValues>
+}
+
+export interface CodecsEnvelopeFixtures {
+  readonly messageSource: VectorSource
+  readonly failingCodec: Codec<Uint8Array>
+  readonly codecFailure: Error
+  readonly invalidPadding: PaddingRejectionCase
+  readonly tamperingDecoding: DecodeOptions<TamperingValues>
+  readonly respelling: TokenRespelling
+  readonly tamperings: readonly TamperingCase[]
+  readonly codecFailureTampering: TamperingCase
+  readonly unknownVersions: readonly UnknownVersionCase[]
+  readonly duplicateCodecs: readonly DuplicateCodecsCase[]
+  readonly namedDecoding: DecodeOptions<NamedCodecValues>
+  readonly namedEntry: NamedCodecKnownAnswer
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -803,6 +894,7 @@ export interface Fixtures {
   readonly padding: PaddingFixtures
   readonly format: FormatFixtures
   readonly purpose: string
+  readonly causeField: ErrorField
   readonly context: EncodeContext
   readonly keys: KeyFixtures
   readonly subkeys: readonly SubkeyCase[]
@@ -812,4 +904,5 @@ export interface Fixtures {
   readonly tokens: TokensFixtures
   readonly expiry: ExpiryFixtures
   readonly paddingEnvelope: PaddingEnvelopeFixtures
+  readonly codecsEnvelope: CodecsEnvelopeFixtures
 }

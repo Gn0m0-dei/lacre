@@ -33,6 +33,7 @@ import {
   referenceBucketFor,
   referenceFirstByte,
   referenceLargest,
+  referencePaddedBytesToken,
   referenceToken,
 } from './reference.utils.js'
 import { tokenBytes } from './tokens.utils.js'
@@ -43,7 +44,9 @@ const { masterKey1 } = FIXTURES.keys
 
 const { ids, favorites } = FIXTURES.envelope
 
-const { keylessKeyring, shortestLifetime } = FIXTURES.expiry
+const { shortestLifetime } = FIXTURES.expiry
+
+const keylessKeyring = FIXTURES.keyring.keyless
 
 const { emptyDataWeight, nonEmptyDataWeight } = FIXTURES.crypto
 
@@ -102,19 +105,8 @@ const paddedFavoritesToken = (mode: Mode) => {
   return referenceToken(input)
 }
 
-const paddedFilesToken = (mode: Mode, paddedHex: string) => {
-  const input: ReferenceTokenInput = {
-    mode,
-    keyId: files.keys.activeKeyId,
-    codecId: FIXTURES.bytes.codecId.id,
-    masterKey: masterKey1,
-    purpose: files.purpose,
-    payload: fromHex(paddedHex),
-    nonce: context.nonce,
-    padded: true,
-  }
-  return referenceToken(input)
-}
+const paddedFilesToken = (mode: Mode, paddedHex: string) =>
+  referencePaddedBytesToken(mode, files.purpose, paddedHex)
 
 const arrangePaddedEncoding = (mode: Mode) => {
   const buckets = [...favoriteBuckets]

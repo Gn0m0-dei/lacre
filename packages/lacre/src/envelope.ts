@@ -129,7 +129,24 @@ const findCodecName = <Values>(codecs: CodecRecord<Values>, codecId: number) => 
   throw new UnknownCodecError()
 }
 
-const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => codec.decode(payload)
+const assertUniqueCodecIds = <Values>(codecs: CodecRecord<Values>) => {
+  const seen = new Set<number>()
+  for (const name in codecs) {
+    const { id } = codecs[name]
+    if (seen.has(id)) {
+      throw new TypeError('lacre: two allowed codecs share the same id')
+    }
+    seen.add(id)
+  }
+}
+
+const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => {
+  try {
+    return codec.decode(payload)
+  } catch (cause) {
+    throw new TamperedError({ cause })
+  }
+}
 
 const decodeEntry = <Values, Name extends keyof Values>(
   codecs: CodecRecord<Values>,
@@ -180,6 +197,7 @@ export const decodeToken = async <Values>(
 ) => {
   const { mode, keys, purpose, clockTolerance = LACRE.envelope.defaultClockTolerance } = options
   const codecs = { ...options.codecs }
+  assertUniqueCodecIds(codecs)
   const purposeBytes = encodePurpose(purpose)
   assertClockTolerance(clockTolerance)
   const bytes = fromBase64Url(token)

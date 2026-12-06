@@ -89,3 +89,66 @@ const token = await encode([5, 12, 87], {
 Tokens issued with the same options whose payloads are padded to the same bucket have the same length; the mode and whether `expiresIn` is set are part of those options, since a sealed token carries 12 more bytes and an expiry 4 more. `decode` needs no option: the token records that it is padded, and the padding is removed before the codec reads the payload. When the payload and its marker byte do not fit in the largest bucket, `encode` fails with `PaddingOverflowError` and issues no token. Every size must be a positive safe integer; a size that is not, or an empty list, throws a `RangeError`.
 
 Padding only hides the length in seal mode. In sign mode the payload is readable in the token anyway.
+
+## Errors
+
+Every failure caused by the token itself is a `LacreError`, and each kind is its own subclass with a fixed message:
+
+- `TamperedError`, `lacre: invalid token`: the text is not canonical base64url, the mode is not the one you asked for, the token is too short, the tag does not verify (a changed byte, another purpose or another key), the padding is invalid, or the codec could not read the payload.
+- `ExpiredError`, `lacre: token expired`: the token is past its expiry plus `clockTolerance`.
+- `UnknownKeyError`, `lacre: unknown key`: the keyring returned no key for the token's key id, or for the active key id on `encode`.
+- `UnknownCodecError`, `lacre: codec not allowed`: the token is genuine, but its codec is not among the codecs you allowed.
+- `VersionError`, `lacre: unsupported token version`: the token is not a version 1 token.
+- `PaddingOverflowError`, `lacre: payload larger than the largest padding bucket`: on `encode` only, the payload and its marker byte do not fit in the largest bucket.
+
+`decode` checks a token in this order and stops at the first failure:
+
+1. canonical base64url: `TamperedError`
+2. version: `VersionError`
+3. mode, and a length long enough for that mode: `TamperedError`
+4. key id: `UnknownKeyError`
+5. tag: `TamperedError`
+6. expiry: `ExpiredError`
+7. codec id: `UnknownCodecError`
+8. padding, when the token is padded: `TamperedError`
+9. codec decode: `TamperedError`
+
+The expiry, the codec id and the payload are acted on only after the tag is verified, and the header is authenticated too, so a changed codec id or expiry fails at step 5, not at step 6 or 7. Every `TamperedError` carries the same message, whichever check failed, so the error tells an attacker nothing about how close a forgery came.
+
+Answer every `LacreError` with the same generic HTTP response, and let everything else through:
+
+```ts
+import { decode, idSet, LacreError, Mode } from 'lacre'
+
+const openFavorites = async (token: string) => {
+  try {
+    const { value } = await decode(token, {
+      codecs: { favorites: idSet },
+      mode: Mode.Seal,
+      keys,
+      purpose: 'favorites',
+    })
+    return Response.json(value)
+  } catch (error) {
+    if (error instanceof LacreError) {
+      return new Response('Not found', { status: 404 })
+    }
+    throw error
+  }
+}
+```
+
+Errors that are not a `LacreError` mean a bug or an outage, not a bad token, and should reach your error handling:
+
+- a `RangeError` for invalid options: a purpose that is not 1 to 255 UTF-8 bytes, an invalid `expiresIn`, `clockTolerance` or `pad`, a codec passed to `encode` whose id is not an integer from 1 to 255, a key id that is not an integer from 0 to 255, a `keyring()` whose `active` id is not among its `keys`, or a master key that is not 32 bytes;
+- a `TypeError` when two allowed codecs share an id, checked before `decode` reads the token;
+- a `TypeError` when a codec's `encode` returns something other than a `Uint8Array`;
+- any error your own keyring's `resolve` throws or rejects with, unchanged, so an unreachable key service is never reported as an unknown key.
+
+### Writing a codec
+
+A codec is an object with an `id`, an `encode` function and a `decode` function; give an application codec an id from `0x80` to `0xFF`, since `0x01` is `idSet`, `0x02` is `bytes` and `0x03` to `0x7F` are reserved for future built-in codecs. Keep in mind:
+
+- The codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
+- lacre's `decode` copies the record of allowed codecs when it is called, but not the codec objects in it: do not change a codec object while a call to lacre's `decode` that allows it is running.
+- The codec's `decode` should throw on bytes it cannot read. lacre's `decode` then fails with a `TamperedError` whose `cause` is the error the codec threw, with the same generic message as every other `TamperedError`.

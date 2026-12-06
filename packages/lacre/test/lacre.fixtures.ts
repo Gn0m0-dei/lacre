@@ -10,11 +10,35 @@ import {
   VersionError,
 } from '#lacre/errors.js'
 import { keyring } from '#lacre/keyring.js'
-import { type Codec, type KeyLookup, Mode } from '#lacre/lacre.model.js'
-import { VectorSource } from './fixtures.model.js'
-import type { ByteViewCase, Fixtures, ToleranceCase } from './fixtures.model.js'
+import {
+  type Codec,
+  type CodecRecord,
+  type KeyLookup,
+  type LacreErrorName,
+  Mode,
+} from '#lacre/lacre.model.js'
+import { IssuedToken, VectorSource } from './fixtures.model.js'
+import type {
+  AttemptChange,
+  ByteViewCase,
+  DuplicateCodecValues,
+  Fixtures,
+  PaddingRejectionCase,
+  RejectionShape,
+  TamperingCase,
+  TokenAlteration,
+  TokenAlterationCase,
+  ToleranceCase,
+} from './fixtures.model.js'
 import { fromHex, sequenceBytes } from './hex.utils.js'
-import { appendByte, flipBit, setByte, setUint32, truncateBytes } from './tokens.utils.js'
+import {
+  appendByte,
+  flipBit,
+  setByte,
+  setUint32,
+  tokenBytes,
+  truncateBytes,
+} from './tokens.utils.js'
 
 const maxPropertyBytes = 512
 const tagLength = 16
@@ -55,8 +79,9 @@ const claimedByteTag: ReadonlyMap<PropertyKey, string> = new Map([
   [Symbol.toStringTag, Uint8Array.name],
 ])
 const otherModes: Readonly<Record<Mode, Mode>> = { [Mode.Sign]: Mode.Seal, [Mode.Seal]: Mode.Sign }
+const firstApplicationCodecId = 0x80
 const emptyApplicationCodec: Codec<readonly number[]> = {
-  id: 0x80,
+  id: firstApplicationCodecId,
   encode: () => new Uint8Array(),
   decode: () => [],
 }
@@ -77,13 +102,123 @@ const specTolerance: ToleranceCase = {
   overdue: 5,
   clockTolerance: 10,
 }
+const tamperedName: `${LacreErrorName}` = 'TamperedError'
+const tamperedMessage = 'lacre: invalid token'
+const bitsPerByte = 8
+const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+const paddedFlagFlipped: TokenAlterationCase = {
+  label: 'flipping bit 0, the low bit of byte 0',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => flipBit(token, 0),
+  hex: '11010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+}
+const versionBitFlipped: TokenAlterationCase = {
+  label: 'flipping bit 7, the high bit of byte 0',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => flipBit(token, 7),
+  hex: '90010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+}
+const codecIdForged: TokenAlterationCase = {
+  label: 'setting byte 2 to 0x02',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => setByte(token, 2, 0x02),
+  hex: '10010205064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
+}
+const uint32Written: TokenAlterationCase = {
+  label: 'writing 0x01020304 big-endian at byte 3',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => setUint32(token, 3, 0x01020304),
+  hex: '10010101020304a3ef465c8fe4aec8ba7fe84cbb8c74',
+}
+const firstFourBytesKept: TokenAlterationCase = {
+  label: 'keeping the first 4 bytes',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => truncateBytes(token, 4),
+  hex: '10010105',
+}
+const noByteKept: TokenAlterationCase = {
+  label: 'keeping no byte',
+  source: VectorSource.TokenBytesByHand,
+  alter: (token) => truncateBytes(token, 0),
+  hex: '',
+}
+const zeroByteAppended: TokenAlterationCase = {
+  label: 'appending a zero byte',
+  source: VectorSource.TokenBytesByHand,
+  alter: appendByte,
+  hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c7400',
+}
+const lowestCharacterBit = 0b000001
+const lastBitFlipped: TokenAlteration = (token) =>
+  flipBit(token, tokenBytes(token).length * bitsPerByte - 1)
+const nonCanonicalSpelling: TokenAlteration = (token) => {
+  const lastCharacterValue = base64UrlAlphabet.indexOf(token.at(-1) ?? '')
+  return token
+    .slice(0, -1)
+    .concat(base64UrlAlphabet.charAt(lastCharacterValue ^ lowestCharacterBit))
+}
+const paddingCharacterAppended: TokenAlteration = (token) => token.concat('=')
+const tokenKept: TokenAlteration = (token) => token
+const allZerosPadding: PaddingRejectionCase = {
+  label: 'all zeros',
+  source: VectorSource.Iso7816PaddingByHand,
+  hex: '00000000',
+}
+const codecFailure = new RangeError('cursor out of range')
+const failingCodec: Codec<Uint8Array> = {
+  id: firstApplicationCodecId,
+  encode: (value) => value,
+  decode: () => {
+    throw codecFailure
+  },
+}
+const bytesWithIdSetId: Codec<Uint8Array> = { ...bytes, id: 0x01 }
+const bytesWithApplicationId: Codec<Uint8Array> = { ...bytes, id: firstApplicationCodecId }
+const duplicateOnFirstRead = () => {
+  const firstReads = [bytesWithIdSetId]
+  const codecs: CodecRecord<DuplicateCodecValues> = {
+    first: idSet,
+    second: bytes,
+    get third() {
+      return firstReads.shift() ?? bytesWithApplicationId
+    },
+  }
+  return codecs
+}
+const genericRejection: RejectionShape = {
+  constructor: TamperedError,
+  name: tamperedName,
+  message: tamperedMessage,
+}
+const unchanged: AttemptChange = (attempt) => attempt
+const altering = (alter: TokenAlteration) => {
+  const change: AttemptChange = ({ token, options }) => ({ token: alter(token), options })
+  return change
+}
+const codecFailureTampering: TamperingCase = {
+  label: 'issuing it with a codec that throws',
+  source: VectorSource.TokenEnvelopeSpec,
+  issued: IssuedToken.FailingCodec,
+  change: unchanged,
+  rejection: { ...genericRejection, cause: codecFailure },
+}
+const tamperedBy = ({ label, alter }: TokenAlterationCase) => {
+  const tampering: TamperingCase = {
+    label,
+    source: VectorSource.TokenEnvelopeSpec,
+    issued: IssuedToken.Favorites,
+    change: altering(alter),
+    rejection: genericRejection,
+  }
+  return tampering
+}
 
 export const FIXTURES = Object.freeze<Fixtures>({
   errors: [
     {
       create: (options) => new TamperedError(options),
-      name: 'TamperedError',
-      message: 'lacre: invalid token',
+      name: tamperedName,
+      message: tamperedMessage,
     },
     {
       create: (options) => new ExpiredError(options),
@@ -149,9 +284,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     invalidLengthRemainder: 1,
     maxPropertyBytes,
     maxPropertyTextLength: 12,
-    propertyTextUnits: Array.from(
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=+/ .\n\t\r\fé\u0100😀\uD800',
-    ),
+    propertyTextUnits: Array.from(base64UrlAlphabet.concat('=+/ .\n\t\r\fé\u0100😀\uD800')),
   },
   hex: {
     invalidTexts: ['abc', 'zz', '05 06', '05 06 4a'],
@@ -297,7 +430,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       { source: VectorSource.Iso7816PaddingByHand, length: 300 },
     ],
     invalidPaddings: [
-      { label: 'all zeros', source: VectorSource.Iso7816PaddingByHand, hex: '00000000' },
+      allZerosPadding,
       { label: 'a single zero byte', source: VectorSource.Iso7816PaddingByHand, hex: '00' },
       { label: 'an empty input', source: VectorSource.Iso7816PaddingByHand, hex: '' },
       {
@@ -638,7 +771,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       byteHexWidth: 2,
       expiryHexWidth: 8,
       versionRejection: 'VersionError',
-      tamperedRejection: 'TamperedError',
+      tamperedRejection: tamperedName,
     },
     maxPropertyExtraBytes: 8,
     maxPropertyMarginBytes: 4,
@@ -648,6 +781,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     emptyTokenWeight: 1,
   },
   purpose,
+  causeField: 'cause',
   context: { nonce: sequenceBytes(12, 0x00), now: issueTime },
   keys: { masterKey1, masterKey2 },
   subkeys: [
@@ -793,7 +927,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       maxPurposeBytes: 255,
       maxPurposeCodePoints: 63,
       purposeFiller: 'a',
-      bitsPerByte: 8,
+      bitsPerByte,
       maxByte: 0xff,
     },
     maxPropertyDataBytes: maxPropertyBytes,
@@ -807,6 +941,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     standard: standardKeyring,
     rotated: rotatedKeyring,
     revoked: revokedKeyring,
+    keyless: { activeKeyId: 1, resolve: () => Promise.resolve(missingKey) },
     rotatedActiveKeyId,
     rotatedResolutions: [
       {
@@ -1144,18 +1279,8 @@ export const FIXTURES = Object.freeze<Fixtures>({
     tokenText: signTokenText,
     tokenHex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
     alterations: [
-      {
-        label: 'flipping bit 0, the low bit of byte 0',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => flipBit(token, 0),
-        hex: '11010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
-      },
-      {
-        label: 'flipping bit 7, the high bit of byte 0',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => flipBit(token, 7),
-        hex: '90010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
-      },
+      paddedFlagFlipped,
+      versionBitFlipped,
       {
         label: 'flipping bit 8, the low bit of byte 1',
         source: VectorSource.TokenBytesByHand,
@@ -1168,42 +1293,17 @@ export const FIXTURES = Object.freeze<Fixtures>({
         alter: (token) => flipBit(token, 175),
         hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8cf4',
       },
-      {
-        label: 'setting byte 2 to 0x02',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => setByte(token, 2, 0x02),
-        hex: '10010205064aa7a3ef465c8fe4aec8ba7fe84cbb8c74',
-      },
+      codecIdForged,
       {
         label: 'setting the last byte to 0xff',
         source: VectorSource.TokenBytesByHand,
         alter: (token) => setByte(token, 21, 0xff),
         hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8cff',
       },
-      {
-        label: 'writing 0x01020304 big-endian at byte 3',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => setUint32(token, 3, 0x01020304),
-        hex: '10010101020304a3ef465c8fe4aec8ba7fe84cbb8c74',
-      },
-      {
-        label: 'keeping the first 4 bytes',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => truncateBytes(token, 4),
-        hex: '10010105',
-      },
-      {
-        label: 'keeping no byte',
-        source: VectorSource.TokenBytesByHand,
-        alter: (token) => truncateBytes(token, 0),
-        hex: '',
-      },
-      {
-        label: 'appending a zero byte',
-        source: VectorSource.TokenBytesByHand,
-        alter: appendByte,
-        hex: '10010105064aa7a3ef465c8fe4aec8ba7fe84cbb8c7400',
-      },
+      uint32Written,
+      firstFourBytesKept,
+      noByteKept,
+      zeroByteAppended,
     ],
     reference: { textEncoding: 'base64url', hexEncoding: 'hex' },
   },
@@ -1306,7 +1406,6 @@ export const FIXTURES = Object.freeze<Fixtures>({
       { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.NEGATIVE_INFINITY },
       { source: VectorSource.Ecma262SafeIntegers, clockTolerance: Number.MAX_SAFE_INTEGER + 1 },
     ],
-    keylessKeyring: { activeKeyId: 1, resolve: () => Promise.resolve(missingKey) },
     systemClock: {
       source: VectorSource.UnixTimeByHand,
       lastIssueInstant: new Date('2026-01-01T00:00:00.999Z'),
@@ -1363,5 +1462,139 @@ export const FIXTURES = Object.freeze<Fixtures>({
     ],
     statisticsSuffix,
     propertyRuns: 200,
+  },
+  codecsEnvelope: {
+    messageSource: VectorSource.V1CorePlan,
+    failingCodec,
+    codecFailure,
+    invalidPadding: allZerosPadding,
+    tamperingDecoding: {
+      codecs: { favorites: idSet, files: bytes, failing: failingCodec },
+      mode: Mode.Sign,
+      keys: standardKeyring,
+      purpose,
+    },
+    respelling: { source: VectorSource.Rfc4648PadBits, respell: nonCanonicalSpelling },
+    tamperings: [
+      {
+        label: 'flipping its last bit, a wrong tag',
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: altering(lastBitFlipped),
+        rejection: genericRejection,
+      },
+      tamperedBy(firstFourBytesKept),
+      tamperedBy(codecIdForged),
+      {
+        label: 'setting byte 2 to the reserved id 0x03',
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: altering((token) => setByte(token, 2, 0x03)),
+        rejection: genericRejection,
+      },
+      tamperedBy(paddedFlagFlipped),
+      tamperedBy(uint32Written),
+      tamperedBy(noByteKept),
+      tamperedBy(zeroByteAppended),
+      {
+        label: 'setting one unused trailing bit',
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: altering(nonCanonicalSpelling),
+        rejection: genericRejection,
+      },
+      {
+        label: 'appending a "=" to its text',
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: altering(paddingCharacterAppended),
+        rejection: genericRejection,
+      },
+      {
+        label: `decoding for purpose "${otherPurpose}"`,
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: ({ token, options }) => ({ token, options: { ...options, purpose: otherPurpose } }),
+        rejection: genericRejection,
+      },
+      {
+        label: 'decoding in the other mode',
+        source: VectorSource.TokenEnvelopeSpec,
+        issued: IssuedToken.Favorites,
+        change: ({ token, options }) => ({
+          token,
+          options: { ...options, mode: otherModes[options.mode] },
+        }),
+        rejection: genericRejection,
+      },
+      {
+        label: `authenticating a padding of ${allZerosPadding.label}`,
+        source: allZerosPadding.source,
+        issued: IssuedToken.InvalidPadding,
+        change: unchanged,
+        rejection: genericRejection,
+      },
+      codecFailureTampering,
+    ],
+    codecFailureTampering,
+    unknownVersions: [
+      {
+        label: versionBitFlipped.label,
+        source: VectorSource.TokenEnvelopeSpec,
+        alter: versionBitFlipped.alter,
+      },
+      {
+        label: 'setting byte 0 to 0x20, version 2',
+        source: VectorSource.TokenEnvelopeSpec,
+        alter: (token) => setByte(token, 0, 0x20),
+      },
+      {
+        label: 'replacing it with "IA", the byte 0x20',
+        source: VectorSource.TokenEnvelopeSpec,
+        alter: () => 'IA',
+      },
+    ],
+    duplicateCodecs: [
+      {
+        label: 'the bytes codec under two names',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: tokenKept,
+        codecs: () => ({ first: idSet, second: bytes, third: bytes }),
+      },
+      {
+        label: 'two codec objects that share id 0x02',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: tokenKept,
+        codecs: () => ({ first: idSet, second: bytes, third: { ...bytes } }),
+      },
+      {
+        label: 'a first and a third codec with id 0x01',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: tokenKept,
+        codecs: () => ({ first: idSet, second: bytes, third: bytesWithIdSetId }),
+      },
+      {
+        label: 'a getter that duplicates id 0x01 once',
+        source: VectorSource.V1CorePlan,
+        alter: tokenKept,
+        codecs: duplicateOnFirstRead,
+      },
+      {
+        label: 'duplicates and a "=" after the token',
+        source: VectorSource.V1CorePlan,
+        alter: paddingCharacterAppended,
+        codecs: () => ({ first: idSet, second: bytes, third: bytes }),
+      },
+    ],
+    namedDecoding: {
+      codecs: { legacy: bytes, current: idSet },
+      mode: Mode.Sign,
+      keys: standardKeyring,
+      purpose,
+    },
+    namedEntry: {
+      source: VectorSource.PayloadCodecsSpec,
+      entry: { codec: 'current', value: favoriteIds, keyId: 1 },
+    },
   },
 })

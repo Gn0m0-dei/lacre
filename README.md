@@ -143,7 +143,7 @@ const token = await encode([5, 12, 87], {
 })
 ```
 
-Tokens issued with the same options whose payloads are padded to the same bucket have the same length; the mode and whether `expiresIn` is set are part of those options, since a sealed token carries 12 more bytes and an expiry 4 more. `decode` needs no option: the token records that it is padded, and the padding is removed before the codec reads the payload. When the payload and its marker byte do not fit in the largest bucket, `encode` fails with `PaddingOverflowError` and issues no token. Every size must be a positive safe integer; a size that is not, or an empty list, throws a `RangeError`.
+Tokens issued with the same options whose payloads are padded to the same bucket have the same length; the mode and whether `expiresIn` is set are part of those options, since a sealed token carries 12 more bytes and an expiry 4 more. `decode` needs no option: the token records that it is padded, and the padding is removed before the codec reads the payload. When the payload and its marker byte do not fit in the largest bucket, `encode` fails with `PaddingOverflowError` and issues no token. Every size must be a whole number of bytes from 1 to 65,536 (64 KiB); any other size, or an empty list, throws a `RangeError`.
 
 Padding only hides the length in seal mode. In sign mode the payload is readable in the token anyway.
 

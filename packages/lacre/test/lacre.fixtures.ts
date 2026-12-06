@@ -108,6 +108,8 @@ const statisticsSuffix = /\.+\d[\d.]*%$/
 const filesPurpose = 'files'
 const otherBucket = 64
 const paddingBuckets: readonly number[] = [64, 128, 256]
+const largestBucketSize = 65_536
+const oversizedBucketSize = 2 ** 30
 const favoriteBuckets: readonly number[] = [16]
 const specTolerance: ToleranceCase = {
   source: VectorSource.TokenEnvelopeSpec,
@@ -496,6 +498,12 @@ export const FIXTURES = Object.freeze<Fixtures>({
         pad: [128],
         buckets: [128],
       },
+      {
+        label: 'the largest allowed size',
+        source: VectorSource.TokenEnvelopeSpec,
+        pad: largestBucketSize,
+        buckets: [largestBucketSize],
+      },
     ],
     invalidBuckets: [
       { label: 'an empty list', source: VectorSource.V1CorePlan, pad: [] },
@@ -520,6 +528,21 @@ export const FIXTURES = Object.freeze<Fixtures>({
         source: VectorSource.V1CorePlan,
         pad: [64, 0, 128],
       },
+      {
+        label: 'a single size one byte above the largest allowed size',
+        source: VectorSource.TokenEnvelopeSpec,
+        pad: largestBucketSize + 1,
+      },
+      {
+        label: 'a list with a size one byte above the largest allowed size',
+        source: VectorSource.TokenEnvelopeSpec,
+        pad: [64, largestBucketSize + 1],
+      },
+      {
+        label: 'a size of 2^30 bytes',
+        source: VectorSource.TokenEnvelopeSpec,
+        pad: oversizedBucketSize,
+      },
     ],
     invalidBucketSizes: [
       0,
@@ -529,7 +552,11 @@ export const FIXTURES = Object.freeze<Fixtures>({
       Number.POSITIVE_INFINITY,
       Number.NEGATIVE_INFINITY,
       Number.MAX_SAFE_INTEGER + 1,
+      largestBucketSize + 1,
+      oversizedBucketSize,
     ],
+    largestBucketSize,
+    firstSizeBeyondInt32: 2 ** 31,
     reference: {
       marker: 0x80,
       markerHex: '80',
@@ -544,6 +571,8 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyOverflowBytes: 8,
     maxPropertyPaddedBytes: 16,
     maxPropertyZeroBytes: 8,
+    statisticsSuffix,
+    propertyRuns: 100,
   },
   format: {
     knownAnswers: [

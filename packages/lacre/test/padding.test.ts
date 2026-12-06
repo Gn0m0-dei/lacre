@@ -14,22 +14,32 @@ import { describe, expect, it } from 'vite-plus/test'
 import { PaddingOverflowError, TamperedError } from '#lacre/errors.js'
 import { normalizeBuckets, padPayload, unpadPayload } from '#lacre/padding.js'
 import type { BucketSizes } from '#lacre/lacre.model.js'
-import type { PaddingOutcome, PaddingPropertyCase } from './fixtures.model.js'
+import { AllowedBucketBoundary, InvalidBucketBoundary } from './fixtures.model.js'
+import type { BucketSizesCheck, PaddingOutcome, PaddingPropertyCase } from './fixtures.model.js'
 import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 import { referenceBucketFor, referenceLargest } from './reference.utils.js'
+import { sampledLabels } from './statistics.utils.js'
 
 const {
   buckets,
   reference,
   invalidBucketSizes,
+  largestBucketSize,
+  firstSizeBeyondInt32,
   maxPropertyBuckets,
   maxPropertyBucketBytes,
   duplicateProneBucketMax,
   maxPropertyOverflowBytes,
   maxPropertyPaddedBytes,
   maxPropertyZeroBytes,
+  statisticsSuffix,
+  propertyRuns,
 } = FIXTURES.padding
+
+const invalidBucketBoundaries = Object.values(InvalidBucketBoundary)
+
+const allowedBucketBoundaries = Object.values(AllowedBucketBoundary)
 
 const sortedUniqueBuckets = (pad: BucketSizes) =>
   Array.from(new Set([pad].flat())).sort((left, right) => left - right)
@@ -138,7 +148,11 @@ const anyPadded = oneof(
   constant(new Uint8Array()),
 )
 
-const anyInvalidBucketSize = constantFrom(...invalidBucketSizes)
+const anyInvalidBucketSize = oneof(
+  constant(largestBucketSize + 1),
+  constantFrom(...invalidBucketSizes),
+  integer({ min: largestBucketSize + 1, max: Number.MAX_SAFE_INTEGER }),
+)
 
 const anyListWithInvalidSize = tuple(
   array(anyBucketSize, { maxLength: maxPropertyBuckets }),
@@ -147,6 +161,52 @@ const anyListWithInvalidSize = tuple(
 ).map(([before, invalid, after]) => [...before, invalid, ...after])
 
 const anyInvalidBucketSizes = oneof(anyInvalidBucketSize, anyListWithInvalidSize)
+
+const sizesAboveLargest = (pad: BucketSizes) =>
+  [pad].flat().filter((size) => size > largestBucketSize)
+
+const invalidBucketChecks: Readonly<Record<InvalidBucketBoundary, BucketSizesCheck>> = {
+  [InvalidBucketBoundary.JustAboveLargest]: (pad) =>
+    sizesAboveLargest(pad).includes(largestBucketSize + 1),
+  [InvalidBucketBoundary.FarAboveLargest]: (pad) =>
+    sizesAboveLargest(pad).some((size) => size > largestBucketSize + 1),
+  [InvalidBucketBoundary.BeyondInt32]: (pad) =>
+    sizesAboveLargest(pad).some(
+      (size) => Number.isSafeInteger(size) && size >= firstSizeBeyondInt32,
+    ),
+  [InvalidBucketBoundary.AboveLargestAlone]: (pad) =>
+    typeof pad === 'number' && Boolean(sizesAboveLargest(pad).length),
+  [InvalidBucketBoundary.AboveLargestInList]: (pad) =>
+    typeof pad !== 'number' && Boolean(sizesAboveLargest(pad).length),
+}
+
+const reachedInvalidBoundaries = (pad: BucketSizes) =>
+  invalidBucketBoundaries.filter((boundary) => invalidBucketChecks[boundary](pad))
+
+const sampledInvalidBoundaries = () =>
+  sampledLabels(anyInvalidBucketSizes.map(reachedInvalidBoundaries), propertyRuns, statisticsSuffix)
+
+const anyAllowedBucketSize = oneof(
+  constant(largestBucketSize),
+  integer({ min: 1, max: largestBucketSize }),
+)
+
+const anyAllowedBucketSizes = oneof(
+  anyAllowedBucketSize,
+  array(anyAllowedBucketSize, { minLength: 1, maxLength: maxPropertyBuckets }),
+)
+
+const allowedBucketChecks: Readonly<Record<AllowedBucketBoundary, BucketSizesCheck>> = {
+  [AllowedBucketBoundary.LargestAlone]: (pad) => pad === largestBucketSize,
+  [AllowedBucketBoundary.LargestInList]: (pad) =>
+    typeof pad !== 'number' && pad.includes(largestBucketSize),
+}
+
+const reachedAllowedBoundaries = (pad: BucketSizes) =>
+  allowedBucketBoundaries.filter((boundary) => allowedBucketChecks[boundary](pad))
+
+const sampledAllowedBoundaries = () =>
+  sampledLabels(anyAllowedBucketSizes.map(reachedAllowedBoundaries), propertyRuns, statisticsSuffix)
 
 describe('padding', () => {
   it.each(FIXTURES.padding.bucketCases)(
@@ -219,8 +279,32 @@ describe('padding', () => {
       property(anyInvalidBucketSizes, (pad) => {
         expect(() => normalizeBuckets(pad)).toThrow(RangeError)
       }),
+      { numRuns: propertyRuns },
     )
   })
+
+  it.each(invalidBucketBoundaries)(
+    'generates invalid bucket sizes that reach the boundary "%s" (statistics)',
+    (boundary) => {
+      expect(sampledInvalidBoundaries()).toContain(boundary)
+    },
+  )
+
+  it('normalizes any allowed bucket sizes, up to the largest allowed size, to their sorted unique list (property)', () => {
+    assert(
+      property(anyAllowedBucketSizes, (pad) => {
+        expect(normalizeBuckets(pad)).toEqual(sortedUniqueBuckets(pad))
+      }),
+      { numRuns: propertyRuns },
+    )
+  })
+
+  it.each(allowedBucketBoundaries)(
+    'generates allowed bucket sizes that reach the boundary "%s" (statistics)',
+    (boundary) => {
+      expect(sampledAllowedBoundaries()).toContain(boundary)
+    },
+  )
 
   it(`pads any fitting payload as a reference ISO/IEC 7816-4 padder does, ${toHexByte(reference.marker)} then zeros to the smallest bucket (property)`, () => {
     assert(

@@ -198,6 +198,21 @@ export interface PaddingPropertyCase {
   readonly payload: Uint8Array
 }
 
+export enum InvalidBucketBoundary {
+  JustAboveLargest = 'a size one byte above the largest allowed size',
+  FarAboveLargest = 'a size more than one byte above the largest allowed size',
+  BeyondInt32 = 'a safe integer size of 2^31 bytes or more',
+  AboveLargestAlone = 'a single size above the largest allowed size',
+  AboveLargestInList = 'a size above the largest allowed size in a list',
+}
+
+export enum AllowedBucketBoundary {
+  LargestAlone = 'the largest allowed size alone',
+  LargestInList = 'the largest allowed size in a list',
+}
+
+export type BucketSizesCheck = (pad: BucketSizes) => boolean
+
 export interface Iso7816Reference {
   readonly marker: number
   readonly markerHex: string
@@ -216,6 +231,8 @@ export interface PaddingFixtures {
   readonly normalizationCases: readonly BucketNormalizationCase[]
   readonly invalidBuckets: readonly BucketRejectionCase[]
   readonly invalidBucketSizes: readonly number[]
+  readonly largestBucketSize: number
+  readonly firstSizeBeyondInt32: number
   readonly reference: Iso7816Reference
   readonly maxPropertyBuckets: number
   readonly maxPropertyBucketBytes: number
@@ -223,6 +240,8 @@ export interface PaddingFixtures {
   readonly maxPropertyOverflowBytes: number
   readonly maxPropertyPaddedBytes: number
   readonly maxPropertyZeroBytes: number
+  readonly statisticsSuffix: RegExp
+  readonly propertyRuns: number
 }
 
 export interface HeaderKnownAnswer {

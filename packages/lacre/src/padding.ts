@@ -2,12 +2,16 @@ import { PaddingOverflowError, TamperedError } from './errors.js'
 import { LACRE } from './lacre.config.js'
 import type { BucketSizes } from './lacre.model.js'
 
+const isValidBucket = (bucket: number) =>
+  Number.isSafeInteger(bucket) && bucket > 0 && bucket <= LACRE.padding.maxBucketSize
+
 export const normalizeBuckets = (pad: BucketSizes) => {
   const buckets = typeof pad === 'number' ? [pad] : [...pad]
-  const hasValidBuckets =
-    Boolean(buckets.length) && buckets.every((bucket) => Number.isSafeInteger(bucket) && bucket > 0)
+  const hasValidBuckets = Boolean(buckets.length) && buckets.every(isValidBucket)
   if (!hasValidBuckets) {
-    throw new RangeError('lacre: pad must be one or more positive integer byte sizes')
+    throw new RangeError(
+      `lacre: pad must be one or more whole byte sizes from 1 to ${String(LACRE.padding.maxBucketSize)}`,
+    )
   }
   return [...new Set(buckets)].sort((left, right) => left - right)
 }

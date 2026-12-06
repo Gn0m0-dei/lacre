@@ -50,3 +50,40 @@ jobs:
       - run: deno run packages/lacre/scripts/smoke.mjs
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun packages/lacre/scripts/smoke.mjs
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.11'
+            resolution: lowest-direct
+          - python: '3.15'
+            resolution: highest
+    defaults:
+      run:
+        working-directory: ports/python
+    env:
+      UV_RESOLUTION: ${{ matrix.resolution }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.12'
+          require-checksums: true
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - name: Check that the committed uv.lock is up to date
+        run: uv lock --check --resolution highest
+      - name: Lock with the matrix resolution, rewriting uv.lock in this checkout for lowest-direct
+        run: uv lock
+      - run: uv sync --locked
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked ruff check .
+      - run: uv run --locked mypy
+      - run: uv run --locked pyright
+      - run: uv run --locked pytest

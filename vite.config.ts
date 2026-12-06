@@ -9,12 +9,14 @@ export default defineConfig({
   },
   lint: {
     plugins: ['typescript'],
+    jsPlugins: ['./lint/lacre.plugin.ts'],
     ignorePatterns: ['**/dist/**', '**/coverage/**'],
     options: { typeAware: true, typeCheck: true },
     rules: {
       'typescript/no-explicit-any': 'error',
       'typescript/consistent-type-assertions': ['error', { assertionStyle: 'never' }],
       'typescript/no-non-null-assertion': 'error',
+      'lacre/expressions-not-loops': 'error',
     },
     overrides: [
       {
@@ -69,7 +71,10 @@ export default defineConfig({
         },
       },
       { files: ['**/test/**'], plugins: ['vitest'], rules: { 'no-magic-numbers': 'off' } },
-      { files: ['**/vite.config.ts'], rules: { 'no-restricted-exports': 'off' } },
+      {
+        files: ['**/vite.config.ts', 'lint/lacre.plugin.ts'],
+        rules: { 'no-restricted-exports': 'off' },
+      },
     ],
   },
   staged: { '*': 'vp check --fix --no-error-on-unmatched-pattern' },

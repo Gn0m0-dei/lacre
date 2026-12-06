@@ -1,0 +1,584 @@
+{
+  "version": 1,
+  "keys": {
+    "1": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "2": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+  },
+  "positive": [
+    {
+      "name": "sign-idset-basic",
+      "mode": "sign",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "seal-idset-basic",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FAEBAAECAwQFBgcICQoL8MciuQo05jomfnXQ1S5osPhAgQ"
+    },
+    {
+      "name": "sign-idset-empty",
+      "mode": "sign",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [],
+      "now": 1767225600,
+      "token": "EAEBaNrqCaJAxbmURTEQ0OGD4Q"
+    },
+    {
+      "name": "seal-idset-max-id",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        9007199254740991
+      ],
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FAEBAAECAwQFBgcICQoLCj6X9RbzpdgWFGF7wqgZnAD6m-UVjF8R"
+    },
+    {
+      "name": "sign-bytes-empty",
+      "mode": "sign",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "bytes",
+      "input": "",
+      "now": 1767225600,
+      "token": "EAECaFt6eAEFhznGvV2mQC8Rfg"
+    },
+    {
+      "name": "seal-bytes-binary",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "bytes",
+      "input": "00ff10",
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FAECAAECAwQFBgcICQoL9T541s-il0xAP4JswJ30HTneTg"
+    },
+    {
+      "name": "sign-idset-expiry",
+      "mode": "sign",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "expiresIn": 86400,
+      "now": 1767225600,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "seal-idset-padded",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        1,
+        2,
+        3,
+        500,
+        70000
+      ],
+      "pad": [
+        16,
+        32
+      ],
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FQEBAAECAwQFBgcICQoL9MFo-ur3xNOM30JBDgEIxXRZ1XSyJhYwRICrftiHlYA"
+    },
+    {
+      "name": "seal-idset-expiry-padded",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "expiresIn": 3600,
+      "pad": [
+        64
+      ],
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FwEBaVXHEAABAgMEBQYHCAkKC_DHIorpDFrXDN9CQQ4BCMUbIVQCrwpA0g9eSZN9y2xhtGMw_iJyZaVBMUcx3gNW2HXAFFuvnhMXz3o5-zJ6FSHVWr8Vaxh9KfRcjQgpvgqN"
+    },
+    {
+      "name": "sign-idset-key-2",
+      "mode": "sign",
+      "purpose": "favorites",
+      "activeKeyId": 2,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "token": "EAIBBQZKS7mn687_g2ziNY1fLiZ8wA"
+    },
+    {
+      "name": "sign-idset-utf8-purpose",
+      "mode": "sign",
+      "purpose": "baja-suscripción",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "token": "EAEBBQZKTD3swqtm3KvdOjNZwnuwiw"
+    },
+    {
+      "name": "seal-idset-fifty",
+      "mode": "seal",
+      "purpose": "favorites",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        13,
+        935,
+        2960,
+        5907,
+        7932,
+        8854,
+        10879,
+        13826,
+        15851,
+        16773,
+        18798,
+        21745,
+        23770,
+        24692,
+        26717,
+        29664,
+        31689,
+        32611,
+        34636,
+        37583,
+        39608,
+        40530,
+        42555,
+        45502,
+        47527,
+        48449,
+        50474,
+        53421,
+        55446,
+        56368,
+        58393,
+        61340,
+        63365,
+        64287,
+        66312,
+        69259,
+        71284,
+        72206,
+        74231,
+        77178,
+        79203,
+        80125,
+        82150,
+        85097,
+        87122,
+        88044,
+        90069,
+        93016,
+        95041,
+        97988
+      ],
+      "now": 1767225600,
+      "nonce": "000102030405060708090a0b",
+      "token": "FAEBAAECAwQFBgcICQoL-Fhv4uaOTT8DRkWpAYMfLRS4U-qgiFc6AMdOe3JJe4m7-jcWLfByTU6oQNnRgUEwelkTs6AcBP_A4z4TPfgCyXsgBwHggmi2naY4Z0mDe7tnCMmJXzjmF8O1xJabtZxunA5unKEwqQAqemjSEBbbZdG_JQ"
+    }
+  ],
+  "negative": [
+    {
+      "name": "tampered-tag-bit",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuM9A"
+    },
+    {
+      "name": "tampered-ciphertext-bit",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "FAEBAAECAwQFBgcICQoL8cciuQo05jomfnXQ1S5osPhAgQ"
+    },
+    {
+      "name": "truncated-seal",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "FAEBAAECAwQFBgcICQoL8MciuQo05jomfnXQ1S5osPhA"
+    },
+    {
+      "name": "non-canonical-base64",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdB"
+    },
+    {
+      "name": "padded-base64",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA="
+    },
+    {
+      "name": "empty-token",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": ""
+    },
+    {
+      "name": "wrong-purpose",
+      "mode": "sign",
+      "purpose": "unsubscribe",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "wrong-mode",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "unknown-key",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "UnknownKeyError",
+      "now": 1767225600,
+      "token": "EAkBBYe8qtjfh-RBGc-FGP7mjp4"
+    },
+    {
+      "name": "unknown-codec",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "UnknownCodecError",
+      "now": 1767225600,
+      "token": "EAECaFt6eAEFhznGvV2mQC8Rfg"
+    },
+    {
+      "name": "forged-codec-id",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet",
+        "bytes"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAECBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "unsupported-version",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "VersionError",
+      "now": 1767225600,
+      "token": "IAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "expired",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "ExpiredError",
+      "now": 1767312001,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "short-unsupported-version",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "VersionError",
+      "now": 1767225600,
+      "token": "IA"
+    },
+    {
+      "name": "padding-all-zeros",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EQEBAAAAAFRd4X8rL3kP_VEtTj4OaA4"
+    },
+    {
+      "name": "padding-empty",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EQEB6JYyAZmtKTKqDmzJQPMuaQ"
+    },
+    {
+      "name": "padding-wrong-marker",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EQEBBQEAAJtx17tKx8pGtzJURM-UO40"
+    },
+    {
+      "name": "idset-varint-overflow",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBgICAgICAgICAgAH026VUxlA2VbGV9NX4AJeq"
+    },
+    {
+      "name": "expired-beyond-tolerance",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "clockTolerance": 10,
+      "error": "ExpiredError",
+      "now": 1767312011,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "unknown-codec-at-expiry-second",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "UnknownCodecError",
+      "now": 1767312000,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "unknown-codec-within-tolerance",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "clockTolerance": 10,
+      "error": "UnknownCodecError",
+      "now": 1767312005,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "expired-unknown-codec",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "ExpiredError",
+      "now": 1767312001,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "forged-expiry",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EgEBaVW4_wUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "padding-wrong-marker-unknown-codec",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "UnknownCodecError",
+      "now": 1767225600,
+      "token": "EQEBBQEAAJtx17tKx8pGtzJURM-UO40"
+    },
+    {
+      "name": "idset-varint-non-minimal",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBhQBnTKXz31M31Z1spIvDSiXu"
+    },
+    {
+      "name": "idset-varint-truncated",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBgH9M2xfT5k96D4f_Hxgtk68"
+    },
+    {
+      "name": "idset-id-overflow",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEB_________w8A4sc1jMRddw-o6XisqVr9Hg"
+    },
+    {
+      "name": "sign-too-short",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "sign-expiry-header-cut",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EgEBAA"
+    },
+    {
+      "name": "seal-too-short",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "FAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "reserved-mode-two",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "GAEBwMExgFef77GOMd2JdWVlUg"
+    },
+    {
+      "name": "reserved-mode-three",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "HAEBAAECAwQFBgcICQoLsIPKSQJlIbWoszVyqmahsQ"
+    }
+  ]
+}

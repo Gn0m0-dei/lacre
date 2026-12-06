@@ -1,0 +1,11 @@
+{
+  "name": "lacre-lint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vp test run"
+  },
+  "devDependencies": {
+    "vite-plus": "1.9.0"
+  }
+}

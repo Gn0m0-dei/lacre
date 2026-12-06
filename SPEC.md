@@ -44,10 +44,10 @@ Expiry is optional. On encode, a lifetime `expiresIn` in whole seconds, at least
 - `info = "lacre-v1" || 00 || wire mode || purpose`, with the purpose in UTF-8 (1 to 255 bytes). The wire mode byte is `00` for sign and `01` for seal, never header byte 0: `info` starts `6c616372652d7631 00 00` for sign and `6c616372652d7631 00 01` for seal.
 - One subkey per master key, mode and purpose: one key never serves both HMAC and AES, and a token decoded with another purpose fails at the tag (**tampered**).
 
-The application provides keys through a keyring: the active key id and an asynchronous resolver from a key id to a lookup. An implementation MUST NOT assume where keys are stored.
+The application provides keys through a keyring: the active key id and a resolver from a key id to a lookup. The resolver MAY perform I/O. TypeScript's resolver is asynchronous; a port offers a synchronous resolver, an asynchronous one or both, following its language's idiom, and every variant MUST produce the same tokens and errors. An implementation MUST NOT assume where keys are stored.
 
 - A lookup returns the 32-byte master key, or no key for an unknown or revoked key. A lookup with no key is reported as **unknown key**: on encode for the active key id, on decode at step 4.
-- A resolver failure, thrown or rejected, MUST pass through unchanged and MUST NOT be reported as **unknown key**.
+- A resolver failure, thrown, rejected or returned as an error, MUST pass through unchanged and MUST NOT be reported as **unknown key**.
 - Encode always uses the active key and writes its id in header byte 1. Decode MUST return the key id the token was issued under, so the application can re-encode it under the active key (lazy migration).
 - Key states follow from resolution: active is the active key id; retired still resolves and still decodes; revoked no longer resolves.
 - An implementation MUST call the resolver on every encode and on every decode that reaches step 4, and MUST NOT cache master keys. An application's resolver MAY cache keys; a revocation then waits until that cache drops the key. Without a cache, revocation takes effect on the next call only for a live resolver.
@@ -161,7 +161,7 @@ These are not token errors and MUST NOT be reported as any of the six kinds. Eve
 | two allowed codecs share an id, checked before step 1                                                                                                      | `TypeError`    | all   |
 | the helper's active key id missing from its keys                                                                                                           | `RangeError`   | all   |
 | codec output not a byte array                                                                                                                              | `TypeError`    | API   |
-| a resolver failure, thrown or rejected                                                                                                                     | passed through | all   |
+| a resolver failure, thrown, rejected or returned as an error                                                                                               | passed through | all   |
 
 ## 10. Worked examples
 

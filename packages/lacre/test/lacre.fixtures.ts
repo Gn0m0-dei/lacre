@@ -326,6 +326,9 @@ const unknownKeyIdSet: IdSetVectorCase = {
   input: [5],
 }
 const idSetOnly: readonly VectorCodec[] = [VectorCodec.IdSet]
+const bytesOnly: readonly VectorCodec[] = [VectorCodec.Bytes]
+const expiryRewrittenToBeforeIssue: TokenAlteration = (token) =>
+  setUint32(token, baseHeaderLength, issueTime - 1)
 const alteredFrom = (from: PositiveVectorCase, alter: TokenAlteration) => {
   const origin: AlteredVectorToken = { kind: VectorTokenOriginKind.Altered, from, alter }
   return origin
@@ -2179,6 +2182,79 @@ export const FIXTURES = Object.freeze<Fixtures>({
         error: LacreErrorName.Expired,
         now: issueTime + 86_411,
         origin: issuedFrom(signIdSetExpiry),
+      },
+      {
+        name: 'unknown-codec-at-expiry-second',
+        mode: Mode.Sign,
+        purpose,
+        codecs: bytesOnly,
+        error: LacreErrorName.UnknownCodec,
+        now: issueTime + 86_400,
+        origin: issuedFrom(signIdSetExpiry),
+      },
+      {
+        name: 'unknown-codec-within-tolerance',
+        mode: Mode.Sign,
+        purpose,
+        codecs: bytesOnly,
+        clockTolerance: 10,
+        error: LacreErrorName.UnknownCodec,
+        now: issueTime + 86_405,
+        origin: issuedFrom(signIdSetExpiry),
+      },
+      {
+        name: 'expired-unknown-codec',
+        mode: Mode.Sign,
+        purpose,
+        codecs: bytesOnly,
+        error: LacreErrorName.Expired,
+        now: issueTime + 86_401,
+        origin: issuedFrom(signIdSetExpiry),
+      },
+      {
+        name: 'forged-expiry',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        now: issueTime,
+        origin: alteredFrom(signIdSetExpiry, expiryRewrittenToBeforeIssue),
+      },
+      {
+        name: 'padding-wrong-marker-unknown-codec',
+        mode: Mode.Sign,
+        purpose,
+        codecs: bytesOnly,
+        error: LacreErrorName.UnknownCodec,
+        origin: paddedFavoritesBody(wrongMarkerPadding),
+      },
+      {
+        name: 'idset-varint-non-minimal',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: referenceOrigin({ ...favoritesReference, payload: fromHex('8500'), padded: false }),
+      },
+      {
+        name: 'idset-varint-truncated',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: referenceOrigin({ ...favoritesReference, payload: fromHex('80'), padded: false }),
+      },
+      {
+        name: 'idset-id-overflow',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: referenceOrigin({
+          ...favoritesReference,
+          payload: fromHex('ffffffffffffff0f00'),
+          padded: false,
+        }),
       },
     ],
   },

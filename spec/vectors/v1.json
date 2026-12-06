@@ -435,6 +435,95 @@
       "error": "ExpiredError",
       "now": 1767312011,
       "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "unknown-codec-at-expiry-second",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "UnknownCodecError",
+      "now": 1767312000,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "unknown-codec-within-tolerance",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "clockTolerance": 10,
+      "error": "UnknownCodecError",
+      "now": 1767312005,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "expired-unknown-codec",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "ExpiredError",
+      "now": 1767312001,
+      "token": "EgEBaVcKgAUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "forged-expiry",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EgEBaVW4_wUGSmJzKjuFtVMwkrig6RzOB6w"
+    },
+    {
+      "name": "padding-wrong-marker-unknown-codec",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "bytes"
+      ],
+      "error": "UnknownCodecError",
+      "now": 1767225600,
+      "token": "EQEBBQEAAJtx17tKx8pGtzJURM-UO40"
+    },
+    {
+      "name": "idset-varint-non-minimal",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBhQBnTKXz31M31Z1spIvDSiXu"
+    },
+    {
+      "name": "idset-varint-truncated",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBgH9M2xfT5k96D4f_Hxgtk68"
+    },
+    {
+      "name": "idset-id-overflow",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEB_________w8A4sc1jMRddw-o6XisqVr9Hg"
     }
   ]
 }

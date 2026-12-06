@@ -341,3 +341,7 @@ Running lacre safely also depends on how you use it:
 ### What lacre cannot do
 
 lacre keeps no state, so it cannot revoke one link or make a link work only once, as a password reset link, a coupon redeemed once or a single-use invitation need. It proves that your application issued a token, that nobody changed it and that it has not expired, and nothing more. Single use and per-link revocation need state that your application keeps: for example a random id in the payload that you record when the link is used and refuse after that, or a version number per user that you store and increase to revoke every link issued to that user before. Revoking a key is no substitute, because it revokes every token issued under that key. A valid token does not authorize anything either: still check that the ids exist and that the current user may see them.
+
+## Specification
+
+lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Ports to other languages implement it from that page and check themselves against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.

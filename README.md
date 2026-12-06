@@ -71,3 +71,21 @@ live keys = (maximum link lifetime + clock tolerance) / rotation period + 1
 ```
 
 keys, the division rounded up. Rotating every 30 days with links that live 90 days needs 4 keys with no clock tolerance and 5 with any tolerance; remove a key once the last token issued under it has expired and the clock tolerance has passed.
+
+## Constant length
+
+Sealing hides the ids but not the length of their payload: a token for many ids is longer than one for a few. Pass `pad` to pad the payload to a bucket before it is sealed: one size in bytes, such as `pad: 128`, or a list of sizes, such as `pad: [64, 128, 256]`. The payload and one marker byte go into the smallest bucket that holds them:
+
+```ts
+const token = await encode([5, 12, 87], {
+  codec: idSet,
+  mode: Mode.Seal,
+  keys,
+  purpose: 'favorites',
+  pad: [64, 128, 256],
+})
+```
+
+Tokens issued with the same options whose payloads are padded to the same bucket have the same length; the mode and whether `expiresIn` is set are part of those options, since a sealed token carries 12 more bytes and an expiry 4 more. `decode` needs no option: the token records that it is padded, and the padding is removed before the codec reads the payload. When the payload and its marker byte do not fit in the largest bucket, `encode` fails with `PaddingOverflowError` and issues no token. Every size must be a positive safe integer; a size that is not, or an empty list, throws a `RangeError`.
+
+Padding only hides the length in seal mode. In sign mode the payload is readable in the token anyway.

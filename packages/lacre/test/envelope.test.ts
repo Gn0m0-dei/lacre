@@ -1,5 +1,3 @@
-import { Buffer } from 'node:buffer'
-import { createCipheriv, createHmac, hkdfSync } from 'node:crypto'
 import {
   assert,
   asyncProperty,
@@ -30,12 +28,12 @@ import type {
   MutableEncodeOptions,
   MutableFavoriteCodecs,
   MutableKeyring,
-  ReferenceProtection,
   ReferenceTokenInput,
 } from './fixtures.model.js'
 import { fromHex, toHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 import { foreignBytes } from './realm.adapter.js'
+import { referenceToken, utf8Of } from './reference.utils.js'
 import { tokenBytes } from './tokens.utils.js'
 
 const {
@@ -73,60 +71,6 @@ const sealKnownTokens = knownTokens.filter((known) => known.mode === Mode.Seal)
 
 const sealedBodyOffset = headerReference.baseHeaderLength + headerReference.nonceLengths[Mode.Seal]
 
-const utf8Of = (text: string) => Buffer.from(text, cryptoReference.textEncoding)
-
-const referenceFirstByte = (mode: Mode) =>
-  headerReference.version * headerReference.versionWeight +
-  headerReference.wireModes[mode] * headerReference.modeWeight
-
-const referenceInfo = (mode: Mode, purposeText: string) =>
-  Buffer.concat([
-    utf8Of(cryptoReference.infoLabel),
-    Buffer.of(cryptoReference.infoSeparator, cryptoReference.wireModes[mode]),
-    utf8Of(purposeText),
-  ])
-
-const referenceSubkey = (masterKey: Uint8Array, mode: Mode, purposeText: string) =>
-  new Uint8Array(
-    hkdfSync(
-      cryptoReference.hash,
-      masterKey,
-      new Uint8Array(),
-      referenceInfo(mode, purposeText),
-      cryptoReference.subkeyLength,
-    ),
-  )
-
-const referenceSign: ReferenceProtection = (subkey, header, payload) =>
-  Buffer.concat([
-    payload,
-    createHmac(cryptoReference.hash, subkey)
-      .update(header)
-      .update(payload)
-      .digest()
-      .subarray(0, cryptoReference.tagLength),
-  ])
-
-const referenceSeal: ReferenceProtection = (subkey, header, payload, nonce) => {
-  const cipher = createCipheriv(cryptoReference.cipher, subkey, nonce, {
-    authTagLength: cryptoReference.tagLength,
-  })
-  cipher.setAAD(header)
-  return Buffer.concat([nonce, cipher.update(payload), cipher.final(), cipher.getAuthTag()])
-}
-
-const referenceProtections: Readonly<Record<Mode, ReferenceProtection>> = {
-  [Mode.Sign]: referenceSign,
-  [Mode.Seal]: referenceSeal,
-}
-
-const referenceToken = (input: ReferenceTokenInput) => {
-  const header = Buffer.of(referenceFirstByte(input.mode), input.keyId, input.codecId)
-  const subkey = referenceSubkey(input.masterKey, input.mode, input.purpose)
-  const body = referenceProtections[input.mode](subkey, header, input.payload, input.nonce)
-  return Buffer.concat([header, body]).toString(reference.tokenEncoding)
-}
-
 const referenceIsCodecId = (codecId: number) =>
   (codecId & headerReference.maxByte) === codecId && codecId !== reference.reservedCodecId
 
@@ -144,6 +88,7 @@ const knownTokenInput = (mode: Mode) => {
     purpose: FIXTURES.purpose,
     payload: fromHex(payloadHex),
     nonce: context.nonce,
+    padded: false,
   }
   return input
 }
@@ -282,6 +227,7 @@ const anyTokenInput = tuple(
     purpose: purposeText,
     payload,
     nonce,
+    padded: false,
   }
   return input
 })

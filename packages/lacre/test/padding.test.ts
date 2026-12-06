@@ -17,6 +17,7 @@ import type { BucketSizes } from '#lacre/lacre.model.js'
 import type { PaddingOutcome, PaddingPropertyCase } from './fixtures.model.js'
 import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
+import { referenceBucketFor, referenceLargest } from './reference.utils.js'
 
 const {
   buckets,
@@ -35,11 +36,6 @@ const sortedUniqueBuckets = (pad: BucketSizes) =>
 
 const isStrictlyIncreasing = (sizes: readonly number[]) =>
   sizes.slice(1).every((size, index) => size > Math.max(...sizes.slice(0, index + 1)))
-
-const referenceLargest = (sizes: readonly number[]) => Math.max(...sizes)
-
-const referenceBucketFor = (length: number, sizes: readonly number[]) =>
-  Math.min(...sizes.filter((size) => size > length))
 
 const referencePadHex = (payloadHex: string, payloadLength: number, size: number) =>
   `${payloadHex}${reference.markerHex}${reference.zeroHex.repeat(size - payloadLength - 1)}`

@@ -199,6 +199,7 @@ export interface Iso7816Reference {
   readonly zeroHex: string
   readonly paddedHex: RegExp
   readonly maxByte: number
+  readonly markerLength: number
 }
 
 export interface PaddingFixtures {
@@ -580,6 +581,7 @@ export interface ReferenceTokenInput {
   readonly purpose: string
   readonly payload: Uint8Array
   readonly nonce: Uint8Array
+  readonly padded: boolean
 }
 
 export type ReferenceProtection = (
@@ -738,6 +740,60 @@ export interface ExpiryFixtures {
   readonly propertyRuns: number
 }
 
+export interface FileValues {
+  readonly files: Uint8Array
+}
+
+export interface PaddedRoundTripCase {
+  readonly source: VectorSource
+  readonly payloadHex: string
+}
+
+export interface PaddedEncodeInputs {
+  readonly buckets: number[]
+  readonly options: MutableEncodeOptions
+}
+
+export enum PaddingBoundary {
+  FillsBucket = 'payload one byte short of a bucket',
+  NextBucket = 'payload as long as a smaller bucket',
+  OverflowsLargest = 'payload as long as the largest bucket',
+  EmptyPayload = 'empty payload',
+  WithExpiry = 'token with an expiry',
+  WithoutExpiry = 'token without expiry',
+}
+
+export type LifetimeOption = Pick<EncodeOptions<Uint8Array>, 'expiresIn'>
+
+export interface PaddingEnvelopeCase {
+  readonly mode: Mode
+  readonly pad: BucketSizes
+  readonly lifetime: LifetimeOption
+  readonly payload: Uint8Array
+}
+
+export type PaddingBoundaryCheck = (paddingCase: PaddingEnvelopeCase) => boolean
+
+export interface PaddedTokenOutcome {
+  readonly tokenLength?: number
+  readonly firstByteHex?: string
+}
+
+export interface PaddingEnvelopeFixtures {
+  readonly files: EncodeOptions<Uint8Array>
+  readonly filesDecoding: DecodeOptions<FileValues>
+  readonly sealedFavorites: EncodeOptions<readonly number[]>
+  readonly shortIds: readonly number[]
+  readonly longIds: readonly number[]
+  readonly favoriteBuckets: readonly number[]
+  readonly paddedFavorites: BytesKnownAnswer
+  readonly unsortedBuckets: readonly number[]
+  readonly paddedRoundTrips: readonly PaddedRoundTripCase[]
+  readonly encodeInputChanges: readonly InputChange<PaddedEncodeInputs>[]
+  readonly statisticsSuffix: RegExp
+  readonly propertyRuns: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -755,4 +811,5 @@ export interface Fixtures {
   readonly envelope: EnvelopeFixtures
   readonly tokens: TokensFixtures
   readonly expiry: ExpiryFixtures
+  readonly paddingEnvelope: PaddingEnvelopeFixtures
 }

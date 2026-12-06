@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { bytes } from '#lacre/codecs/bytes.js'
 import { idSet } from '#lacre/codecs/id-set.js'
 import {
   ExpiredError,
@@ -67,6 +68,10 @@ const lifetime = 60
 const signExpiringHeaderHex = '1201016955b93c'
 const maxPropertyTolerance = 64
 const missingKey: KeyLookup = {}
+const statisticsSuffix = /\.+\d[\d.]*%$/
+const filesPurpose = 'files'
+const otherBucket = 64
+const paddingBuckets: readonly number[] = [64, 128, 256]
 const specTolerance: ToleranceCase = {
   source: VectorSource.TokenEnvelopeSpec,
   overdue: 5,
@@ -244,7 +249,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyMarginBytes: 16,
   },
   padding: {
-    buckets: [64, 128, 256],
+    buckets: paddingBuckets,
     bucketCases: [
       { source: VectorSource.TokenEnvelopeSpec, length: 40, bucket: 64 },
       { source: VectorSource.Iso7816PaddingByHand, length: 0, bucket: 64 },
@@ -365,6 +370,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       zeroHex: '00',
       paddedHex: /^((?:[0-9a-f]{2})*?)80(?:00)*$/,
       maxByte: 0xff,
+      markerLength: 1,
     },
     maxPropertyBuckets: 6,
     maxPropertyBucketBytes: 300,
@@ -1311,7 +1317,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     reference: {
       oneSecond: 1,
       noTolerance: 0,
-      statisticsSuffix: /\.+\d[\d.]*%$/,
+      statisticsSuffix,
     },
     shortestLifetime: 1,
     toleranceBoundaries: [0, maxPropertyTolerance],
@@ -1319,5 +1325,43 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyTolerance,
     maxPropertyDecodeOffset: 64,
     propertyRuns: 100,
+  },
+  paddingEnvelope: {
+    files: { codec: bytes, mode: Mode.Seal, keys: standardKeyring, purpose: filesPurpose, pad: 16 },
+    filesDecoding: {
+      codecs: { files: bytes },
+      mode: Mode.Seal,
+      keys: standardKeyring,
+      purpose: filesPurpose,
+    },
+    sealedFavorites: { codec: idSet, mode: Mode.Seal, keys: standardKeyring, purpose, pad: 128 },
+    shortIds: [1],
+    longIds: Array.from({ length: 40 }, (_entry, index) => index * 1000),
+    favoriteBuckets: [16],
+    paddedFavorites: {
+      source: VectorSource.Iso7816PaddingByHand,
+      hex: '05064a80000000000000000000000000',
+    },
+    unsortedBuckets: [...paddingBuckets].reverse(),
+    paddedRoundTrips: [
+      { source: VectorSource.V1CorePlan, payloadHex: '' },
+      { source: VectorSource.V1CorePlan, payloadHex: '008000' },
+    ],
+    encodeInputChanges: [
+      {
+        label: 'the bucket list in place',
+        change: ({ buckets }) => {
+          buckets.fill(otherBucket)
+        },
+      },
+      {
+        label: 'the pad option',
+        change: ({ options }) => {
+          options.pad = otherBucket
+        },
+      },
+    ],
+    statisticsSuffix,
+    propertyRuns: 200,
   },
 })

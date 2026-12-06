@@ -27,6 +27,7 @@ import {
   type Protection,
 } from './lacre.model.js'
 import { ownBytes } from './own-bytes.js'
+import { normalizeBuckets, padPayload, unpadPayload } from './padding.js'
 
 const textEncoder = new TextEncoder()
 
@@ -152,7 +153,7 @@ export const encodeToken = async <Value>(
   options: EncodeOptions<Value>,
   context: EncodeContext,
 ) => {
-  const { codec, mode, keys, purpose, expiresIn } = options
+  const { codec, mode, keys, purpose, expiresIn, pad } = options
   const { activeKeyId } = keys
   const { id: codecId } = codec
   const purposeBytes = encodePurpose(purpose)
@@ -160,9 +161,11 @@ export const encodeToken = async <Value>(
     expiresIn == null ? {} : { expiresAt: expiryFrom(context.now, expiresIn) }
   assertKeyId(activeKeyId)
   assertCodecId(codecId)
-  const body = ownPayload(codec.encode(value))
+  const payload = ownPayload(codec.encode(value))
+  const isPadded = pad != null
+  const body = isPadded ? padPayload(payload, normalizeBuckets(pad)) : payload
   const nonce = ownBytes(context.nonce)
-  const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: false, ...expiry })
+  const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: isPadded, ...expiry })
   const masterKey = await resolveMasterKey(keys, activeKeyId)
   const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
   return toBase64Url(
@@ -191,7 +194,9 @@ export const decodeToken = async <Values>(
   if (header.expiresAt != null) {
     assertNotExpired(header.expiresAt, now, clockTolerance)
   }
-  return decodeEntry(codecs, findCodecName(codecs, header.codecId), body, header)
+  const codecName = findCodecName(codecs, header.codecId)
+  const payload = header.padded ? unpadPayload(body) : body
+  return decodeEntry(codecs, codecName, payload, header)
 }
 
 const nowInSeconds = () => Math.floor(Date.now() / LACRE.envelope.millisecondsPerSecond)

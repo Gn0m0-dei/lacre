@@ -345,3 +345,12 @@ lacre keeps no state, so it cannot revoke one link or make a link work only once
 ## Specification
 
 lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Ports to other languages implement it from that page and check themselves against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.
+
+[Section 11 of SPEC.md](SPEC.md#11-test-vectors) defines the vector file. A port runs it like this:
+
+- Build the keyring from the published `keys` only.
+- Pin the clock to the vector's `now`, for encode and decode alike, and seal each positive seal vector with its `nonce`, through a non-public entry point: a caller never supplies a nonce.
+- Encode every positive vector's `input` with its `activeKeyId` active and its `expiresIn` and `pad`, to exactly its `token`, then decode that token, with only the vector's own `codec` allowed, back to its `input`.
+- Decode every negative vector's `token` with the listed `codecs` and its `clockTolerance`, with any published key active, and expect the error kind that `error` names.
+
+[`packages/lacre/test/vectors.test.ts`](packages/lacre/test/vectors.test.ts) runs the file this way for this package.

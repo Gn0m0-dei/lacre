@@ -22,6 +22,8 @@ import type {
   IdSetVector,
   IssuedVector,
   NegativeVector,
+  VectorCodec,
+  VectorErrorName,
 } from '#scripts/vectors.model.js'
 
 export interface ErrorCase {
@@ -54,6 +56,7 @@ export enum VectorSource {
   CursorBytesByHand = 'cursor bytes by hand',
   NodeBufferBase64Url = 'node:buffer base64url',
   Ecma262WellFormedUnicode = 'ECMA-262 IsStringWellFormedUnicode',
+  V1Vectors = 'spec/vectors/v1.json',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -1159,6 +1162,32 @@ export interface VectorCaseFixtures {
   readonly negative: readonly NegativeVectorCase[]
 }
 
+export type LacreErrorClass = new () => LacreError
+
+export interface VectorValues {
+  readonly [VectorCodec.IdSet]: readonly number[]
+  readonly [VectorCodec.Bytes]: Uint8Array
+}
+
+export type VectorCodecValues = {
+  readonly [Name in VectorCodec]: Pick<VectorValues, Name>
+}
+
+export type AllowedVectorValues = VectorCodecValues[VectorCodec]
+
+export type DecodedVectorExpiry = Pick<Decoded<VectorValues>, 'expiresAt'>
+
+export type VectorCodecEntries = {
+  readonly [Name in VectorCodec]: CodecRecord<VectorCodecValues[Name]>
+}
+
+export interface VectorTestFixtures {
+  readonly codecs: VectorCodecEntries
+  readonly errors: Readonly<Record<VectorErrorName, LacreErrorClass>>
+  readonly zeroNonce: Uint8Array
+  readonly millisecondsPerSecond: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -1184,4 +1213,5 @@ export interface Fixtures {
   readonly cursor: CursorFixtures
   readonly publicApi: PublicApiFixtures
   readonly vectorCases: VectorCaseFixtures
+  readonly vectors: VectorTestFixtures
 }

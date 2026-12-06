@@ -2140,4 +2140,19 @@ export const FIXTURES = Object.freeze<Fixtures>({
       },
     ],
   },
+  vectors: {
+    codecs: {
+      [VectorCodec.IdSet]: { [VectorCodec.IdSet]: idSet },
+      [VectorCodec.Bytes]: { [VectorCodec.Bytes]: bytes },
+    },
+    errors: {
+      [LacreErrorName.Tampered]: TamperedError,
+      [LacreErrorName.Expired]: ExpiredError,
+      [LacreErrorName.UnknownKey]: UnknownKeyError,
+      [LacreErrorName.UnknownCodec]: UnknownCodecError,
+      [LacreErrorName.Version]: VersionError,
+    },
+    zeroNonce: new Uint8Array(sealNonceLength),
+    millisecondsPerSecond: 1_000,
+  },
 })

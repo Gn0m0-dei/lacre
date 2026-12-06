@@ -135,6 +135,7 @@ const specTolerance: ToleranceCase = {
 const tamperedName: `${LacreErrorName}` = 'TamperedError'
 const tamperedMessage = 'lacre: invalid token'
 const bitsPerByte = 8
+const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 const paddedFlagFlipped: TokenAlterationCase = {
   label: 'flipping bit 0, the low bit of byte 0',
@@ -188,6 +189,13 @@ const nonCanonicalSpelling: TokenAlteration = (token) => {
     .concat(base64UrlAlphabet.charAt(lastCharacterValue ^ lowestCharacterBit))
 }
 const paddingCharacterAppended: TokenAlteration = (token) => token.concat('=')
+const lineBreakAppended: TokenAlteration = (token) => token.concat('\n')
+const urlSafeCharacter = /[-_]/
+const standardAlphabetSpelling: TokenAlteration = (token) =>
+  token.replace(urlSafeCharacter, (character) =>
+    base64Alphabet.charAt(base64UrlAlphabet.indexOf(character)),
+  )
+const characterAppended: TokenAlteration = (token) => token.concat('A')
 const tokenKept: TokenAlteration = (token) => token
 const allZerosPadding: PaddingRejectionCase = {
   label: 'all zeros',
@@ -328,6 +336,11 @@ const signIdSetBasic: IdSetVectorCase = {
   activeKeyId: firstKeyId,
   codec: VectorCodec.IdSet,
   input: favoriteIds,
+}
+const signIdSetTwoIds: IdSetVectorCase = {
+  ...signIdSetBasic,
+  name: 'sign-idset-two-ids',
+  input: [5, 12],
 }
 const sealIdSetBasic: IdSetVectorCase = {
   ...signIdSetBasic,
@@ -2360,6 +2373,30 @@ export const FIXTURES = Object.freeze<Fixtures>({
           padded: false,
           firstByte: 0x1c,
         }),
+      },
+      {
+        name: 'line-break-base64',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, lineBreakAppended),
+      },
+      {
+        name: 'standard-alphabet-base64',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, standardAlphabetSpelling),
+      },
+      {
+        name: 'length-one-mod-four-base64',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetTwoIds, characterAppended),
       },
     ],
   },

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: ['**/dist/**', '**/coverage/**'],
+    ignorePatterns: ['**/dist/**', '**/coverage/**', 'spec/vectors/**'],
     singleQuote: true,
     semi: false,
     sortPackageJson: true,
@@ -72,5 +72,5 @@ export default defineConfig({
       { files: ['**/vite.config.ts'], rules: { 'no-restricted-exports': 'off' } },
     ],
   },
-  staged: { '*': 'vp check --fix' },
+  staged: { '*': 'vp check --fix --no-error-on-unmatched-pattern' },
 })

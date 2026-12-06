@@ -17,6 +17,12 @@ import type {
   Mode,
 } from '#lacre/index.js'
 import type { EncodeContext, Header, ParsedHeader } from '#lacre/lacre.model.js'
+import type {
+  BytesVector,
+  IdSetVector,
+  IssuedVector,
+  NegativeVector,
+} from '#scripts/vectors.model.js'
 
 export interface ErrorCase {
   readonly create: (options: ErrorOptions) => LacreError
@@ -1107,6 +1113,52 @@ export interface PublicTypeExports {
   readonly keyringConfig: KeyringConfig
 }
 
+export type GeneratedPositiveField = keyof Pick<IssuedVector, 'now' | 'nonce' | 'token'>
+
+export type IdSetVectorCase = Omit<IdSetVector, GeneratedPositiveField>
+
+export type BytesVectorCase = Omit<BytesVector, GeneratedPositiveField>
+
+export type PositiveVectorCase = IdSetVectorCase | BytesVectorCase
+
+export enum VectorTokenOriginKind {
+  Altered = 'altered',
+  Bytes = 'bytes',
+  Reference = 'reference',
+}
+
+export interface AlteredVectorToken {
+  readonly kind: VectorTokenOriginKind.Altered
+  readonly from: PositiveVectorCase
+  readonly alter: TokenAlteration
+}
+
+export interface BytesVectorToken {
+  readonly kind: VectorTokenOriginKind.Bytes
+  readonly hex: string
+}
+
+export interface ReferenceVectorToken {
+  readonly kind: VectorTokenOriginKind.Reference
+  readonly input: ReferenceTokenInput
+}
+
+export type VectorTokenOrigin = AlteredVectorToken | BytesVectorToken | ReferenceVectorToken
+
+export type GeneratedNegativeField = keyof Pick<NegativeVector, 'now' | 'token'>
+
+export interface NegativeVectorCase extends Omit<NegativeVector, GeneratedNegativeField> {
+  readonly now?: number
+  readonly origin: VectorTokenOrigin
+}
+
+export interface VectorCaseFixtures {
+  readonly publishedKeys: readonly KeyEntry[]
+  readonly unpublishedKeys: readonly KeyEntry[]
+  readonly positive: readonly PositiveVectorCase[]
+  readonly negative: readonly NegativeVectorCase[]
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -1131,4 +1183,5 @@ export interface Fixtures {
   readonly tampering: TamperingFixtures
   readonly cursor: CursorFixtures
   readonly publicApi: PublicApiFixtures
+  readonly vectorCases: VectorCaseFixtures
 }

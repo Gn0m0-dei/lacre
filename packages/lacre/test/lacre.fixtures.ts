@@ -10,13 +10,8 @@ import {
   VersionError,
 } from '#lacre/errors.js'
 import { keyring } from '#lacre/keyring.js'
-import {
-  type Codec,
-  type CodecRecord,
-  type KeyLookup,
-  type LacreErrorName,
-  Mode,
-} from '#lacre/lacre.model.js'
+import { type Codec, type CodecRecord, type KeyLookup, LacreErrorName, Mode } from '#lacre/index.js'
+import { VectorCodec } from '#scripts/vectors.model.js'
 import { cursorCodec } from './cursor.utils.js'
 import {
   AlterationKind,
@@ -24,16 +19,24 @@ import {
   IssuedToken,
   SortDirection,
   VectorSource,
+  VectorTokenOriginKind,
 } from './fixtures.model.js'
 import type {
+  AlteredVectorToken,
   AttemptChange,
   ByteViewCase,
+  BytesVectorCase,
+  BytesVectorToken,
   CodecRejectionShape,
   Cursor,
   DuplicateCodecValues,
   Fixtures,
+  IdSetVectorCase,
   PaddingRejectionCase,
   PayloadRejectionCase,
+  PositiveVectorCase,
+  ReferenceTokenInput,
+  ReferenceVectorToken,
   RejectionShape,
   TamperingCase,
   TokenAlteration,
@@ -53,6 +56,7 @@ import {
 const maxPropertyBytes = 512
 const tagLength = 16
 const sealNonceLength = 12
+const baseHeaderLength = 3
 const wireModes: Readonly<Record<Mode, number>> = { [Mode.Sign]: 0, [Mode.Seal]: 1 }
 const purpose = 'favorites'
 const uint8ArrayView: ByteViewCase = {
@@ -90,6 +94,7 @@ const claimedByteTag: ReadonlyMap<PropertyKey, string> = new Map([
   [Symbol.toStringTag, Uint8Array.name],
 ])
 const otherModes: Readonly<Record<Mode, Mode>> = { [Mode.Sign]: Mode.Seal, [Mode.Seal]: Mode.Sign }
+const idSetCodecId = 0x01
 const firstApplicationCodecId = 0x80
 const emptyApplicationCodec: Codec<readonly number[]> = {
   id: firstApplicationCodecId,
@@ -178,6 +183,16 @@ const allZerosPadding: PaddingRejectionCase = {
   source: VectorSource.Iso7816PaddingByHand,
   hex: '00000000',
 }
+const emptyPadding: PaddingRejectionCase = {
+  label: 'an empty input',
+  source: VectorSource.Iso7816PaddingByHand,
+  hex: '',
+}
+const wrongMarkerPadding: PaddingRejectionCase = {
+  label: 'a last non-zero byte 0x01',
+  source: VectorSource.Iso7816PaddingByHand,
+  hex: '05010000',
+}
 const codecFailure = new RangeError('cursor out of range')
 const resolverFailure = new Error('key service unreachable')
 const failingCodec: Codec<Uint8Array> = {
@@ -187,7 +202,7 @@ const failingCodec: Codec<Uint8Array> = {
     throw codecFailure
   },
 }
-const bytesWithIdSetId: Codec<Uint8Array> = { ...bytes, id: 0x01 }
+const bytesWithIdSetId: Codec<Uint8Array> = { ...bytes, id: idSetCodecId }
 const bytesWithApplicationId: Codec<Uint8Array> = { ...bytes, id: firstApplicationCodecId }
 const duplicateOnFirstRead = () => {
   const firstReads = [bytesWithIdSetId]
@@ -247,6 +262,75 @@ const tamperedBy = ({ label, alter }: TokenAlterationCase) => {
   }
   return tampering
 }
+const vectorNonce = sequenceBytes(sealNonceLength, 0x00)
+const unknownKeyId = 9
+const unpublishedKey = sequenceBytes(32, 0x40)
+const versionTwoWritten: TokenAlteration = (token) => setByte(token, 0, 0x20)
+const firstCiphertextBitFlipped: TokenAlteration = (token) =>
+  flipBit(token, (baseHeaderLength + sealNonceLength) * bitsPerByte)
+const lastByteCut: TokenAlteration = (token) => truncateBytes(token, tokenBytes(token).length - 1)
+const fiftyIds: readonly number[] = Array.from(
+  { length: 50 },
+  (_entry, index) => (index * 7919 + 13) % 100_000,
+).sort((left, right) => left - right)
+const signIdSetBasic: IdSetVectorCase = {
+  name: 'sign-idset-basic',
+  mode: Mode.Sign,
+  purpose,
+  activeKeyId: firstKeyId,
+  codec: VectorCodec.IdSet,
+  input: favoriteIds,
+}
+const sealIdSetBasic: IdSetVectorCase = {
+  ...signIdSetBasic,
+  name: 'seal-idset-basic',
+  mode: Mode.Seal,
+}
+const signBytesEmpty: BytesVectorCase = {
+  name: 'sign-bytes-empty',
+  mode: Mode.Sign,
+  purpose,
+  activeKeyId: firstKeyId,
+  codec: VectorCodec.Bytes,
+  input: '',
+}
+const signIdSetExpiry: IdSetVectorCase = {
+  ...signIdSetBasic,
+  name: 'sign-idset-expiry',
+  expiresIn: 86_400,
+}
+const unknownKeyIdSet: IdSetVectorCase = {
+  ...signIdSetBasic,
+  name: 'unknown-key',
+  activeKeyId: unknownKeyId,
+  input: [5],
+}
+const idSetOnly: readonly VectorCodec[] = [VectorCodec.IdSet]
+const alteredFrom = (from: PositiveVectorCase, alter: TokenAlteration) => {
+  const origin: AlteredVectorToken = { kind: VectorTokenOriginKind.Altered, from, alter }
+  return origin
+}
+const issuedFrom = (from: PositiveVectorCase) => alteredFrom(from, tokenKept)
+const fromBytes = (hex: string) => {
+  const origin: BytesVectorToken = { kind: VectorTokenOriginKind.Bytes, hex }
+  return origin
+}
+const favoritesReference: ReferenceTokenInput = {
+  mode: Mode.Sign,
+  keyId: firstKeyId,
+  codecId: idSetCodecId,
+  masterKey: masterKey1,
+  purpose,
+  payload: new Uint8Array(),
+  nonce: vectorNonce,
+  padded: true,
+}
+const referenceOrigin = (input: ReferenceTokenInput) => {
+  const origin: ReferenceVectorToken = { kind: VectorTokenOriginKind.Reference, input }
+  return origin
+}
+const paddedFavoritesBody = ({ hex }: PaddingRejectionCase) =>
+  referenceOrigin({ ...favoritesReference, payload: fromHex(hex) })
 
 export const FIXTURES = Object.freeze<Fixtures>({
   errors: [
@@ -328,7 +412,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxByte: 0xff,
   },
   idSet: {
-    codecId: { source: VectorSource.PayloadCodecsSpec, id: 0x01 },
+    codecId: { source: VectorSource.PayloadCodecsSpec, id: idSetCodecId },
     knownAnswers: [
       { source: VectorSource.PayloadCodecsSpec, ids: favoriteIds, hex: favoritePayloadHex },
       { source: VectorSource.PayloadCodecsSpec, ids: [], hex: '' },
@@ -467,12 +551,8 @@ export const FIXTURES = Object.freeze<Fixtures>({
     invalidPaddings: [
       allZerosPadding,
       { label: 'a single zero byte', source: VectorSource.Iso7816PaddingByHand, hex: '00' },
-      { label: 'an empty input', source: VectorSource.Iso7816PaddingByHand, hex: '' },
-      {
-        label: 'a last non-zero byte 0x01',
-        source: VectorSource.Iso7816PaddingByHand,
-        hex: '05010000',
-      },
+      emptyPadding,
+      wrongMarkerPadding,
       {
         label: 'a last non-zero byte 0x81',
         source: VectorSource.Iso7816PaddingByHand,
@@ -825,7 +905,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       wireModes,
       nonceLengths: { [Mode.Sign]: 0, [Mode.Seal]: sealNonceLength },
       tagLength,
-      baseHeaderLength: 3,
+      baseHeaderLength,
       expiryLength: 4,
       maxByte: 0xff,
       maxExpiry,
@@ -844,7 +924,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
   },
   purpose,
   causeField: 'cause',
-  context: { nonce: sequenceBytes(12, 0x00), now: issueTime },
+  context: { nonce: vectorNonce, now: issueTime },
   keys: { masterKey1, masterKey2 },
   subkeys: [
     { source: VectorSource.V1CorePlan, mode: Mode.Sign, subkeyHex: signSubkeyHex },
@@ -1672,7 +1752,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       {
         label: 'setting byte 0 to 0x20, version 2',
         source: VectorSource.TokenEnvelopeSpec,
-        alter: (token) => setByte(token, 0, 0x20),
+        alter: versionTwoWritten,
       },
       {
         label: 'replacing it with "IA", the byte 0x20',
@@ -1871,6 +1951,193 @@ export const FIXTURES = Object.freeze<Fixtures>({
       'encode',
       'idSet',
       'keyring',
+    ],
+  },
+  vectorCases: {
+    publishedKeys: [
+      { keyId: firstKeyId, key: masterKey1 },
+      { keyId: rotatedActiveKeyId, key: masterKey2 },
+    ],
+    unpublishedKeys: [{ keyId: unknownKeyId, key: unpublishedKey }],
+    positive: [
+      signIdSetBasic,
+      sealIdSetBasic,
+      { ...signIdSetBasic, name: 'sign-idset-empty', input: [] },
+      { ...sealIdSetBasic, name: 'seal-idset-max-id', input: [Number.MAX_SAFE_INTEGER] },
+      signBytesEmpty,
+      { ...signBytesEmpty, name: 'seal-bytes-binary', mode: Mode.Seal, input: '00ff10' },
+      signIdSetExpiry,
+      {
+        ...sealIdSetBasic,
+        name: 'seal-idset-padded',
+        input: [1, 2, 3, 500, 70_000],
+        pad: [16, 32],
+      },
+      { ...sealIdSetBasic, name: 'seal-idset-expiry-padded', expiresIn: 3_600, pad: [64] },
+      { ...signIdSetBasic, name: 'sign-idset-key-2', activeKeyId: rotatedActiveKeyId },
+      { ...signIdSetBasic, name: 'sign-idset-utf8-purpose', purpose: 'baja-suscripción' },
+      { ...sealIdSetBasic, name: 'seal-idset-fifty', input: fiftyIds },
+    ],
+    negative: [
+      {
+        name: 'tampered-tag-bit',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, lastBitFlipped),
+      },
+      {
+        name: 'tampered-ciphertext-bit',
+        mode: Mode.Seal,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(sealIdSetBasic, firstCiphertextBitFlipped),
+      },
+      {
+        name: 'truncated-seal',
+        mode: Mode.Seal,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(sealIdSetBasic, lastByteCut),
+      },
+      {
+        name: 'non-canonical-base64',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, nonCanonicalSpelling),
+      },
+      {
+        name: 'padded-base64',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, paddingCharacterAppended),
+      },
+      {
+        name: 'empty-token',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: fromBytes(''),
+      },
+      {
+        name: 'wrong-purpose',
+        mode: Mode.Sign,
+        purpose: otherPurpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: issuedFrom(signIdSetBasic),
+      },
+      {
+        name: 'wrong-mode',
+        mode: Mode.Seal,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: issuedFrom(signIdSetBasic),
+      },
+      {
+        name: 'unknown-key',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.UnknownKey,
+        origin: issuedFrom(unknownKeyIdSet),
+      },
+      {
+        name: 'unknown-codec',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.UnknownCodec,
+        origin: issuedFrom(signBytesEmpty),
+      },
+      {
+        name: 'forged-codec-id',
+        mode: Mode.Sign,
+        purpose,
+        codecs: [VectorCodec.IdSet, VectorCodec.Bytes],
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, codecIdForged.alter),
+      },
+      {
+        name: 'unsupported-version',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Version,
+        origin: alteredFrom(signIdSetBasic, versionTwoWritten),
+      },
+      {
+        name: 'expired',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Expired,
+        now: issueTime + 86_401,
+        origin: issuedFrom(signIdSetExpiry),
+      },
+      {
+        name: 'short-unsupported-version',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Version,
+        origin: fromBytes('20'),
+      },
+      {
+        name: 'padding-all-zeros',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: paddedFavoritesBody(allZerosPadding),
+      },
+      {
+        name: 'padding-empty',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: paddedFavoritesBody(emptyPadding),
+      },
+      {
+        name: 'padding-wrong-marker',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: paddedFavoritesBody(wrongMarkerPadding),
+      },
+      {
+        name: 'idset-varint-overflow',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: referenceOrigin({
+          ...favoritesReference,
+          payload: fromHex('80'.repeat(10).concat('01')),
+          padded: false,
+        }),
+      },
+      {
+        name: 'expired-beyond-tolerance',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        clockTolerance: 10,
+        error: LacreErrorName.Expired,
+        now: issueTime + 86_411,
+        origin: issuedFrom(signIdSetExpiry),
+      },
     ],
   },
 })

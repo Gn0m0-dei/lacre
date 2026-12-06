@@ -209,3 +209,35 @@ A codec is an object with an `id`, an `encode` function and a `decode` function;
 - The codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
 - lacre's `decode` copies the record of allowed codecs when it is called, but not the codec objects in it: do not change a codec object while a call to lacre's `decode` that allows it is running.
 - The codec's `decode` should throw on bytes it cannot read. lacre's `decode` then fails with a `TamperedError` whose `cause` is the error the codec threw, with the same generic message as every other `TamperedError`.
+
+## Threat model
+
+What each mode protects against, with nothing stored on the server:
+
+| Property                                                         | Sign mode             | Seal mode                               |
+| ---------------------------------------------------------------- | --------------------- | --------------------------------------- |
+| Integrity: nobody without the key can alter a token or forge one | Yes                   | Yes                                     |
+| Confidentiality: nobody without the key can read the ids         | No                    | Yes                                     |
+| Hides the length of the payload                                  | No                    | Only with padding, which shows a bucket |
+| A leaked link stays valid                                        | Yes, until it expires | Yes, until it expires                   |
+| Revoking one link, or making a link work only once               | No, it needs state    | No, it needs state                      |
+| Whoever verifies a token needs the secret key                    | Yes (HMAC)            | Yes (AES-GCM)                           |
+| Security margin against a quantum computer                       | Yes, 256-bit keys     | Yes, 256-bit keys                       |
+
+- **Integrity.** A signed token carries the first 16 bytes of an HMAC-SHA256 tag and a sealed token a 16-byte AES-GCM tag, and both tags cover the header, so a changed bit anywhere in the token, a token cut short or a token with a byte appended fails with a `LacreError`. lacre's tests check every bit of tokens in both modes, with and without expiry and padding, every shorter length and an appended byte. The key that signs or seals a token is derived from the master key for one mode and one purpose, so a token issued for one purpose or mode does not open for another.
+- **Confidentiality.** In sign mode the payload is in the token in the clear: anyone who decodes the base64url reads the ids. Seal mode encrypts it with AES-256-GCM. In both modes the header stays readable: the version, the mode, the key id, the codec id, whether the token is padded, and its expiry when it has one. The purpose is never in the token.
+- **Length.** Without padding, a larger payload makes a longer token in both modes. With `pad`, a sealed token shows only which bucket its payload fell in; see [Constant length](#constant-length).
+- **Leaked links.** A token works for whoever holds a copy, until it expires, and a token issued without `expiresIn` never expires ([Expiry](#expiry)). Without state of your own, the only way to stop a leaked link early is to revoke the key it was issued under, which stops every token issued under that key ([Keys and rotation](#keys-and-rotation)). A leaked master key is worse than a leaked link: anyone who holds it can forge tokens until you revoke it, and revoking it does not undo the leak, since anyone who holds the key and knows the purpose can still read every token already sealed under it.
+- **The verifier holds the secret.** Both modes are symmetric: the key that checks a token is the key that issues it, so every server that can decode tokens can also issue them. lacre has no public-key mode in which a server verifies without being able to forge.
+- **Quantum margin.** lacre uses only HMAC-SHA256, AES-256-GCM and HKDF-SHA256 with 256-bit keys, and no RSA or elliptic curves, which a large quantum computer would break. Grover's algorithm would cut a search for a 256-bit key to about 2^128 steps. Forging a token is bounded by its 16-byte tag instead: about 2^128 guesses that your server checks online, which Grover's algorithm does not speed up, so both modes keep about 128 bits of security, not 256.
+
+Running lacre safely also depends on how you use it:
+
+- **URLs leak.** They end up in browser histories, bookmarks, server and proxy logs, analytics, messaging apps that preview links and, depending on the referrer policy, the `Referer` header of the next request. Anyone who reads a signed token there reads its ids, so use seal mode when the ids are sensitive. Sealing does not stop anyone who copies a link from using it, so keep the lifetime of a link that grants something short.
+- **Rate-limit the endpoint that verifies tokens.** Guessing a 16-byte tag is out of reach, but every token that passes the structural checks makes lacre call your resolver, and derive a subkey when the key id resolves, before it checks the tag, so a flood of forged tokens costs CPU and, with a key service behind your resolver, calls to it.
+- **Tags are compared in constant time.** In sign mode lacre compares all 16 bytes of the tag, without stopping at the first byte that differs; in seal mode Web Crypto checks the AES-GCM tag and returns no plaintext when it fails. JavaScript itself guarantees no constant-time execution, so this removes the early exit, not every timing difference. What a failed decode tells an attacker is covered in [Errors](#errors).
+- **Seal mode has a per-key limit.** Rotate the active key before it seals about 2^32 tokens for any one purpose; see [Keys and rotation](#keys-and-rotation).
+
+### What lacre cannot do
+
+lacre keeps no state, so it cannot revoke one link or make a link work only once, as a password reset link, a coupon redeemed once or a single-use invitation need. It proves that your application issued a token, that nobody changed it and that it has not expired, and nothing more. Single use and per-link revocation need state that your application keeps: for example a random id in the payload that you record when the link is used and refuse after that, or a version number per user that you store and increase to revoke every link issued to that user before. Revoking a key is no substitute, because it revokes every token issued under that key. A valid token does not authorize anything either: still check that the ids exist and that the current user may see them.

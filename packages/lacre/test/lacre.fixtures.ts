@@ -17,7 +17,7 @@ import {
   type LacreErrorName,
   Mode,
 } from '#lacre/lacre.model.js'
-import { IssuedToken, VectorSource } from './fixtures.model.js'
+import { AlterationOutcome, IssuedToken, VectorSource } from './fixtures.model.js'
 import type {
   AttemptChange,
   ByteViewCase,
@@ -98,6 +98,7 @@ const statisticsSuffix = /\.+\d[\d.]*%$/
 const filesPurpose = 'files'
 const otherBucket = 64
 const paddingBuckets: readonly number[] = [64, 128, 256]
+const favoriteBuckets: readonly number[] = [16]
 const specTolerance: ToleranceCase = {
   source: VectorSource.TokenEnvelopeSpec,
   overdue: 5,
@@ -1439,7 +1440,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     sealedFavorites: { codec: idSet, mode: Mode.Seal, keys: standardKeyring, purpose, pad: 128 },
     shortIds: [1],
     longIds: Array.from({ length: 40 }, (_entry, index) => index * 1000),
-    favoriteBuckets: [16],
+    favoriteBuckets,
     paddedFavorites: {
       source: VectorSource.Iso7816PaddingByHand,
       hex: '05064a80000000000000000000000000',
@@ -1639,5 +1640,37 @@ export const FIXTURES = Object.freeze<Fixtures>({
     },
     statisticsSuffix,
     propertyRuns: 100,
+  },
+  tampering: {
+    flagCombinations: [
+      { label: 'with no flag set', source: VectorSource.TokenEnvelopeSpec, options: {} },
+      {
+        label: 'with an expiry',
+        source: VectorSource.TokenEnvelopeSpec,
+        options: { expiresIn: lifetime },
+      },
+      {
+        label: 'with padding',
+        source: VectorSource.TokenEnvelopeSpec,
+        options: { pad: favoriteBuckets },
+      },
+      {
+        label: 'with an expiry and padding',
+        source: VectorSource.TokenEnvelopeSpec,
+        options: { expiresIn: lifetime, pad: favoriteBuckets },
+      },
+    ],
+    failureStages: {
+      source: VectorSource.TokenEnvelopeSpec,
+      outcomes: {
+        LacreError: AlterationOutcome.Unexpected,
+        TamperedError: AlterationOutcome.Rejected,
+        ExpiredError: AlterationOutcome.PassedTag,
+        UnknownKeyError: AlterationOutcome.Rejected,
+        UnknownCodecError: AlterationOutcome.PassedTag,
+        VersionError: AlterationOutcome.Rejected,
+        PaddingOverflowError: AlterationOutcome.Unexpected,
+      },
+    },
   },
 })

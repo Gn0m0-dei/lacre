@@ -931,6 +931,54 @@ export interface RotationFixtures {
   readonly propertyRuns: number
 }
 
+export enum AlterationOutcome {
+  Accepted = 'accepted',
+  Rejected = 'rejected',
+  PassedTag = 'passed the tag',
+  Unexpected = 'not a decode error',
+}
+
+export enum AlterationKind {
+  BitFlipped = 'bit flipped',
+  CutToLength = 'cut to length',
+  ByteAppended = 'byte appended',
+}
+
+export type FailureOutcomes = Readonly<Record<`${LacreErrorName}`, AlterationOutcome>>
+
+export interface FailureStages {
+  readonly source: VectorSource
+  readonly outcomes: FailureOutcomes
+}
+
+export interface Alteration {
+  readonly kind: AlterationKind
+  readonly at: number
+}
+
+export interface AlteredToken {
+  readonly alteration: Alteration
+  readonly token: string
+}
+
+export interface AlterationVerdict {
+  readonly alteration: Alteration
+  readonly outcome: AlterationOutcome
+}
+
+export type FlagOptions = Pick<EncodeOptions<readonly number[]>, 'expiresIn' | 'pad'>
+
+export interface FlagCombinationCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly options: FlagOptions
+}
+
+export interface TamperingFixtures {
+  readonly flagCombinations: readonly FlagCombinationCase[]
+  readonly failureStages: FailureStages
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -952,4 +1000,5 @@ export interface Fixtures {
   readonly paddingEnvelope: PaddingEnvelopeFixtures
   readonly codecsEnvelope: CodecsEnvelopeFixtures
   readonly rotation: RotationFixtures
+  readonly tampering: TamperingFixtures
 }

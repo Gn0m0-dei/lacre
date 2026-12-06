@@ -26,6 +26,18 @@ export interface Codec<Value> {
   readonly decode: (bytes: Uint8Array) => Value
 }
 
+export interface VarintReading {
+  values: number[]
+  readonly value: number
+  readonly scale: number
+  readonly length: number
+}
+
+export interface IdGaps {
+  gaps: number[]
+  readonly next: number
+}
+
 export type CodecRecord<Values> = {
   readonly [Name in keyof Values]: Codec<Values[Name]>
 }

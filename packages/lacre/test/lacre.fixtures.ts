@@ -320,7 +320,7 @@ const lastByteCut: TokenAlteration = (token) => truncateBytes(token, tokenBytes(
 const fiftyIds: readonly number[] = Array.from(
   { length: 50 },
   (_entry, index) => (index * 7919 + 13) % 100_000,
-).sort((left, right) => left - right)
+).toSorted((left, right) => left - right)
 const signIdSetBasic: IdSetVectorCase = {
   name: 'sign-idset-basic',
   mode: Mode.Sign,
@@ -526,6 +526,19 @@ export const FIXTURES = Object.freeze<Fixtures>({
         hex: 'ffffffffffffff0f00',
       },
     ],
+    invalidVarintPayloads: [
+      {
+        label: 'a 9-byte varint ending in 00',
+        source: VectorSource.Leb128ByHand,
+        hex: '808080808080808000',
+      },
+      {
+        label: 'an 8-byte varint worth 2^53 + 2^49 - 1',
+        source: VectorSource.Leb128ByHand,
+        hex: 'ffffffffffffff10',
+      },
+    ],
+    invalidVarintMessage: 'lacre: invalid varint',
     reference: {
       varintHex: /(?:[89a-f][0-9a-f])*[0-7][0-9a-f]/g,
       continuationByte: 0x80,
@@ -1717,7 +1730,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       source: VectorSource.Iso7816PaddingByHand,
       hex: '05064a80000000000000000000000000',
     },
-    unsortedBuckets: [...paddingBuckets].reverse(),
+    unsortedBuckets: paddingBuckets.toReversed(),
     paddedRoundTrips: [
       { source: VectorSource.V1CorePlan, payloadHex: '' },
       { source: VectorSource.V1CorePlan, payloadHex: '008000' },

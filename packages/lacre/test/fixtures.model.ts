@@ -132,6 +132,8 @@ export interface IdSetFixtures {
   readonly invalidIds: readonly number[]
   readonly sparseIdLists: readonly SparseIdsCase[]
   readonly nonCanonicalPayloads: readonly PayloadRejectionCase[]
+  readonly invalidVarintPayloads: readonly PayloadRejectionCase[]
+  readonly invalidVarintMessage: string
   readonly reference: Leb128Reference
   readonly nearBoundarySpan: number
   readonly smallIdMax: number

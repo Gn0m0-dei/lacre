@@ -25,5 +25,5 @@ export const sampleIds = ({ count, catalog }: Dataset) => {
   while (ids.size < count) {
     ids.add(Math.floor(random() * catalog))
   }
-  return [...ids].sort((left, right) => left - right)
+  return [...ids].toSorted((left, right) => left - right)
 }

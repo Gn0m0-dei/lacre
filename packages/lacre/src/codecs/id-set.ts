@@ -1,5 +1,5 @@
 import { LACRE } from '#lacre/lacre.config.js'
-import { BuiltinCodecId, type Codec } from '#lacre/lacre.model.js'
+import { BuiltinCodecId, type Codec, type IdGaps } from '#lacre/lacre.model.js'
 import { decodeVarints, encodeVarint } from './varint.js'
 
 const assertId = (id: number) => {
@@ -9,30 +9,38 @@ const assertId = (id: number) => {
   }
 }
 
+const buildIdGaps = (gaps: number[], next: number) => {
+  const idGaps: IdGaps = { gaps, next }
+  return idGaps
+}
+
+const appendGap = ({ gaps, next }: IdGaps, id: number) => {
+  gaps.push(id - next)
+  return buildIdGaps(gaps, id + 1)
+}
+
+const appendId = (ids: number[], gap: number) => {
+  const next = (ids.at(-1) ?? -1) + 1
+  const id = next + gap
+  if (id > LACRE.varint.maxId) {
+    throw new RangeError('lacre: id above 2^53 - 1')
+  }
+  ids.push(id)
+  return ids
+}
+
 export const idSet: Codec<readonly number[]> = {
   id: BuiltinCodecId.IdSet,
   encode: (ids) => {
     const uniqueIds = [...new Set(ids)]
     uniqueIds.forEach(assertId)
-    const output: number[] = []
-    let next = 0
-    for (const id of uniqueIds.sort((left, right) => left - right)) {
-      output.push(...encodeVarint(id - next))
-      next = id + 1
-    }
-    return Uint8Array.from(output)
+    const { gaps } = uniqueIds
+      .toSorted((left, right) => left - right)
+      .reduce(appendGap, buildIdGaps([], 0))
+    return Uint8Array.from(gaps.flatMap(encodeVarint))
   },
   decode: (bytes) => {
     const ids: number[] = []
-    let next = 0
-    for (const gap of decodeVarints(bytes)) {
-      const id = next + gap
-      if (id > LACRE.varint.maxId) {
-        throw new RangeError('lacre: id above 2^53 - 1')
-      }
-      ids.push(id)
-      next = id + 1
-    }
-    return ids
+    return decodeVarints(bytes).reduce(appendId, ids)
   },
 }

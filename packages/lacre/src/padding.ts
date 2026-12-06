@@ -13,7 +13,7 @@ export const normalizeBuckets = (pad: BucketSizes) => {
       `lacre: pad must be one or more whole byte sizes from 1 to ${String(LACRE.padding.maxBucketSize)}`,
     )
   }
-  return [...new Set(buckets)].sort((left, right) => left - right)
+  return [...new Set(buckets)].toSorted((left, right) => left - right)
 }
 
 export const padPayload = (payload: Uint8Array, buckets: readonly number[]) => {

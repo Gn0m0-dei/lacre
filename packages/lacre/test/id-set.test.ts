@@ -17,10 +17,18 @@ import type { IdSetOutcome } from './fixtures.model.js'
 import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 
-const { codecId, reference, unsorted, sortedUnique, maxSafeId, maxSafeIdBytes } = FIXTURES.idSet
+const {
+  codecId,
+  reference,
+  unsorted,
+  sortedUnique,
+  maxSafeId,
+  maxSafeIdBytes,
+  invalidVarintMessage,
+} = FIXTURES.idSet
 
 const sortedUniqueIds = (ids: readonly number[]) =>
-  Array.from(new Set(ids)).sort((left, right) => left - right)
+  Array.from(new Set(ids)).toSorted((left, right) => left - right)
 
 const referenceVarint = (value: bigint): number[] =>
   value < reference.base
@@ -168,6 +176,13 @@ describe('idSet codec', () => {
   it.each(FIXTURES.idSet.nonCanonicalPayloads)('rejects $label ($source)', ({ hex }) => {
     expect(() => idSet.decode(fromHex(hex))).toThrow(RangeError)
   })
+
+  it.each(FIXTURES.idSet.invalidVarintPayloads)(
+    `rejects $label as "${invalidVarintMessage}" ($source)`,
+    ({ hex }) => {
+      expect(() => idSet.decode(fromHex(hex))).toThrow(new RangeError(invalidVarintMessage))
+    },
+  )
 
   it('encodes every id list as a reference LEB128 encoder does (property)', () => {
     assert(

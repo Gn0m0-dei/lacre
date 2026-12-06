@@ -26,7 +26,7 @@ const decodeIds = (token: string, mode: Mode) =>
   decode(token, { codecs: { idSet }, mode, keys, purpose: BENCH.purpose })
 
 const repeat = async (runs: number, operation: TimedOperation) => {
-  for (let run = 0; run < runs; run += 1) {
+  for (const _run of Array.from({ length: runs })) {
     await operation()
   }
 }

@@ -42,7 +42,7 @@ const invalidBucketBoundaries = Object.values(InvalidBucketBoundary)
 const allowedBucketBoundaries = Object.values(AllowedBucketBoundary)
 
 const sortedUniqueBuckets = (pad: BucketSizes) =>
-  Array.from(new Set([pad].flat())).sort((left, right) => left - right)
+  Array.from(new Set([pad].flat())).toSorted((left, right) => left - right)
 
 const isStrictlyIncreasing = (sizes: readonly number[]) =>
   sizes.slice(1).every((size, index) => size > Math.max(...sizes.slice(0, index + 1)))

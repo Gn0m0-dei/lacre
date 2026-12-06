@@ -14,7 +14,10 @@ import { packHeader, parseHeader } from './format.js'
 import { assertKeyId, resolveMasterKey } from './keyring.js'
 import { LACRE } from './lacre.config.js'
 import {
+  type AllowedCodecEntry,
+  type AllowedCodecMap,
   type Codec,
+  type CodecName,
   type CodecRecord,
   type Decoded,
   type DecodedMap,
@@ -122,24 +125,47 @@ const PROTECTIONS: Readonly<Record<Mode, Protection>> = Object.freeze({
   [Mode.Seal]: sealProtection,
 })
 
-const findCodecName = <Values>(codecs: CodecRecord<Values>, codecId: number) => {
-  for (const name in codecs) {
-    if (codecs[name].id === codecId) {
-      return name
-    }
-  }
-  throw new UnknownCodecError()
+const allowedCodecOf = <Values, Name extends keyof Values>(
+  codecs: CodecRecord<Values>,
+  name: Name,
+) => {
+  const allowed: AllowedCodecMap<Values>[Name] = { name, codec: codecs[name] }
+  return allowed
 }
 
-const assertUniqueCodecIds = <Values>(codecs: CodecRecord<Values>) => {
-  const seen = new Set<number>()
+const ownCodecNames = <Values>(codecs: CodecRecord<Values>) => {
+  const names: CodecName<Values>[] = []
   for (const name in codecs) {
-    const { id } = codecs[name]
-    if (seen.has(id)) {
-      throw new TypeError('lacre: two allowed codecs share the same id')
+    if (Object.hasOwn(codecs, name)) {
+      names.push(name)
     }
-    seen.add(id)
   }
+  return names
+}
+
+const allowedCodecsById = <Values>(codecs: CodecRecord<Values>) => {
+  const names = ownCodecNames(codecs)
+  const allowedById = new Map<number, AllowedCodecEntry<Values>>(
+    names.map((name) => {
+      const allowed = allowedCodecOf(codecs, name)
+      return [allowed.codec.id, allowed]
+    }),
+  )
+  if (allowedById.size !== names.length) {
+    throw new TypeError('lacre: two allowed codecs share the same id')
+  }
+  return allowedById
+}
+
+const findAllowedCodec = <Values>(
+  allowedById: ReadonlyMap<number, AllowedCodecEntry<Values>>,
+  codecId: number,
+) => {
+  const allowed = allowedById.get(codecId)
+  if (allowed == null) {
+    throw new UnknownCodecError()
+  }
+  return allowed
 }
 
 const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => {
@@ -151,14 +177,13 @@ const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => {
 }
 
 const decodeEntry = <Values, Name extends keyof Values>(
-  codecs: CodecRecord<Values>,
-  name: Name,
+  allowed: AllowedCodecMap<Values>[Name],
   payload: Uint8Array,
   header: ParsedHeader,
 ) => {
   const entry: DecodedMap<Values>[Name] = {
-    codec: name,
-    value: runCodec(codecs[name], payload),
+    codec: allowed.name,
+    value: runCodec(allowed.codec, payload),
     keyId: header.keyId,
     ...(header.expiresAt == null
       ? {}
@@ -197,9 +222,14 @@ export const decodeToken = async <Values>(
   options: DecodeOptions<Values>,
   now: number,
 ) => {
-  const { mode, keys, purpose, clockTolerance = LACRE.envelope.defaultClockTolerance } = options
-  const codecs = { ...options.codecs }
-  assertUniqueCodecIds(codecs)
+  const {
+    codecs,
+    mode,
+    keys,
+    purpose,
+    clockTolerance = LACRE.envelope.defaultClockTolerance,
+  } = options
+  const allowedById = allowedCodecsById(codecs)
   const purposeBytes = encodePurpose(purpose)
   assertClockTolerance(clockTolerance)
   const bytes = fromBase64Url(token)
@@ -214,9 +244,9 @@ export const decodeToken = async <Values>(
   if (header.expiresAt != null) {
     assertNotExpired(header.expiresAt, now, clockTolerance)
   }
-  const codecName = findCodecName(codecs, header.codecId)
+  const allowed = findAllowedCodec(allowedById, header.codecId)
   const payload = header.padded ? unpadPayload(body) : body
-  return decodeEntry(codecs, codecName, payload, header)
+  return decodeEntry(allowed, payload, header)
 }
 
 const nowInSeconds = () => Math.floor(Date.now() / LACRE.envelope.millisecondsPerSecond)

@@ -30,6 +30,8 @@ const {
   duplicateCodecs,
   namedDecoding,
   namedEntry,
+  idReadCounter,
+  idReads,
 } = FIXTURES.codecsEnvelope
 
 const modes = Object.values(Mode)
@@ -77,6 +79,26 @@ describe('codecs in the envelope', () => {
       expect(await decode(await issueFavorites(mode), { ...namedDecoding, mode })).toEqual(
         namedEntry.entry,
       )
+    })
+
+    it(`reads the id of an allowed codec ${String(idReads.perCall)} time before decode returns its promise (${idReads.source})`, async () => {
+      const counter = idReadCounter()
+      const token = await issueFavorites(mode)
+      const decoding = decode(token, {
+        ...favoritesDecoding,
+        mode,
+        codecs: { favorites: counter.codec },
+      })
+      const readsAtCall = counter.reads()
+      await decoding
+      expect(readsAtCall).toBe(idReads.perCall)
+    })
+
+    it(`reads the id of an allowed codec ${String(idReads.perCall)} time in a whole decode call (${idReads.source})`, async () => {
+      const counter = idReadCounter()
+      const token = await issueFavorites(mode)
+      await decode(token, { ...favoritesDecoding, mode, codecs: { favorites: counter.codec } })
+      expect(counter.reads()).toBe(idReads.perCall)
     })
 
     it.each(tamperings)(

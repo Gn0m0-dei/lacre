@@ -341,7 +341,7 @@ const result = await decode(token, {
 - The codec's `decode` must throw on bytes it cannot read, as the cursor's does on a wrong length or an unknown direction byte, instead of guessing a value. lacre's `decode` then fails with a `TamperedError` whose `cause` is the error the codec threw, with the same generic message as every other `TamperedError`.
 - The codec's `encode` should throw on a value it cannot represent. The cursor's throws a `RangeError` for a position that is not an integer from 0 to `0xFFFFFFFF` and for an unknown direction, because `DataView`'s `setUint32` silently turns -1 into `0xFFFFFFFF` and 1.5 into 1, which would issue a token for another cursor.
 - The codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
-- lacre's `decode` copies the record of allowed codecs when it is called, but not the codec objects in it: do not change a codec object while a call to lacre's `decode` that allows it is running.
+- lacre's `decode` reads the record of allowed codecs and each codec's `id` when it is called, and a codec's `decode` only when it runs, after the tag: do not replace a codec's `decode` while a call to lacre's `decode` that allows it is running.
 
 lacre is for small values that a codec packs into a few bytes. Wrapping JSON in the `bytes` codec works, but the token then spells out every key, quote and digit, so it grows fast with every field; JWT, PASETO or Branca already cover arbitrary JSON.
 

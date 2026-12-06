@@ -927,6 +927,23 @@ export interface NamedCodecKnownAnswer {
   readonly entry: Decoded<NamedCodecValues>
 }
 
+export interface InheritedPropertyCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly name: string
+  readonly inherited: PropertyDescriptor
+}
+
+export interface IdReadCounter {
+  readonly codec: Codec<readonly number[]>
+  readonly reads: () => number
+}
+
+export interface IdReadsKnownAnswer {
+  readonly source: VectorSource
+  readonly perCall: number
+}
+
 export interface CodecsEnvelopeFixtures {
   readonly messageSource: VectorSource
   readonly failingCodec: Codec<Uint8Array>
@@ -940,6 +957,9 @@ export interface CodecsEnvelopeFixtures {
   readonly duplicateCodecs: readonly DuplicateCodecsCase[]
   readonly namedDecoding: DecodeOptions<NamedCodecValues>
   readonly namedEntry: NamedCodecKnownAnswer
+  readonly inheritedProperties: readonly InheritedPropertyCase[]
+  readonly idReadCounter: () => IdReadCounter
+  readonly idReads: IdReadsKnownAnswer
 }
 
 export interface ResolverFailureCase {

@@ -31,6 +31,7 @@ import type {
   Cursor,
   DuplicateCodecValues,
   Fixtures,
+  IdReadCounter,
   IdSetVectorCase,
   PaddingRejectionCase,
   PayloadRejectionCase,
@@ -95,6 +96,7 @@ const claimedByteTag: ReadonlyMap<PropertyKey, string> = new Map([
 ])
 const otherModes: Readonly<Record<Mode, Mode>> = { [Mode.Sign]: Mode.Seal, [Mode.Seal]: Mode.Sign }
 const idSetCodecId = 0x01
+const bytesCodecId = 0x02
 const firstApplicationCodecId = 0x80
 const emptyApplicationCodec: Codec<readonly number[]> = {
   id: firstApplicationCodecId,
@@ -214,6 +216,24 @@ const duplicateOnFirstRead = () => {
     },
   }
   return codecs
+}
+const injectedText = 'injected'
+const injectedCodec: Codec<string> = {
+  id: bytesCodecId,
+  encode: () => new Uint8Array(),
+  decode: () => injectedText,
+}
+const countingIdReads = () => {
+  let readCount = 0
+  const codec: Codec<readonly number[]> = {
+    ...idSet,
+    get id() {
+      readCount += 1
+      return idSetCodecId
+    },
+  }
+  const counter: IdReadCounter = { codec, reads: () => readCount }
+  return counter
 }
 const genericRejection: RejectionShape = {
   constructor: TamperedError,
@@ -491,7 +511,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertySuffixBytes: 4,
   },
   bytes: {
-    codecId: { source: VectorSource.PayloadCodecsSpec, id: 0x02 },
+    codecId: { source: VectorSource.PayloadCodecsSpec, id: bytesCodecId },
     knownAnswers: [
       { source: VectorSource.PayloadCodecsSpec, hex: '' },
       { source: VectorSource.PayloadCodecsSpecIdentityRule, hex: '00ff10' },
@@ -1802,6 +1822,28 @@ export const FIXTURES = Object.freeze<Fixtures>({
       source: VectorSource.PayloadCodecsSpec,
       entry: { codec: 'current', value: favoriteIds, keyId: 1 },
     },
+    inheritedProperties: [
+      {
+        label: 'a codec with the bytes id 0x02',
+        source: VectorSource.PayloadCodecsSpec,
+        name: 'injected',
+        inherited: { value: injectedCodec },
+      },
+      {
+        label: 'a codec with the idSet id 0x01',
+        source: VectorSource.PayloadCodecsSpec,
+        name: 'shadow',
+        inherited: { value: bytesWithIdSetId },
+      },
+      {
+        label: 'null',
+        source: VectorSource.PayloadCodecsSpec,
+        name: 'flag',
+        inherited: { value: null },
+      },
+    ],
+    idReadCounter: countingIdReads,
+    idReads: { source: VectorSource.V1CorePlan, perCall: 1 },
   },
   rotation: {
     retiredEntry: {

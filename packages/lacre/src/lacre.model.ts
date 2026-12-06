@@ -30,6 +30,19 @@ export type CodecRecord<Values> = {
   readonly [Name in keyof Values]: Codec<Values[Name]>
 }
 
+export interface AllowedCodec<Values, Name extends keyof Values> {
+  readonly name: Name
+  readonly codec: Codec<Values[Name]>
+}
+
+export type AllowedCodecMap<Values> = {
+  readonly [Name in keyof Values]: AllowedCodec<Values, Name>
+}
+
+export type CodecName<Values> = Extract<keyof Values, string>
+
+export type AllowedCodecEntry<Values> = AllowedCodecMap<Values>[CodecName<Values>]
+
 export interface KeyLookup {
   readonly key?: Uint8Array
 }

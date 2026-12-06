@@ -46,6 +46,41 @@ const result = await decode(token, {
 
 A valid token only proves that your application issued it. Before using the ids, still check that they exist and that the current user may see them.
 
+## How small
+
+[`bench/sizes.ts`](bench/sizes.ts) measures these lengths, in characters, on N sorted ids that a seeded generator draws without repetition from a catalog of M, with the `idSet` codec, a fixed demo key and no expiry or padding; regenerate the table from the repository root with:
+
+```sh
+vp run -r build && vp run --filter ./bench sizes
+```
+
+<!-- sizes:start -->
+
+| Ids              | Comma list | JSON + base64url | gzip + base64url | lz-string | Sqids (obfuscation only) | lacre sign | lacre seal | Theoretical minimum |
+| ---------------- | ---------- | ---------------- | ---------------- | --------- | ------------------------ | ---------- | ---------- | ------------------- |
+| 10 of 10,000     | 48         | 67               | 80               | 53        | 35                       | 52         | 68         | 19                  |
+| 50 of 100,000    | 292        | 392              | 228              | 237       | 198                      | 155        | 171        | 103                 |
+| 200 of 1,000,000 | 1,376      | 1,838            | 860              | 987       | 945                      | 562        | 578        | 457                 |
+
+<!-- sizes:end -->
+
+The gzip and lz-string columns compress the JSON array. gzip adds an 18-byte header and trailer that a URL does not need, and its lengths come from the zlib bundled with Node, so another zlib build may give slightly different numbers. Sqids obfuscates the numbers and does not protect them: only the two lacre columns are authenticated. That costs a fixed overhead, 19 bytes of header and tag in a signed token and 31 in a sealed one, which adds a 12-byte random nonce; with the same options, the length of a sealed token depends only on its payload. For a handful of ids the overhead dominates: in the first row the comma list (48) and Sqids (35) are shorter than lacre sign (52), and lacre seal (68) is longer than the comma list, JSON + base64url (67), lz-string and Sqids. In the rows with 50 and 200 ids, both lacre columns are the shortest after the theoretical minimum, log2 C(M, N) / 6 rounded up: the number of base64url characters it takes to tell every set of N ids out of M apart, before any header, tag or nonce.
+
+[`bench/latency.ts`](bench/latency.ts) times `encode` and `decode` in both modes, and the subkey derivation and import on its own, on the set of 50 ids out of 100,000, and prints the mean time per operation; run it with `vp run -r build && vp run --filter ./bench latency`. Its timings vary from machine to machine, so they are not recorded here.
+
+## Why lacre
+
+Several tools overlap with lacre, each built for a different job:
+
+- [Sqids](https://sqids.org) turns numbers into short, unique ids for URLs. It uses no key and is not encryption: its ids decode back to the numbers, and anyone who knows the alphabet can make new ones. A lacre token fails when any byte of it changes, and a sealed token hides the ids.
+- A [JWT](https://www.rfc-editor.org/rfc/rfc7519), signed as a [JWS](https://www.rfc-editor.org/rfc/rfc7515) or encrypted as a [JWE](https://www.rfc-editor.org/rfc/rfc7516), carries a JSON object of claims under a JSON header that names the algorithm; a header such as `{"alg":"HS256","typ":"JWT"}` takes 36 characters on its own, and ids travel as JSON digits. [PASETO](https://github.com/paseto-standard/paseto-spec) replaces the choice of algorithm with versioned protocols, but its payload is a JSON object too, and a `v4.local` token adds a 32-byte nonce and a 32-byte MAC to it. Both offer public-key signatures, so parties that share no secret can verify a token, which lacre does not. lacre's header is 3 bytes, 7 with an expiry, and the `idSet` codec packs ids as varint gaps.
+- [Branca](https://github.com/tuupola/branca-spec) and [Fernet](https://github.com/fernet/spec) each encrypt arbitrary bytes with one fixed construction: Branca with XChaCha20-Poly1305, adding 45 bytes and encoding the token in base62, Fernet with AES-128-CBC and HMAC-SHA256, adding 57 bytes plus 1 to 16 bytes of block padding, in base64url. Every token is encrypted and carries a timestamp from which the receiver judges its age, the token names no key, and turning ids into bytes is left to you. lacre adds a sign mode for values that need no secrecy, a key id for rotation, an optional expiry and the `idSet` codec.
+- The Rust crate [`signed_tokens`](https://crates.io/crates/signed_tokens) signs a payload, typically a session id whose data stays in a cache, with HMAC-SHA256 under one of up to 255 keys, each marked sign-and-verify or verify-only. Its tokens are not encrypted, do not expire and are bound to no purpose, and the payload is opaque bytes. lacre's keyring works in a similar way and adds seal mode, expiry, purposes and compact id sets.
+- [S3 presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) grant time-limited access to one object in a bucket, for up to 7 days when made with the AWS CLI or SDKs, and S3 checks them against the AWS credentials of whoever made them. They authorize a request for a stored resource; a lacre token carries your application's data, such as a set of ids, and your own server checks it.
+- [Roaring bitmaps](https://roaringbitmap.org) are a compressed bitmap format for sets of integers, not a token format: no key, no tag, no expiry. A set is split into containers that each cover a range of 65,536 values: an array container stores 2 bytes per id, a bitset container spends 1 bit on each value of its range, and a run container stores each run of consecutive ids as two 16-bit values, 4 bytes, plus 2 bytes per container for the number of runs. For dense sets or long runs it can be smaller than lacre's delta varints, which spend at least 1 byte per id; Roaring could travel inside a lacre token as an application codec with an id from `0x80` to `0xFF` (see [Writing a codec](#writing-a-codec)).
+
+lacre is for small values, above all sets of ids, that travel in a link, must stay short and must come back unchanged, with nothing stored on the server.
+
 ## Expiry
 
 Pass `expiresIn`, a lifetime in seconds, to give a token an expiry. It is stored in the authenticated header, so it cannot be changed without breaking the token:

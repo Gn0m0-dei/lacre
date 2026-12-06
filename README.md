@@ -384,7 +384,7 @@ lacre keeps no state, so it cannot revoke one link or make a link work only once
 
 ## Specification
 
-lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Ports to other languages implement it from that page and check themselves against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.
+lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Ports to Rust, Python, Go, .NET, Java and PHP are in progress; they implement it from that page and check themselves against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.
 
 [Section 11 of SPEC.md](SPEC.md#11-test-vectors) defines the vector file. A port runs it like this:
 

@@ -612,6 +612,15 @@
       "error": "TamperedError",
       "now": 1767225600,
       "token": "EAEBBQatzpyh80goxcSyuEPYvnPiA"
+    },
+    {
+      "name": "no-allowed-codecs",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [],
+      "error": "UnknownCodecError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
     }
   ]
 }

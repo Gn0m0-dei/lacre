@@ -6,7 +6,7 @@ This document is normative. MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used 
 
 - Bytes are written in lowercase hex; spaces between hex groups only aid reading. `||` is concatenation; `x[i]` is byte `i` of `x`, `x[a..b]` is bytes `a` to `b - 1` of `x`, and `x[a..]` is bytes `a` to the end.
 - Fixed-width integers in the header are unsigned and big-endian; the idSet payload uses LEB128 varints (section 8). Quoted text such as `"lacre-v1"` stands for its ASCII bytes.
-- `now` is `floor(Unix time in milliseconds / 1000)`, read once per call.
+- `now` is `floor(Unix time in milliseconds / 1000)`, read once per call, before the key is resolved.
 - Token error kinds (section 9) are written in bold: **tampered**, **expired**, **unknown key**, **unknown codec**, **version**, **padding overflow**.
 
 ## 2. Token text
@@ -44,13 +44,13 @@ Expiry is optional. On encode, a lifetime `expiresIn` in whole seconds, at least
 - `info = "lacre-v1" || 00 || wire mode || purpose`, with the purpose in UTF-8 (1 to 255 bytes). The wire mode byte is `00` for sign and `01` for seal, never header byte 0: `info` starts `6c616372652d7631 00 00` for sign and `6c616372652d7631 00 01` for seal.
 - One subkey per master key, mode and purpose: one key never serves both HMAC and AES, and a token decoded with another purpose fails at the tag (**tampered**).
 
-The application provides keys through a keyring: the active key id and a resolver from a key id to a lookup. The resolver MAY perform I/O. TypeScript's resolver is asynchronous; a port offers a synchronous resolver, an asynchronous one or both, following its language's idiom, and every variant MUST produce the same tokens and errors. An implementation MUST NOT assume where keys are stored.
+The application provides keys through a keyring: the active key id and a resolver from a key id to a lookup. The resolver MAY perform I/O. TypeScript's resolver is asynchronous. A port MUST accept a synchronous resolver, an asynchronous one or both, following its language's idiom. For the same input, nonce and clock, every variant MUST produce the same token, and the same error for the same failure. An implementation MUST NOT assume where keys are stored.
 
 - A lookup returns the 32-byte master key, or no key for an unknown or revoked key. A lookup with no key is reported as **unknown key**: on encode for the active key id, on decode at step 4.
-- A resolver failure, thrown, rejected or returned as an error, MUST pass through unchanged and MUST NOT be reported as **unknown key**.
+- A resolver failure MUST pass through unchanged: the caller receives the resolver's own failure, the same object where the language has object identity, neither wrapped nor replaced by a new error, and never as **unknown key**. A failure is what the resolver throws or rejects with or, in a language whose resolvers return errors, such as Go and Rust, the error it returns. A port whose encode or decode returns its errors as a sum type MAY carry the failure in a variant of it that holds the failure as is (Rust). An asynchronous API that reports failures through a future or promise MUST complete it with the resolver's own failure itself, or with the variant of the previous sentence (in Java, `completeExceptionally` with that failure, not with a `CompletionException` around it); a wrapper that the platform adds only when the caller joins or waits on it, such as Java's `CompletionException` from `join()` or `ExecutionException` from `get()`, or .NET's `AggregateException` from `Wait()`, is not a change.
 - Encode always uses the active key and writes its id in header byte 1. Decode MUST return the key id the token was issued under, so the application can re-encode it under the active key (lazy migration).
 - Key states follow from resolution: active is the active key id; retired still resolves and still decodes; revoked no longer resolves.
-- An implementation MUST call the resolver on every encode and on every decode that reaches step 4, and MUST NOT cache master keys. An application's resolver MAY cache keys; a revocation then waits until that cache drops the key. Without a cache, revocation takes effect on the next call only for a live resolver.
+- An implementation MUST call the resolver on every encode that passes its argument checks, its codec and its padding, in the order of section 5, and on every decode that reaches step 4, and MUST NOT cache master keys. An application's resolver MAY cache keys; a revocation then waits until that cache drops the key. Without a cache, revocation takes effect on the next call only for a live resolver.
 - Every implementation MUST provide a static helper that builds a keyring from an active key id and a map of key ids to master keys. It copies the keys when it is built; a keyring built without a key revokes it, and the snapshot changes nothing until it is rebuilt.
 
 ## 5. Modes
@@ -68,7 +68,7 @@ The caller states the mode on encode and on decode; a token never chooses its ow
 - Seal: the nonce MUST be 12 fresh bytes from a cryptographically secure random source for every token: never a counter, never derived from the payload, never accepted from a caller, so sealing a value twice gives two different tokens. A fixed nonce exists only behind a non-public entry point that produces or checks test vectors. Decryption relies on the AES-GCM tag check and MUST NOT release plaintext before it passes.
 - Seal: a deployment SHOULD NOT exceed about `2^32` seals per master key and purpose, counted across every instance that holds the key.
 
-Encode: payload from the codec (section 8); padding when requested (section 6); header with the active key id, the codec id, the flags and the expiry; resolve the active key; derive the subkey; build the body; base64url.
+Encode: payload from the codec (section 8); padding when requested (section 6); header with the active key id, the codec id, the flags and the expiry; resolve the active key; derive the subkey; build the body; base64url. Encode checks the mode before it reads the active key id, and every argument of section 9.1 before it pads the payload and resolves the key, except the master key length, which only the resolver's result can show.
 
 ## 6. Padding
 
@@ -80,7 +80,7 @@ Encode: payload from the codec (section 8); padding when requested (section 6); 
 
 ## 7. Decoding
 
-Decode takes the token text, the mode, the keyring, the purpose, the allowed codecs and a clock tolerance in whole seconds (at least 0, default 0; implementations MUST accept at least 0 to `2^32 - 1` and MAY reject a larger tolerance with their argument error). Decode checks its own options (mode, purpose, clock tolerance, codec ids; section 9.1) before step 1. `B` is the decoded byte string and `length` its number of bytes. The steps run in this order and stop at the first failure:
+Decode takes the token text, the mode, the keyring, the purpose, the allowed codecs and a clock tolerance in whole seconds (at least 0, default 0; implementations MUST accept at least 0 to `2^32 - 1` and MAY reject a larger tolerance with their argument error). Decode checks its own options (mode, purpose, clock tolerance, duplicate codec ids; section 9.1) before step 1. `B` is the decoded byte string and `length` its number of bytes. The steps run in this order and stop at the first failure:
 
 | Step | Check                                                                                                                                                                                                                                                                                      | Failure                                                      |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -104,9 +104,9 @@ Decode takes the token text, the mode, the keyring, the purpose, the allowed cod
 
 A codec has a one-byte id, an `encode` function from a value to bytes and a `decode` function from bytes to a value. The envelope treats the payload as opaque bytes and carries the codec id in the authenticated header, and the same envelope checks apply to every codec.
 
-- `decode` receives the authenticated payload bytes, after padding removal, as a view, not a copy.
+- `decode` receives the authenticated payload bytes, after padding removal. In TypeScript it receives them as a view, not a copy; that is TypeScript API, not part of this specification, and other implementations MAY pass a copy.
 - `decode` MUST throw on bytes it cannot read. That failure surfaces as **tampered** with the codec's error as its cause, and only after a valid tag.
-- Decode receives the allowed codecs as named entries and returns the matching name with the value; two allowed codecs that share an id are a programming error.
+- Decode receives the allowed codecs as named entries and returns the matching name with the value; two allowed codecs that share an id are a programming error. An empty set of allowed codecs is valid: every token that passes steps 1 to 6 then fails at step 7 with **unknown codec**.
 
 | Id          | Codec                               |
 | ----------- | ----------------------------------- |
@@ -145,7 +145,7 @@ Examples: `127` is `7f`, `128` is `80 01`, `2^53 - 1` is `ffffffffffffff0f`. Por
 
 ### 9.1 Programming errors
 
-These are not token errors and MUST NOT be reported as any of the six kinds. Every port MUST mirror the rows marked "all"; rows marked "API" are TypeScript API details. `RangeError` and `TypeError` are the TypeScript classes; ports raise their own argument errors.
+These are not token errors and MUST NOT be reported as any of the six kinds. Decode checks its arguments before step 1 (section 7) and encode before it pads the payload and resolves the key (section 5); a master key from a resolver is checked when the resolver returns it, and the helper checks its arguments when it is built. When several arguments are wrong, which one is reported is not specified, except that the mode is checked first. Every port MUST mirror the rows marked "all"; rows marked "API" are TypeScript API details. `RangeError` and `TypeError` are the TypeScript classes; ports raise their own argument errors.
 
 | Condition                                                                                                                                                  | TypeScript     | Ports |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----- |
@@ -161,7 +161,10 @@ These are not token errors and MUST NOT be reported as any of the six kinds. Eve
 | two allowed codecs share an id, checked before step 1                                                                                                      | `TypeError`    | all   |
 | the helper's active key id missing from its keys                                                                                                           | `RangeError`   | all   |
 | codec output not a byte array                                                                                                                              | `TypeError`    | API   |
-| a resolver failure, thrown, rejected or returned as an error                                                                                               | passed through | all   |
+| a resolver failure, thrown, rejected or, where resolvers return errors, returned (section 4)                                                               | passed through | all   |
+
+- Ports MAY add the argument checks their language needs, run before step 1 with the port's argument error: for example, an allowed codec whose id is not an integer from 1 to 255, or a token that is not text. In some languages `true` or `1.0` equals `1`, so without the first check such an id would match codec id 1.
+- Where a row asks for a whole number or an integer, a port MAY reject a boolean, or a floating-point value in a language that separates integer and floating-point types, even when it equals a whole number, such as `true` or `60.0`.
 
 ## 10. Worked examples
 
@@ -208,7 +211,7 @@ Master key `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f`, k
 | `expiresIn`      | positive, optional | lifetime in seconds                                                                       |
 | `pad`            | positive, optional | list of bucket sizes                                                                      |
 | `nonce`          | positive, optional | seal only: the fixed 12-byte nonce in hex                                                 |
-| `codecs`         | negative           | names of the allowed codecs                                                               |
+| `codecs`         | negative           | names of the allowed codecs; the list may be empty                                        |
 | `clockTolerance` | negative, optional | clock tolerance in seconds                                                                |
 | `error`          | negative           | `TamperedError`, `ExpiredError`, `UnknownKeyError`, `UnknownCodecError` or `VersionError` |
 

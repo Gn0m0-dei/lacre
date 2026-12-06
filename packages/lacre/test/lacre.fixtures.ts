@@ -17,13 +17,23 @@ import {
   type LacreErrorName,
   Mode,
 } from '#lacre/lacre.model.js'
-import { AlterationKind, AlterationOutcome, IssuedToken, VectorSource } from './fixtures.model.js'
+import { cursorCodec } from './cursor.utils.js'
+import {
+  AlterationKind,
+  AlterationOutcome,
+  IssuedToken,
+  SortDirection,
+  VectorSource,
+} from './fixtures.model.js'
 import type {
   AttemptChange,
   ByteViewCase,
+  CodecRejectionShape,
+  Cursor,
   DuplicateCodecValues,
   Fixtures,
   PaddingRejectionCase,
+  PayloadRejectionCase,
   RejectionShape,
   TamperingCase,
   TokenAlteration,
@@ -204,6 +214,26 @@ const codecFailureTampering: TamperingCase = {
   issued: IssuedToken.FailingCodec,
   change: unchanged,
   rejection: { ...genericRejection, cause: codecFailure },
+}
+const pagePurpose = 'next-page:orders'
+const pageCursor: Cursor = { position: 4200, direction: SortDirection.Descending }
+const directionAfterLast: SortDirection = SortDirection.Descending + 1
+const unknownDirectionPayload: PayloadRejectionCase = {
+  label: 'a direction byte of 0x02',
+  source: VectorSource.CursorBytesByHand,
+  hex: '0000106802',
+}
+const shortCursorPayload: PayloadRejectionCase = {
+  label: 'a payload of 4 bytes',
+  source: VectorSource.CursorBytesByHand,
+  hex: '00001068',
+}
+const cursorRejection = (message: string) => {
+  const rejection: CodecRejectionShape = {
+    ...genericRejection,
+    cause: { constructor: RangeError, message },
+  }
+  return rejection
 }
 const tamperedBy = ({ label, alter }: TokenAlterationCase) => {
   const tampering: TamperingCase = {
@@ -1711,6 +1741,65 @@ export const FIXTURES = Object.freeze<Fixtures>({
         PaddingOverflowError: AlterationOutcome.Unexpected,
       },
     },
+  },
+  cursor: {
+    codecId: { source: VectorSource.PayloadCodecsSpec, id: firstApplicationCodecId },
+    value: pageCursor,
+    knownAnswer: { source: VectorSource.CursorBytesByHand, hex: '0000106801' },
+    roundTrips: [
+      pageCursor,
+      { position: 0, direction: SortDirection.Ascending },
+      { position: 0xffffffff, direction: SortDirection.Descending },
+    ],
+    invalidCursors: [
+      {
+        label: 'a negative position',
+        source: VectorSource.CursorBytesByHand,
+        cursor: { position: -1, direction: SortDirection.Ascending },
+      },
+      {
+        label: 'a fractional position',
+        source: VectorSource.CursorBytesByHand,
+        cursor: { position: 1.5, direction: SortDirection.Ascending },
+      },
+      {
+        label: 'a position of 2^32',
+        source: VectorSource.CursorBytesByHand,
+        cursor: { position: 0x100000000, direction: SortDirection.Ascending },
+      },
+      {
+        label: 'a direction after the last one',
+        source: VectorSource.CursorBytesByHand,
+        cursor: { position: pageCursor.position, direction: directionAfterLast },
+      },
+    ],
+    invalidPayloads: [
+      { label: 'no byte', source: VectorSource.CursorBytesByHand, hex: '' },
+      shortCursorPayload,
+      {
+        label: 'a payload of 6 bytes',
+        source: VectorSource.CursorBytesByHand,
+        hex: '000010680100',
+      },
+      unknownDirectionPayload,
+    ],
+    page: { codec: cursorCodec, mode: Mode.Sign, keys: standardKeyring, purpose: pagePurpose },
+    pageDecoding: {
+      codecs: { cursor: cursorCodec },
+      mode: Mode.Sign,
+      keys: standardKeyring,
+      purpose: pagePurpose,
+    },
+    pageEntry: {
+      source: VectorSource.PayloadCodecsSpec,
+      entry: { codec: 'cursor', value: pageCursor, keyId: firstKeyId },
+    },
+    otherPurpose: purpose,
+    otherCodecs: { favorites: idSet },
+    malformedPayloads: [
+      { ...unknownDirectionPayload, rejection: cursorRejection('invalid cursor direction') },
+      { ...shortCursorPayload, rejection: cursorRejection('invalid cursor length') },
+    ],
   },
   publicApi: {
     source: VectorSource.V1CorePlan,

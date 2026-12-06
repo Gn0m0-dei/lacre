@@ -45,6 +45,7 @@ export enum VectorSource {
   UnixTimeByHand = 'Unix time by hand',
   Ecma262SafeIntegers = 'ECMA-262 safe integers',
   Rfc4648PadBits = 'RFC 4648 section 3.5',
+  CursorBytesByHand = 'cursor bytes by hand',
   NodeBufferBase64Url = 'node:buffer base64url',
 }
 
@@ -994,6 +995,62 @@ export interface TamperingFixtures {
   readonly failureStages: FailureStages
 }
 
+export enum SortDirection {
+  Ascending = 0,
+  Descending = 1,
+}
+
+export interface Cursor {
+  readonly position: number
+  readonly direction: SortDirection
+}
+
+export interface CursorValues {
+  readonly cursor: Cursor
+}
+
+export interface CursorRejectionCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly cursor: Cursor
+}
+
+export interface CodecFailureShape {
+  readonly constructor: RangeErrorConstructor
+  readonly message: string
+}
+
+export interface CodecRejectionShape extends Omit<RejectionShape, 'cause'> {
+  readonly cause: CodecFailureShape
+}
+
+export interface MalformedCursorCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly hex: string
+  readonly rejection: CodecRejectionShape
+}
+
+export interface CursorEntryKnownAnswer {
+  readonly source: VectorSource
+  readonly entry: Decoded<CursorValues>
+}
+
+export interface CursorFixtures {
+  readonly codecId: CodecIdKnownAnswer
+  readonly value: Cursor
+  readonly knownAnswer: BytesKnownAnswer
+  readonly roundTrips: readonly Cursor[]
+  readonly invalidCursors: readonly CursorRejectionCase[]
+  readonly invalidPayloads: readonly PayloadRejectionCase[]
+  readonly page: EncodeOptions<Cursor>
+  readonly pageDecoding: DecodeOptions<CursorValues>
+  readonly pageEntry: CursorEntryKnownAnswer
+  readonly otherPurpose: string
+  readonly otherCodecs: CodecRecord<FavoriteValues>
+  readonly malformedPayloads: readonly MalformedCursorCase[]
+}
+
 export interface PublicApiFixtures {
   readonly source: VectorSource
   readonly runtimeExports: readonly string[]
@@ -1035,5 +1092,6 @@ export interface Fixtures {
   readonly codecsEnvelope: CodecsEnvelopeFixtures
   readonly rotation: RotationFixtures
   readonly tampering: TamperingFixtures
+  readonly cursor: CursorFixtures
   readonly publicApi: PublicApiFixtures
 }

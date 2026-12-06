@@ -158,6 +158,8 @@ Every failure caused by the token itself is a `LacreError`, and each kind is its
 - `VersionError`, `lacre: unsupported token version`: the token is not a version 1 token.
 - `PaddingOverflowError`, `lacre: payload larger than the largest padding bucket`: on `encode` only, the payload and its marker byte do not fit in the largest bucket.
 
+The `LacreErrorName` enum lists these names and `LacreError`'s own, for a `switch` on `error.name`.
+
 `decode` checks a token in this order and stops at the first failure:
 
 1. canonical base64url: `TamperedError`
@@ -202,13 +204,111 @@ Errors that are not a `LacreError` mean a bug or an outage, not a bad token, and
 - a `TypeError` when a codec's `encode` returns something other than a `Uint8Array`;
 - any error your own keyring's `resolve` throws or rejects with, unchanged, so an unreachable key service is never reported as an unknown key.
 
-### Writing a codec
+## Writing a codec
 
-A codec is an object with an `id`, an `encode` function and a `decode` function; give an application codec an id from `0x80` to `0xFF`, since `0x01` is `idSet`, `0x02` is `bytes` and `0x03` to `0x7F` are reserved for future built-in codecs. Keep in mind:
+A codec turns one kind of value into the payload bytes of a token and back. It is an object with a one-byte `id`, an `encode` function and a `decode` function:
 
+```ts
+interface Codec<Value> {
+  readonly id: number
+  readonly encode: (value: Value) => Uint8Array
+  readonly decode: (bytes: Uint8Array) => Value
+}
+```
+
+The id is stored in the token's authenticated header, and `decode` uses it to pick, among the codecs you allow, the one that reads the payload. Codec ids are split into ranges:
+
+| Id               | Codec                               |
+| ---------------- | ----------------------------------- |
+| `0x00`           | reserved                            |
+| `0x01`           | `idSet`                             |
+| `0x02`           | `bytes`                             |
+| `0x03` to `0x7F` | reserved for future built-in codecs |
+| `0x80` to `0xFF` | your application codecs             |
+
+lacre ships two codecs: `idSet` carries a set of integer ids from 0 to 2^53 - 1, sorted and without duplicates, and `bytes` carries any bytes unchanged. The value `decode` returns for `bytes` is typed `Uint8Array`, which TypeScript reads as `Uint8Array<ArrayBufferLike>`, so APIs typed for bytes backed by an `ArrayBuffer`, such as `crypto.subtle.digest`, `new Blob([...])` and `new Response(...)`, reject it in a type check. Pass them `Uint8Array.from(result.value)`, a copy that TypeScript types `Uint8Array<ArrayBuffer>`.
+
+Give an application codec an id from `0x80` to `0xFF`. This one packs a pagination cursor, a position from 0 to 2^32 - 1 and a sort direction, into 5 bytes, and issues and opens a token for it with the `keys` of the [Quick start](#quick-start):
+
+```ts
+import { type Codec, decode, encode, Mode } from 'lacre'
+
+export enum SortDirection {
+  Ascending = 0,
+  Descending = 1,
+}
+
+export interface Cursor {
+  readonly position: number
+  readonly direction: SortDirection
+}
+
+const CURSOR = Object.freeze({
+  id: 0x80,
+  length: 5,
+  positionOffset: 0,
+  directionOffset: 4,
+  maxPosition: 0xffffffff,
+  directions: Object.freeze([SortDirection.Ascending, SortDirection.Descending]),
+  messages: Object.freeze({
+    position: 'invalid cursor position',
+    direction: 'invalid cursor direction',
+    length: 'invalid cursor length',
+  }),
+})
+
+export const cursorCodec: Codec<Cursor> = {
+  id: CURSOR.id,
+  encode: ({ position, direction }) => {
+    const isValidPosition =
+      Number.isInteger(position) && position >= 0 && position <= CURSOR.maxPosition
+    if (!isValidPosition) {
+      throw new RangeError(CURSOR.messages.position)
+    }
+    if (!CURSOR.directions.includes(direction)) {
+      throw new RangeError(CURSOR.messages.direction)
+    }
+    const output = new Uint8Array(CURSOR.length)
+    const view = new DataView(output.buffer)
+    view.setUint32(CURSOR.positionOffset, position)
+    view.setUint8(CURSOR.directionOffset, direction)
+    return output
+  },
+  decode: (bytes) => {
+    if (bytes.length !== CURSOR.length) {
+      throw new RangeError(CURSOR.messages.length)
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const directionByte = view.getUint8(CURSOR.directionOffset)
+    const direction = CURSOR.directions.find((candidate) => candidate === directionByte)
+    if (direction == null) {
+      throw new RangeError(CURSOR.messages.direction)
+    }
+    return { position: view.getUint32(CURSOR.positionOffset), direction }
+  },
+}
+
+const token = await encode(
+  { position: 4200, direction: SortDirection.Descending },
+  { codec: cursorCodec, mode: Mode.Sign, keys, purpose: 'next-page:orders' },
+)
+
+const result = await decode(token, {
+  codecs: { cursor: cursorCodec },
+  mode: Mode.Sign,
+  keys,
+  purpose: 'next-page:orders',
+})
+```
+
+`result.value` is `{ position: 4200, direction: SortDirection.Descending }` and `result.codec` is `'cursor'`. The token is 32 characters long: a 3-byte header, the 5-byte cursor and a 16-byte tag. Every check of the envelope applies to it as to a token of a built-in codec. A token opens wherever `decode` is called with its mode and purpose, so if every listing of your application uses the purpose `'next-page'`, a cursor issued for one list replays on any other: give each listing its own purpose, as this one does with `'next-page:orders'`. Keep in mind:
+
+- The codec's `decode` must throw on bytes it cannot read, as the cursor's does on a wrong length or an unknown direction byte, instead of guessing a value. lacre's `decode` then fails with a `TamperedError` whose `cause` is the error the codec threw, with the same generic message as every other `TamperedError`.
+- The codec's `encode` should throw on a value it cannot represent. The cursor's throws a `RangeError` for a position that is not an integer from 0 to `0xFFFFFFFF` and for an unknown direction, because `DataView`'s `setUint32` silently turns -1 into `0xFFFFFFFF` and 1.5 into 1, which would issue a token for another cursor.
 - The codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
 - lacre's `decode` copies the record of allowed codecs when it is called, but not the codec objects in it: do not change a codec object while a call to lacre's `decode` that allows it is running.
-- The codec's `decode` should throw on bytes it cannot read. lacre's `decode` then fails with a `TamperedError` whose `cause` is the error the codec threw, with the same generic message as every other `TamperedError`.
+
+lacre is for small values that a codec packs into a few bytes. Wrapping JSON in the `bytes` codec works, but the token then spells out every key, quote and digit, so it grows fast with every field; JWT, PASETO or Branca already cover arbitrary JSON.
 
 ## Threat model
 

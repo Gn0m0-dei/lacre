@@ -72,6 +72,63 @@ live keys = (maximum link lifetime + clock tolerance) / rotation period + 1
 
 keys, the division rounded up. Rotating every 30 days with links that live 90 days needs 4 keys with no clock tolerance and 5 with any tolerance; remove a key once the last token issued under it has expired and the clock tolerance has passed.
 
+## Keys and rotation
+
+Generate every master key as in the [Quick start](#quick-start) and keep it in a secret manager or a KMS. With a KMS, use envelope encryption: store each master key encrypted under a KMS key, and decrypt it in your application at startup or in your resolver.
+
+A keyring is any object with an `activeKeyId` and a `resolve` function, so you can write a resolver over your own key store, here through a `loadMasterKey` function of yours that returns the key, returns nothing for an unknown or revoked key id, and throws only when the store cannot be reached:
+
+```ts
+import type { KeyLookup, Keyring } from 'lacre'
+
+const keys: Keyring = {
+  activeKeyId: 2,
+  resolve: async (keyId) => {
+    const key = await loadMasterKey(keyId)
+    const lookup: KeyLookup = key == null ? {} : { key }
+    return lookup
+  },
+}
+```
+
+`resolve` returns `{ key }` with the 32-byte master key, or `{}` for an unknown or revoked key, which makes `encode` and `decode` fail with `UnknownKeyError`. When the key service is unreachable, throw or reject instead: lacre lets that error through unchanged, so it is never reported as an unknown key. If your secret manager's SDK throws a not-found error for a missing key, map that error to `{}` in your resolver: otherwise it escapes as an error that is not a `LacreError`, and your application answers with a 500 instead of the generic answer it gives a bad token. [Errors](#errors) lists these errors and the `RangeError` for a key that is not 32 bytes or an active key id outside 0 to 255. lacre keeps no cache and calls `resolve` for every token it issues or opens; a cache in your resolver saves calls to the key service, but delays a revocation for as long as it keeps the key.
+
+The `keyring()` helper is a snapshot: it copies the keys when it is built, and later changes to the object you passed or to the key bytes have no effect. Revoking a key means building a new keyring without it. To revoke a key at once, without a redeploy, write a resolver over a live store and remove the key there.
+
+A key is in one of three states:
+
+- **Active**: the `activeKeyId`. `encode` always issues tokens under it and writes its id into the token.
+- **Retired**: it still resolves but is not active. It opens the tokens issued under it, and `decode` reports its id as `result.keyId`.
+- **Revoked**: it no longer resolves, so its tokens fail with `UnknownKeyError`.
+
+To rotate, give a new key a new id, make it active and keep the old key as retired:
+
+```ts
+const keys = keyring({ active: 2, keys: { 1: masterKey1, 2: masterKey2 } })
+```
+
+Keep a retired key while tokens issued under it can still be opened: [Expiry](#expiry) gives that time and the number of live keys it adds up to. An instance that does not have the new key yet fails on the tokens issued under it; to avoid that, stage the next key on every instance that decodes before you make it active, and count one more live key.
+
+Migrate old tokens lazily, as they come back: when `result.keyId !== keys.activeKeyId`, issue the value again under the active key and hand the new token to the client.
+
+```ts
+const options = { mode: Mode.Seal, keys, purpose: 'favorites' }
+
+const currentToken = async (token: string) => {
+  const result = await decode(token, { ...options, codecs: { favorites: idSet } })
+  if (result.keyId !== keys.activeKeyId) {
+    return encode(result.value, { ...options, codec: idSet, expiresIn: 7 * 24 * 60 * 60 })
+  }
+  return token
+}
+```
+
+Re-issuing with a fresh lifetime extends the link's life each time it is migrated: a sliding expiry. Leave `expiresIn` out and the re-issued token never expires, which keeps the key it is issued under live forever.
+
+If a key leaks, revoke it: build the keyring without it, or remove it from the live store your resolver reads. If it was the active key, make another key active in the same step: `keyring()` throws a `RangeError` when the active key is not among its keys, and removing the active key from a live store while `activeKeyId` stays the same makes every `encode` fail with `UnknownKeyError`. Retiring a leaked key is not enough. While a leaked key is still in a keyring, anyone who holds it can forge tokens that decode. Revoking it stops that, but anyone who holds the key and knows the purpose can still read every token already sealed under it, so treat those ids as disclosed.
+
+Seal mode draws a random 96-bit nonce for every token, and AES-GCM with random 96-bit nonces must stay below about 2^32 messages per key. lacre derives one sealing key per master key and purpose, so rotate the active key before it seals about 2^32 tokens for any one purpose across all your instances: every process that holds the key spends from the same budget. Sign mode uses no nonce, so this limit does not apply to it.
+
 ## Constant length
 
 Sealing hides the ids but not the length of their payload: a token for many ids is longer than one for a few. Pass `pad` to pad the payload to a bucket before it is sealed: one size in bytes, such as `pad: 128`, or a list of sizes, such as `pad: [64, 128, 256]`. The payload and one marker byte go into the smallest bucket that holds them:

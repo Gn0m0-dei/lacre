@@ -507,6 +507,7 @@ export interface KeyringFixtures {
   readonly maxPropertyKeyLength: number
   readonly maxPropertyKeys: number
   readonly maxPropertyMarginBytes: number
+  readonly resolverFailure: Error
 }
 
 export type ByteViewChange = (view: DataView) => void
@@ -885,6 +886,51 @@ export interface CodecsEnvelopeFixtures {
   readonly namedEntry: NamedCodecKnownAnswer
 }
 
+export interface ResolverFailureCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly keys: Keyring
+}
+
+export enum RotationBoundary {
+  IssuedUnderLowest = 'a token issued under key id 0, in the keyring',
+  IssuedUnderHighest = 'a token issued under key id 255, in the keyring',
+  IssuedUnderRetired = 'a token issued under a key of the keyring that is not active',
+  IssuedNextToKeyring = 'a token issued under a key id next to one of the keyring, not in it',
+  SingleKey = 'a keyring of one key',
+}
+
+export interface RotationPropertyCase {
+  readonly mode: Mode
+  readonly keyIds: readonly number[]
+  readonly activeKeyId: number
+  readonly issuedKeyId: number
+}
+
+export type RotationBoundaryCheck = (rotationCase: RotationPropertyCase) => boolean
+
+export interface KeyIdOutcome {
+  readonly keyId?: number
+}
+
+export interface RotationReference {
+  readonly keyIdOffset: number
+  readonly lowestKeyId: number
+  readonly highestKeyId: number
+  readonly singleKey: number
+  readonly adjacentStep: number
+}
+
+export interface RotationFixtures {
+  readonly retiredEntry: DecodedKnownAnswer
+  readonly activeEntry: DecodedKnownAnswer
+  readonly liveKeys: readonly KeyEntry[]
+  readonly resolverFailures: readonly ResolverFailureCase[]
+  readonly reference: RotationReference
+  readonly statisticsSuffix: RegExp
+  readonly propertyRuns: number
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -905,4 +951,5 @@ export interface Fixtures {
   readonly expiry: ExpiryFixtures
   readonly paddingEnvelope: PaddingEnvelopeFixtures
   readonly codecsEnvelope: CodecsEnvelopeFixtures
+  readonly rotation: RotationFixtures
 }

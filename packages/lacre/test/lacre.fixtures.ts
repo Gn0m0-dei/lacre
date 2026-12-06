@@ -63,7 +63,8 @@ const sharedArrayBufferView: ByteViewCase = {
 }
 const masterKey1 = sequenceBytes(32, 0x00)
 const masterKey2 = sequenceBytes(32, 0x20)
-const standardKeyring = keyring({ active: 1, keys: { 1: masterKey1, 2: masterKey2 } })
+const firstKeyId = 1
+const standardKeyring = keyring({ active: firstKeyId, keys: { 1: masterKey1, 2: masterKey2 } })
 const rotatedActiveKeyId = 2
 const rotatedKeyring = keyring({
   active: rotatedActiveKeyId,
@@ -165,6 +166,7 @@ const allZerosPadding: PaddingRejectionCase = {
   hex: '00000000',
 }
 const codecFailure = new RangeError('cursor out of range')
+const resolverFailure = new Error('key service unreachable')
 const failingCodec: Codec<Uint8Array> = {
   id: firstApplicationCodecId,
   encode: (value) => value,
@@ -953,7 +955,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
       { label: 'active key 2', source: VectorSource.KeyManagementSpec, keyId: 2, key: masterKey2 },
     ],
     unlistedKeyId: 3,
-    revokedKeyId: 1,
+    revokedKeyId: firstKeyId,
     validConfigs: [
       {
         label: 'the lowest key id as the active key',
@@ -1108,6 +1110,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyKeyLength: 64,
     maxPropertyKeys: 8,
     maxPropertyMarginBytes: 8,
+    resolverFailure,
   },
   envelope: {
     ids: favoriteIds,
@@ -1596,5 +1599,45 @@ export const FIXTURES = Object.freeze<Fixtures>({
       source: VectorSource.PayloadCodecsSpec,
       entry: { codec: 'current', value: favoriteIds, keyId: 1 },
     },
+  },
+  rotation: {
+    retiredEntry: {
+      source: VectorSource.KeyManagementSpec,
+      entry: { codec: 'favorites', value: favoriteIds, keyId: 1 },
+    },
+    activeEntry: {
+      source: VectorSource.KeyManagementSpec,
+      entry: { codec: 'favorites', value: favoriteIds, keyId: rotatedActiveKeyId },
+    },
+    liveKeys: [
+      { keyId: firstKeyId, key: masterKey1 },
+      { keyId: rotatedActiveKeyId, key: masterKey2 },
+    ],
+    resolverFailures: [
+      {
+        label: 'rejects with',
+        source: VectorSource.KeyManagementSpec,
+        keys: { activeKeyId: rotatedActiveKeyId, resolve: () => Promise.reject(resolverFailure) },
+      },
+      {
+        label: 'throws',
+        source: VectorSource.KeyManagementSpec,
+        keys: {
+          activeKeyId: rotatedActiveKeyId,
+          resolve: () => {
+            throw resolverFailure
+          },
+        },
+      },
+    ],
+    reference: {
+      keyIdOffset: 1,
+      lowestKeyId: 0,
+      highestKeyId: 255,
+      singleKey: 1,
+      adjacentStep: 1,
+    },
+    statisticsSuffix,
+    propertyRuns: 100,
   },
 })

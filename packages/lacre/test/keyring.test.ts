@@ -50,6 +50,7 @@ const {
   maxPropertyKeyLength,
   maxPropertyKeys,
   maxPropertyMarginBytes,
+  resolverFailure,
 } = FIXTURES.keyring
 
 const { masterKey1 } = FIXTURES.keys
@@ -336,21 +337,19 @@ describe('keyring', () => {
   )
 
   it(`lets an error the resolver rejects with through as the same object (${VectorSource.KeyManagementSpec})`, async () => {
-    const outage = new Error('key service unreachable')
     await expect(
       resolveMasterKey(
-        keyringOf(() => Promise.reject(outage)),
+        keyringOf(() => Promise.reject(resolverFailure)),
         rotatedActiveKeyId,
       ),
-    ).rejects.toBe(outage)
+    ).rejects.toBe(resolverFailure)
   })
 
   it(`lets an error the resolver throws through as the same object (${VectorSource.KeyManagementSpec})`, async () => {
-    const outage = new Error('key service unreachable')
     const throwing = keyringOf(() => {
-      throw outage
+      throw resolverFailure
     })
-    await expect(resolveMasterKey(throwing, rotatedActiveKeyId)).rejects.toBe(outage)
+    await expect(resolveMasterKey(throwing, rotatedActiveKeyId)).rejects.toBe(resolverFailure)
   })
 
   it.each(viewCases)(

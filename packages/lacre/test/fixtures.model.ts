@@ -44,6 +44,7 @@ export enum VectorSource {
   UnixTimeByHand = 'Unix time by hand',
   Ecma262SafeIntegers = 'ECMA-262 safe integers',
   Rfc4648PadBits = 'RFC 4648 section 3.5',
+  NodeBufferBase64Url = 'node:buffer base64url',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -646,6 +647,13 @@ export interface TokensFixtures {
   readonly tokenText: string
   readonly tokenHex: string
   readonly alterations: readonly TokenAlterationCase[]
+  readonly otherCodecs: CodecRecord<FileValues>
+  readonly verdictAlterations: readonly AlteredToken[]
+  readonly verdicts: readonly AlterationVerdict[]
+  readonly shortToken: string
+  readonly shortTokenLengthChanges: readonly AlteredToken[]
+  readonly shortTokenRejections: readonly AlterationVerdict[]
+  readonly unreachableKeys: Keyring
   readonly reference: TokensReference
 }
 
@@ -964,6 +972,12 @@ export interface AlteredToken {
 export interface AlterationVerdict {
   readonly alteration: Alteration
   readonly outcome: AlterationOutcome
+}
+
+export interface AlterationCheck<Values> {
+  readonly options: DecodeOptions<Values>
+  readonly now: number
+  readonly outcomes: FailureOutcomes
 }
 
 export type FlagOptions = Pick<EncodeOptions<readonly number[]>, 'expiresIn' | 'pad'>

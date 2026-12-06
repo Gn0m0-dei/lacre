@@ -17,7 +17,7 @@ import {
   type LacreErrorName,
   Mode,
 } from '#lacre/lacre.model.js'
-import { AlterationOutcome, IssuedToken, VectorSource } from './fixtures.model.js'
+import { AlterationKind, AlterationOutcome, IssuedToken, VectorSource } from './fixtures.model.js'
 import type {
   AttemptChange,
   ByteViewCase,
@@ -1309,6 +1309,45 @@ export const FIXTURES = Object.freeze<Fixtures>({
       noByteKept,
       zeroByteAppended,
     ],
+    otherCodecs: { files: bytes },
+    verdictAlterations: [
+      { alteration: { kind: AlterationKind.CutToLength, at: 22 }, token: signTokenText },
+      {
+        alteration: { kind: AlterationKind.BitFlipped, at: 0 },
+        token: 'EQEBBQZKp6PvRlyP5K7Iun_oTLuMdA',
+      },
+    ],
+    verdicts: [
+      {
+        alteration: { kind: AlterationKind.CutToLength, at: 22 },
+        outcome: AlterationOutcome.Accepted,
+      },
+      {
+        alteration: { kind: AlterationKind.BitFlipped, at: 0 },
+        outcome: AlterationOutcome.Rejected,
+      },
+    ],
+    shortToken: 'EAE',
+    shortTokenLengthChanges: [
+      { alteration: { kind: AlterationKind.CutToLength, at: 0 }, token: '' },
+      { alteration: { kind: AlterationKind.CutToLength, at: 1 }, token: 'EA' },
+      { alteration: { kind: AlterationKind.ByteAppended, at: 2 }, token: 'EAEA' },
+    ],
+    shortTokenRejections: [
+      {
+        alteration: { kind: AlterationKind.CutToLength, at: 0 },
+        outcome: AlterationOutcome.Rejected,
+      },
+      {
+        alteration: { kind: AlterationKind.CutToLength, at: 1 },
+        outcome: AlterationOutcome.Rejected,
+      },
+      {
+        alteration: { kind: AlterationKind.ByteAppended, at: 2 },
+        outcome: AlterationOutcome.Rejected,
+      },
+    ],
+    unreachableKeys: { activeKeyId: firstKeyId, resolve: () => Promise.reject(resolverFailure) },
     reference: { textEncoding: 'base64url', hexEncoding: 'hex' },
   },
   expiry: {

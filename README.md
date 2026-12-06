@@ -1,3 +1,5 @@
+![lacre: tamper-proof, compact links with no database](.github/assets/cover.svg)
+
 # lacre · Tamper-proof, compact links with no database.
 
 > _lacre_: Spanish for the wax seal that shows if a letter was opened.

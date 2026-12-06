@@ -621,6 +621,7 @@ export interface ReferenceTokenInput {
   readonly payload: Uint8Array
   readonly nonce: Uint8Array
   readonly padded: boolean
+  readonly firstByte?: number
 }
 
 export type ReferenceProtection = (

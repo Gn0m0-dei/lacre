@@ -60,7 +60,11 @@ const referenceProtections: Readonly<Record<Mode, ReferenceProtection>> = {
 }
 
 export const referenceToken = (input: ReferenceTokenInput) => {
-  const header = Buffer.of(referenceFirstByte(input.mode, input.padded), input.keyId, input.codecId)
+  const header = Buffer.of(
+    input.firstByte ?? referenceFirstByte(input.mode, input.padded),
+    input.keyId,
+    input.codecId,
+  )
   const subkey = referenceSubkey(input.masterKey, input.mode, input.purpose)
   const body = referenceProtections[input.mode](subkey, header, input.payload, input.nonce)
   return Buffer.concat([header, body]).toString(tokenEncoding)

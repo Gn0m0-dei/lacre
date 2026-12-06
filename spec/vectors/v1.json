@@ -524,6 +524,61 @@
       "error": "TamperedError",
       "now": 1767225600,
       "token": "EAEB_________w8A4sc1jMRddw-o6XisqVr9Hg"
+    },
+    {
+      "name": "sign-too-short",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "sign-expiry-header-cut",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EgEBAA"
+    },
+    {
+      "name": "seal-too-short",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "FAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "name": "reserved-mode-two",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "GAEBwMExgFef77GOMd2JdWVlUg"
+    },
+    {
+      "name": "reserved-mode-three",
+      "mode": "seal",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "HAEBAAECAwQFBgcICQoLsIPKSQJlIbWoszVyqmahsQ"
     }
   ]
 }

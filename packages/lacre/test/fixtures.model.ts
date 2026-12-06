@@ -47,6 +47,7 @@ export enum VectorSource {
   Rfc4648PadBits = 'RFC 4648 section 3.5',
   CursorBytesByHand = 'cursor bytes by hand',
   NodeBufferBase64Url = 'node:buffer base64url',
+  Ecma262WellFormedUnicode = 'ECMA-262 IsStringWellFormedUnicode',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -620,7 +621,21 @@ export type ReferenceProtection = (
 export interface EnvelopeReference {
   readonly tokenEncoding: BufferEncoding
   readonly reservedCodecId: number
+  readonly firstSurrogate: number
+  readonly firstLowSurrogate: number
+  readonly lastSurrogate: number
 }
+
+export enum PurposeBoundary {
+  LoneHighSurrogate = 'a lone high surrogate',
+  LoneLowSurrogate = 'a lone low surrogate',
+  GeneratedSurrogatePair = 'a valid surrogate pair formed from two generated units',
+  LongerThanAllowed = 'a purpose of more UTF-8 bytes than allowed',
+}
+
+export type CodeUnitCheck = (codeUnit: number) => boolean
+
+export type PurposeBoundaryCheck = (units: readonly string[]) => boolean
 
 export interface EnvelopeFixtures {
   readonly ids: readonly number[]
@@ -628,6 +643,7 @@ export interface EnvelopeFixtures {
   readonly payloadHex: string
   readonly otherPurpose: string
   readonly maxPurpose: string
+  readonly surrogatePairPurpose: string
   readonly favorites: EncodeOptions<readonly number[]>
   readonly favoritesDecoding: DecodeOptions<FavoriteValues>
   readonly favoritesEntry: Decoded<FavoriteValues>
@@ -647,6 +663,8 @@ export interface EnvelopeFixtures {
   readonly maxPropertyCodecId: number
   readonly maxPropertyPurposeCodePoints: number
   readonly maxPropertyPurposeFill: number
+  readonly statisticsSuffix: RegExp
+  readonly propertyRuns: number
 }
 
 export type TokenAlteration = (token: string) => string

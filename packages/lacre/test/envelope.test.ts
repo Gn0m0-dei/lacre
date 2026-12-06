@@ -1,4 +1,5 @@
 import {
+  array,
   assert,
   asyncProperty,
   constantFrom,
@@ -19,21 +20,24 @@ import { decode as publicDecode, encode as publicEncode } from '#lacre/index.js'
 import { keyring } from '#lacre/keyring.js'
 import type { Codec, EncodeOptions, KeyLookup, Keyring } from '#lacre/lacre.model.js'
 import { Mode } from '#lacre/lacre.model.js'
-import { VectorSource } from './fixtures.model.js'
+import { PurposeBoundary, VectorSource } from './fixtures.model.js'
 import type {
   ByteViewCase,
+  CodeUnitCheck,
   DecodeInputs,
   EncodeInputs,
   MutableDecodeOptions,
   MutableEncodeOptions,
   MutableFavoriteCodecs,
   MutableKeyring,
+  PurposeBoundaryCheck,
   ReferenceTokenInput,
 } from './fixtures.model.js'
 import { fromHex, toHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 import { foreignBytes } from './realm.adapter.js'
 import { referenceToken, utf8Of } from './reference.utils.js'
+import { sampledLabels } from './statistics.utils.js'
 import { tokenBytes } from './tokens.utils.js'
 
 const {
@@ -42,6 +46,7 @@ const {
   payloadHex,
   otherPurpose,
   maxPurpose,
+  surrogatePairPurpose,
   favorites,
   favoritesDecoding,
   favoritesEntry,
@@ -55,7 +60,11 @@ const {
   maxPropertyCodecId,
   maxPropertyPurposeCodePoints,
   maxPropertyPurposeFill,
+  statisticsSuffix,
+  propertyRuns,
 } = FIXTURES.envelope
+
+const purposeBoundaries = Object.values(PurposeBoundary)
 
 const { context } = FIXTURES
 
@@ -75,8 +84,14 @@ const referenceIsCodecId = (codecId: number) =>
   (codecId & headerReference.maxByte) === codecId && codecId !== reference.reservedCodecId
 
 const referenceAcceptsPurpose = (purposeText: string) => {
-  const { length } = utf8Of(purposeText)
-  return length >= cryptoReference.minPurposeBytes && length <= cryptoReference.maxPurposeBytes
+  const utf8 = utf8Of(purposeText)
+  const isWellFormed = utf8.toString(cryptoReference.textEncoding) === purposeText
+  const { length } = utf8
+  return (
+    isWellFormed &&
+    length >= cryptoReference.minPurposeBytes &&
+    length <= cryptoReference.maxPurposeBytes
+  )
 }
 
 const knownTokenInput = (mode: Mode) => {
@@ -238,16 +253,90 @@ const anyCodecId = oneof(
   double(),
 )
 
-const anyPurpose = oneof(
+const anyCodeUnitBetween = (first: number, last: number) =>
+  integer({ min: first, max: last }).map((codeUnit) => String.fromCharCode(codeUnit))
+
+const anyCodePointOrSurrogate = oneof(
+  string({ unit: 'binary', minLength: 1, maxLength: 1 }),
+  anyCodeUnitBetween(reference.firstSurrogate, reference.lastSurrogate),
+)
+
+const anyCodePointsOrSurrogates = array(anyCodePointOrSurrogate, {
+  maxLength: maxPropertyPurposeCodePoints,
+})
+
+const anyGeneratedSurrogatePair = tuple(
+  anyCodePointsOrSurrogates,
+  anyCodeUnitBetween(reference.firstSurrogate, reference.firstLowSurrogate - 1),
+  anyCodeUnitBetween(reference.firstLowSurrogate, reference.lastSurrogate),
+  anyCodePointsOrSurrogates,
+).map(([before, highUnit, lowUnit, after]) => [...before, highUnit, lowUnit, ...after])
+
+const asSingleUnit = (text: string) => [text]
+
+const fillerPurposeUnits = (length: number) =>
+  asSingleUnit(cryptoReference.purposeFiller.repeat(length))
+
+const anyPurposeUnits = oneof(
   constantFrom(
     ...FIXTURES.crypto.purposeBoundaries,
     ...FIXTURES.envelope.invalidPurposes.map((rejection) => rejection.purpose),
-  ),
-  string({ unit: 'binary', maxLength: maxPropertyPurposeCodePoints }),
-  nat({ max: maxPropertyPurposeFill }).map((length) =>
-    cryptoReference.purposeFiller.repeat(length),
+  ).map(asSingleUnit),
+  string({ unit: 'binary', maxLength: maxPropertyPurposeCodePoints }).map(asSingleUnit),
+  anyCodePointsOrSurrogates,
+  anyGeneratedSurrogatePair,
+  nat({ max: maxPropertyPurposeFill }).map(fillerPurposeUnits),
+  integer({ min: cryptoReference.maxPurposeBytes + 1, max: maxPropertyPurposeFill }).map(
+    fillerPurposeUnits,
   ),
 )
+
+const joinUnits = (units: readonly string[]) => units.join('')
+
+const anyPurpose = anyPurposeUnits.map(joinUnits)
+
+const isHighSurrogate: CodeUnitCheck = (codeUnit) =>
+  codeUnit >= reference.firstSurrogate && codeUnit < reference.firstLowSurrogate
+
+const isLowSurrogate: CodeUnitCheck = (codeUnit) =>
+  codeUnit >= reference.firstLowSurrogate && codeUnit <= reference.lastSurrogate
+
+const codeUnitIndexes = (text: string) =>
+  Array.from({ length: text.length }, (_unit, index) => index)
+
+const isGeneratedSurrogate = (unit: string, isInRange: CodeUnitCheck) =>
+  unit.length === 1 && isInRange(unit.charCodeAt(0))
+
+const purposeChecks: Readonly<Record<PurposeBoundary, PurposeBoundaryCheck>> = {
+  [PurposeBoundary.LoneHighSurrogate]: (units) => {
+    const text = joinUnits(units)
+    return codeUnitIndexes(text).some(
+      (index) =>
+        isHighSurrogate(text.charCodeAt(index)) && !isLowSurrogate(text.charCodeAt(index + 1)),
+    )
+  },
+  [PurposeBoundary.LoneLowSurrogate]: (units) => {
+    const text = joinUnits(units)
+    return codeUnitIndexes(text).some(
+      (index) =>
+        isLowSurrogate(text.charCodeAt(index)) && !isHighSurrogate(text.charCodeAt(index - 1)),
+    )
+  },
+  [PurposeBoundary.GeneratedSurrogatePair]: (units) =>
+    units.some(
+      (unit, index) =>
+        isGeneratedSurrogate(unit, isHighSurrogate) &&
+        isGeneratedSurrogate(joinUnits(units.slice(index + 1, index + 2)), isLowSurrogate),
+    ),
+  [PurposeBoundary.LongerThanAllowed]: (units) =>
+    utf8Of(joinUnits(units)).length > cryptoReference.maxPurposeBytes,
+}
+
+const reachedPurposeBoundaries = (units: readonly string[]) =>
+  purposeBoundaries.filter((boundary) => purposeChecks[boundary](units))
+
+const sampledPurposeBoundaries = () =>
+  sampledLabels(anyPurposeUnits.map(reachedPurposeBoundaries), propertyRuns, statisticsSuffix)
 
 describe('envelope', () => {
   describe.each(knownTokens)('a $mode token', ({ source, mode, token }) => {
@@ -339,6 +428,11 @@ describe('envelope', () => {
     it(`round-trips under a purpose of exactly ${String(cryptoReference.maxPurposeBytes)} UTF-8 bytes in two-byte characters (${VectorSource.V1CorePlan})`, async () => {
       const issued = await encodeFavorites(mode, maxPurpose)
       expect(await decodeFavorites(issued, mode, maxPurpose)).toEqual(favoritesEntry)
+    })
+
+    it(`round-trips under a purpose with a surrogate pair, which is well-formed Unicode (${VectorSource.Ecma262WellFormedUnicode})`, async () => {
+      const issued = await encodeFavorites(mode, surrogatePairPurpose)
+      expect(await decodeFavorites(issued, mode, surrogatePairPurpose)).toEqual(favoritesEntry)
     })
 
     it(`keeps the purpose bytes out of the token (${VectorSource.TokenEnvelopeSpec})`, async () => {
@@ -461,13 +555,21 @@ describe('envelope', () => {
     )
   })
 
-  it(`accepts a purpose on encode exactly when it holds ${String(cryptoReference.minPurposeBytes)} to ${String(cryptoReference.maxPurposeBytes)} UTF-8 bytes, as Buffer counts them (property)`, async () => {
+  it(`accepts a purpose on encode exactly when it is well-formed Unicode and holds ${String(cryptoReference.minPurposeBytes)} to ${String(cryptoReference.maxPurposeBytes)} UTF-8 bytes, as a Buffer round trip shows (property)`, async () => {
     await assert(
       asyncProperty(anyPurpose, async (purposeText) => {
         expect(await encodesWith({ ...favorites, codec: bytes, purpose: purposeText })).toBe(
           referenceAcceptsPurpose(purposeText),
         )
       }),
+      { numRuns: propertyRuns },
     )
   })
+
+  it.each(purposeBoundaries)(
+    'generates purposes that reach the boundary "%s" (statistics)',
+    (boundary) => {
+      expect(sampledPurposeBoundaries()).toContain(boundary)
+    },
+  )
 })

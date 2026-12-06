@@ -33,10 +33,12 @@ const textEncoder = new TextEncoder()
 
 const encodePurpose = (purpose: string) => {
   const encoded = textEncoder.encode(purpose)
-  const hasValidLength =
-    encoded.length >= LACRE.format.minPurposeBytes && encoded.length <= LACRE.format.maxPurposeBytes
-  if (!hasValidLength) {
-    throw new RangeError('lacre: purpose must be 1 to 255 UTF-8 bytes')
+  const isValidPurpose =
+    !LACRE.envelope.loneSurrogate.test(purpose) &&
+    encoded.length >= LACRE.format.minPurposeBytes &&
+    encoded.length <= LACRE.format.maxPurposeBytes
+  if (!isValidPurpose) {
+    throw new RangeError('lacre: purpose must be well-formed Unicode of 1 to 255 UTF-8 bytes')
   }
   return encoded
 }

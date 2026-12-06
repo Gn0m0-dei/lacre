@@ -1178,6 +1178,7 @@ export const FIXTURES = Object.freeze<Fixtures>({
     payloadHex: favoritePayloadHex,
     otherPurpose,
     maxPurpose: maxTwoBytePurpose,
+    surrogatePairPurpose: 'favorites \u{1F600}',
     favorites: { codec: idSet, mode: Mode.Sign, keys: standardKeyring, purpose },
     favoritesDecoding: {
       codecs: { favorites: idSet },
@@ -1209,6 +1210,21 @@ export const FIXTURES = Object.freeze<Fixtures>({
         label: 'a purpose of 256 one-byte characters',
         source: VectorSource.TokenEnvelopeSpec,
         purpose: 'a'.repeat(256),
+      },
+      {
+        label: 'a lone high surrogate',
+        source: VectorSource.Ecma262WellFormedUnicode,
+        purpose: '\uD800',
+      },
+      {
+        label: 'a lone low surrogate',
+        source: VectorSource.Ecma262WellFormedUnicode,
+        purpose: '\uDC00favorites',
+      },
+      {
+        label: 'a reversed surrogate pair',
+        source: VectorSource.Ecma262WellFormedUnicode,
+        purpose: '\uDE00\uD83D',
       },
     ],
     modeMismatches: [
@@ -1331,11 +1347,19 @@ export const FIXTURES = Object.freeze<Fixtures>({
         },
       },
     ],
-    reference: { tokenEncoding: 'base64url', reservedCodecId: 0x00 },
+    reference: {
+      tokenEncoding: 'base64url',
+      reservedCodecId: 0x00,
+      firstSurrogate: 0xd800,
+      firstLowSurrogate: 0xdc00,
+      lastSurrogate: 0xdfff,
+    },
     maxPropertyPayloadBytes: 64,
     maxPropertyCodecId: 512,
     maxPropertyPurposeCodePoints: 128,
     maxPropertyPurposeFill: 300,
+    statisticsSuffix,
+    propertyRuns: 100,
   },
   tokens: {
     source: VectorSource.V1CorePlan,

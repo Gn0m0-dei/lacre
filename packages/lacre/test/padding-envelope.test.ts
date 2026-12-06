@@ -7,7 +7,6 @@ import {
   integer,
   nat,
   oneof,
-  statistics,
   tuple,
   uint8Array,
 } from 'fast-check'
@@ -29,6 +28,7 @@ import type {
 } from './fixtures.model.js'
 import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
+import { sampledLabels } from './statistics.utils.js'
 import {
   referenceBucketFor,
   referenceFirstByte,
@@ -249,18 +249,8 @@ const boundaryChecks: Readonly<Record<PaddingBoundary, PaddingBoundaryCheck>> = 
 const reachedBoundaries = (paddingCase: PaddingEnvelopeCase) =>
   boundaries.filter((boundary) => boundaryChecks[boundary](paddingCase))
 
-const statisticsCategory = (line: string) => line.replace(statisticsSuffix, '')
-
-const sampledBoundaries = () => {
-  const lines: string[] = []
-  statistics(anyPaddingCase, reachedBoundaries, {
-    numRuns: propertyRuns,
-    logger: (line) => {
-      lines.push(line)
-    },
-  })
-  return lines.map(statisticsCategory)
-}
+const sampledBoundaries = () =>
+  sampledLabels(anyPaddingCase.map(reachedBoundaries), propertyRuns, statisticsSuffix)
 
 describe('padding in the envelope', () => {
   describe.each(modes)('a padded %s token', (mode) => {

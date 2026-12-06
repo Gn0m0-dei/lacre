@@ -7,7 +7,6 @@ import {
   integer,
   nat,
   oneof,
-  statistics,
   tuple,
 } from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -23,6 +22,7 @@ import type {
 } from './fixtures.model.js'
 import { toHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
+import { sampledLabels } from './statistics.utils.js'
 import { setUint32, tokenBytes } from './tokens.utils.js'
 
 const { context } = FIXTURES
@@ -156,18 +156,8 @@ const anyExpiryCase = tuple(anyMode, anyIssue, anyTolerance, anyDecodeOffset).ma
 const reachedBoundaries = (expiryCase: ExpiryPropertyCase) =>
   boundaries.filter((boundary) => boundaryChecks[boundary](expiryCase))
 
-const statisticsCategory = (line: string) => line.replace(reference.statisticsSuffix, '')
-
-const sampledBoundaries = () => {
-  const lines: string[] = []
-  statistics(anyExpiryCase, reachedBoundaries, {
-    numRuns: propertyRuns,
-    logger: (line) => {
-      lines.push(line)
-    },
-  })
-  return lines.map(statisticsCategory)
-}
+const sampledBoundaries = () =>
+  sampledLabels(anyExpiryCase.map(reachedBoundaries), propertyRuns, reference.statisticsSuffix)
 
 describe('expiry', () => {
   afterEach(() => {

@@ -579,6 +579,39 @@
       "error": "TamperedError",
       "now": 1767225600,
       "token": "HAEBAAECAwQFBgcICQoLsIPKSQJlIbWoszVyqmahsQ"
+    },
+    {
+      "name": "line-break-base64",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA\n"
+    },
+    {
+      "name": "standard-alphabet-base64",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQZKp6PvRlyP5K7Iun/oTLuMdA"
+    },
+    {
+      "name": "length-one-mod-four-base64",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAEBBQatzpyh80goxcSyuEPYvnPiA"
     }
   ]
 }

@@ -34,6 +34,12 @@ import { normalizeBuckets, padPayload, unpadPayload } from './padding.js'
 
 const textEncoder = new TextEncoder()
 
+const assertMode = (mode: Mode) => {
+  if (!Object.values(Mode).includes(mode)) {
+    throw new TypeError('lacre: mode must be sign or seal')
+  }
+}
+
 const encodePurpose = (purpose: string) => {
   const encoded = textEncoder.encode(purpose)
   const isValidPurpose =
@@ -198,6 +204,7 @@ export const encodeToken = async <Value>(
   context: EncodeContext,
 ) => {
   const { codec, mode, keys, purpose, expiresIn, pad } = options
+  assertMode(mode)
   const { activeKeyId } = keys
   const { id: codecId } = codec
   const purposeBytes = encodePurpose(purpose)
@@ -229,6 +236,7 @@ export const decodeToken = async <Values>(
     purpose,
     clockTolerance = LACRE.envelope.defaultClockTolerance,
   } = options
+  assertMode(mode)
   const allowedById = allowedCodecsById(codecs)
   const purposeBytes = encodePurpose(purpose)
   assertClockTolerance(clockTolerance)

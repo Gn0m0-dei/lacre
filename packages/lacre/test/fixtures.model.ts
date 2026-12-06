@@ -1,5 +1,6 @@
 import type { CipherGCMTypes } from 'node:crypto'
 import type { Arbitrary } from 'fast-check'
+import type { decode, encode } from '#lacre/envelope.js'
 import type { LacreError, TamperedError } from '#lacre/errors.js'
 import type {
   BucketSizes,
@@ -674,6 +675,52 @@ export interface EnvelopeFixtures {
   readonly maxPropertyPurposeFill: number
   readonly statisticsSuffix: RegExp
   readonly propertyRuns: number
+  readonly invalidModes: InvalidModeFixtures
+}
+
+export interface ProgrammingErrorShape {
+  readonly constructor: typeof TypeError
+  readonly message: string
+}
+
+export interface ResolutionCounter {
+  readonly keys: Keyring
+  readonly resolutions: () => number
+}
+
+export interface ModeScript {
+  readonly label: string
+  readonly script: string
+}
+
+export interface InvalidModeFixtures {
+  readonly source: VectorSource
+  readonly rejection: ProgrammingErrorShape
+  readonly modes: readonly ModeScript[]
+  readonly validModes: Readonly<Record<Mode, ModeScript>>
+  readonly invalidPurpose: string
+  readonly resolutionCounter: () => ResolutionCounter
+  readonly resolutionsBeforeRejection: number
+}
+
+export type ModeEncoder = (
+  call: typeof encode,
+  value: readonly number[],
+  options: EncodeOptions<readonly number[]>,
+) => Promise<string>
+
+export type ModeDecoder = (
+  call: typeof decode,
+  token: string,
+  options: DecodeOptions<FavoriteValues>,
+) => Promise<Decoded<FavoriteValues>>
+
+export interface ModeEncoderRealm {
+  readonly runInNewContext: (code: string) => ModeEncoder
+}
+
+export interface ModeDecoderRealm {
+  readonly runInNewContext: (code: string) => ModeDecoder
 }
 
 export type TokenAlteration = (token: string) => string

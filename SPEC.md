@@ -80,7 +80,7 @@ Encode: payload from the codec (section 8); padding when requested (section 6); 
 
 ## 7. Decoding
 
-Decode takes the token text, the mode, the keyring, the purpose, the allowed codecs and a clock tolerance in whole seconds (at least 0, default 0; implementations MUST accept at least 0 to `2^32 - 1` and MAY reject a larger tolerance with their argument error). Decode checks its own options (purpose, clock tolerance, codec ids; section 9.1) before step 1. `B` is the decoded byte string and `length` its number of bytes. The steps run in this order and stop at the first failure:
+Decode takes the token text, the mode, the keyring, the purpose, the allowed codecs and a clock tolerance in whole seconds (at least 0, default 0; implementations MUST accept at least 0 to `2^32 - 1` and MAY reject a larger tolerance with their argument error). Decode checks its own options (mode, purpose, clock tolerance, codec ids; section 9.1) before step 1. `B` is the decoded byte string and `length` its number of bytes. The steps run in this order and stop at the first failure:
 
 | Step | Check                                                                                                                                                                                                                                                                                      | Failure                                                      |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
@@ -149,6 +149,7 @@ These are not token errors and MUST NOT be reported as any of the six kinds. Eve
 
 | Condition                                                                                                                                                  | TypeScript     | Ports |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----- |
+| mode is neither sign nor seal, on encode or decode                                                                                                         | `TypeError`    | all   |
 | purpose not well-formed Unicode, or not 1 to 255 UTF-8 bytes, on encode or decode                                                                          | `RangeError`   | all   |
 | `expiresIn` not a whole number of seconds from 1, or `expiresAt > 2^32 - 1`                                                                                | `RangeError`   | all   |
 | clock tolerance not a whole number of seconds from 0 (ports MUST accept at least 0 to `2^32 - 1` and MAY reject more; TypeScript accepts up to `2^53 - 1`) | `RangeError`   | all   |

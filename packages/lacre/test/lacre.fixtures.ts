@@ -10,7 +10,14 @@ import {
   VersionError,
 } from '#lacre/errors.js'
 import { keyring } from '#lacre/keyring.js'
-import { type Codec, type CodecRecord, type KeyLookup, LacreErrorName, Mode } from '#lacre/index.js'
+import {
+  type Codec,
+  type CodecRecord,
+  type KeyLookup,
+  type Keyring,
+  LacreErrorName,
+  Mode,
+} from '#lacre/index.js'
 import { VectorCodec } from '#scripts/vectors.model.js'
 import { cursorCodec } from './cursor.utils.js'
 import {
@@ -33,12 +40,14 @@ import type {
   Fixtures,
   IdReadCounter,
   IdSetVectorCase,
+  ModeScript,
   PaddingRejectionCase,
   PayloadRejectionCase,
   PositiveVectorCase,
   ReferenceTokenInput,
   ReferenceVectorToken,
   RejectionShape,
+  ResolutionCounter,
   TamperingCase,
   TokenAlteration,
   TokenAlterationCase,
@@ -222,6 +231,25 @@ const injectedCodec: Codec<string> = {
   id: bytesCodecId,
   encode: () => new Uint8Array(),
   decode: () => injectedText,
+}
+const textModeScript = (text: string) => {
+  const mode: ModeScript = {
+    label: `the text ${JSON.stringify(text)}`,
+    script: JSON.stringify(text),
+  }
+  return mode
+}
+const countingResolutions = () => {
+  let resolutionCount = 0
+  const keys: Keyring = {
+    activeKeyId: firstKeyId,
+    resolve: (keyId) => {
+      resolutionCount += 1
+      return standardKeyring.resolve(keyId)
+    },
+  }
+  const counter: ResolutionCounter = { keys, resolutions: () => resolutionCount }
+  return counter
 }
 const countingIdReads = () => {
   let readCount = 0
@@ -1463,6 +1491,25 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyPurposeFill: 300,
     statisticsSuffix,
     propertyRuns: 100,
+    invalidModes: {
+      source: VectorSource.V1CorePlan,
+      rejection: { constructor: TypeError, message: 'lacre: mode must be sign or seal' },
+      modes: [
+        ...['constructor', '__proto__', 'toString', 'Sign', '', 'SIGN'].map(textModeScript),
+        { label: `a String object of "${Mode.Sign}"`, script: `new String('${Mode.Sign}')` },
+        {
+          label: `an object whose toString alternates "${Mode.Sign}" and "${Mode.Seal}"`,
+          script: `{ calls: 0, toString() { this.calls += 1; return this.calls % 2 ? '${Mode.Sign}' : '${Mode.Seal}' } }`,
+        },
+      ],
+      validModes: {
+        [Mode.Sign]: textModeScript(Mode.Sign),
+        [Mode.Seal]: textModeScript(Mode.Seal),
+      },
+      invalidPurpose: '',
+      resolutionCounter: countingResolutions,
+      resolutionsBeforeRejection: 0,
+    },
   },
   tokens: {
     source: VectorSource.V1CorePlan,

@@ -4,6 +4,8 @@
 
 Status: pre-release. The format and the API are not published yet.
 
+Requirements: ESM only, no runtime dependencies. lacre runs on Node.js 22.12 or later, Deno and Bun, the runtimes CI tests, and uses only Web Crypto and standard web globals; browsers and Workers provide both, but CI does not test them.
+
 ## Quick start
 
 Install the package:

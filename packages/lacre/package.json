@@ -23,6 +23,7 @@
   ],
   "type": "module",
   "sideEffects": false,
+  "types": "./dist/index.d.ts",
   "imports": {
     "#lacre/*": "./src/*",
     "#scripts/*": "./scripts/*",
@@ -46,6 +47,6 @@
     "vite-plus": "1.9.0"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   }
 }

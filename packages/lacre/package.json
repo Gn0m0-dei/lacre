@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "vp pack",
+    "smoke": "node scripts/smoke.mjs",
     "test": "vp test run --coverage",
     "vectors": "vpx ./scripts/generate-vectors.ts",
     "prepack": "node -e \"for (const file of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../../' + file, file)\""

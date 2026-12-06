@@ -101,8 +101,15 @@ const entryOf = (vector: PositiveVector) => {
   return entry
 }
 
+const noAllowedCodecs: CodecRecord<AllowedVectorValues> = {}
+
 const allowedCodecs = (names: readonly VectorCodec[]) =>
-  names.map((name) => codecs[name]).reduce((allowed, codec) => ({ ...allowed, ...codec }))
+  names
+    .map((name) => codecs[name])
+    .reduce<CodecRecord<AllowedVectorValues>>(
+      (allowed, codec) => ({ ...allowed, ...codec }),
+      noAllowedCodecs,
+    )
 
 const rejectOptions = (vector: NegativeVector) => {
   const options: DecodeOptions<AllowedVectorValues> = {

@@ -1243,7 +1243,7 @@ export type VectorCodecValues = {
   readonly [Name in VectorCodec]: Pick<VectorValues, Name>
 }
 
-export type AllowedVectorValues = VectorCodecValues[VectorCodec]
+export type AllowedVectorValues = VectorCodecValues[VectorCodec] | Pick<VectorValues, never>
 
 export type DecodedVectorExpiry = Pick<Decoded<VectorValues>, 'expiresAt'>
 

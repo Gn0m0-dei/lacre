@@ -2398,6 +2398,14 @@ export const FIXTURES = Object.freeze<Fixtures>({
         error: LacreErrorName.Tampered,
         origin: alteredFrom(signIdSetTwoIds, characterAppended),
       },
+      {
+        name: 'no-allowed-codecs',
+        mode: Mode.Sign,
+        purpose,
+        codecs: [],
+        error: LacreErrorName.UnknownCodec,
+        origin: issuedFrom(signIdSetBasic),
+      },
     ],
   },
   vectors: {

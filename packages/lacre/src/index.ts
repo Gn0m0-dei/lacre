@@ -11,8 +11,9 @@ export {
   VersionError,
 } from './errors.js'
 export { keyring } from './keyring.js'
-export { Mode } from './lacre.model.js'
+export { LacreErrorName, Mode } from './lacre.model.js'
 export type {
+  BucketSizes,
   Codec,
   CodecRecord,
   Decoded,

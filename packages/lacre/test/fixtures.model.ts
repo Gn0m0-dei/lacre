@@ -6,16 +6,17 @@ import type {
   Codec,
   CodecRecord,
   Decoded,
+  DecodedEntry,
+  DecodedMap,
   DecodeOptions,
-  EncodeContext,
   EncodeOptions,
-  Header,
+  KeyLookup,
   Keyring,
   KeyringConfig,
   LacreErrorName,
   Mode,
-  ParsedHeader,
-} from '#lacre/lacre.model.js'
+} from '#lacre/index.js'
+import type { EncodeContext, Header, ParsedHeader } from '#lacre/lacre.model.js'
 
 export interface ErrorCase {
   readonly create: (options: ErrorOptions) => LacreError
@@ -993,6 +994,25 @@ export interface TamperingFixtures {
   readonly failureStages: FailureStages
 }
 
+export interface PublicApiFixtures {
+  readonly source: VectorSource
+  readonly runtimeExports: readonly string[]
+}
+
+export interface PublicTypeExports {
+  readonly bucketSizes: BucketSizes
+  readonly codec: Codec<readonly number[]>
+  readonly codecs: CodecRecord<FavoriteValues>
+  readonly decoded: Decoded<FavoriteValues>
+  readonly decodedEntry: DecodedEntry<keyof FavoriteValues, readonly number[]>
+  readonly decodedMap: DecodedMap<FavoriteValues>
+  readonly decodeOptions: DecodeOptions<FavoriteValues>
+  readonly encodeOptions: EncodeOptions<readonly number[]>
+  readonly keyLookup: KeyLookup
+  readonly keyring: Keyring
+  readonly keyringConfig: KeyringConfig
+}
+
 export interface Fixtures {
   readonly errors: readonly ErrorCase[]
   readonly base64url: Base64UrlFixtures
@@ -1015,4 +1035,5 @@ export interface Fixtures {
   readonly codecsEnvelope: CodecsEnvelopeFixtures
   readonly rotation: RotationFixtures
   readonly tampering: TamperingFixtures
+  readonly publicApi: PublicApiFixtures
 }

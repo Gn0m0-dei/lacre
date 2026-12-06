@@ -1712,4 +1712,23 @@ export const FIXTURES = Object.freeze<Fixtures>({
       },
     },
   },
+  publicApi: {
+    source: VectorSource.V1CorePlan,
+    runtimeExports: [
+      'ExpiredError',
+      'LacreError',
+      'LacreErrorName',
+      'Mode',
+      'PaddingOverflowError',
+      'TamperedError',
+      'UnknownCodecError',
+      'UnknownKeyError',
+      'VersionError',
+      'bytes',
+      'decode',
+      'encode',
+      'idSet',
+      'keyring',
+    ],
+  },
 })

@@ -72,6 +72,16 @@ VARINT_REJECTIONS = [
         "lacre: truncated varint",
         id="typescript-varint-eight-continuation-bytes-at-max",
     ),
+    pytest.param(
+        bytes.fromhex("808080808080808000"),
+        INVALID_VARINT,
+        id="typescript-varint-nine-bytes-ending-in-00-invalid-at-byte-9",
+    ),
+    pytest.param(
+        bytes.fromhex("80" * 9),
+        INVALID_VARINT,
+        id="typescript-varint-nine-continuation-bytes-invalid-at-byte-9",
+    ),
 ]
 
 ID_SET_REJECTIONS = [

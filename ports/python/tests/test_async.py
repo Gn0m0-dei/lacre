@@ -54,9 +54,9 @@ from shared_cases import (
 from shared_keyrings import KEYS, ROTATED_KEYS
 from vector_cases import (
     ERROR_CLASSES,
-    allowed_codecs,
     assert_vector_error,
     expected_expiry,
+    recorded_codecs,
     vector_keyring,
     vector_nonce_source,
 )
@@ -384,12 +384,13 @@ async def test_negative_vector_fails_through_adecode_as_through_decode(
     negative_vector: NegativeVector, vector_keys: dict[int, bytes]
 ) -> None:
     error_class = ERROR_CLASSES[negative_vector["error"]]
-    codecs = allowed_codecs(negative_vector)
+    on_sync_codecs = recorded_codecs(negative_vector)
+    on_async_codecs = recorded_codecs(negative_vector)
     keys = vector_keyring(vector_keys, min(vector_keys))
     with pytest.raises(error_class) as on_sync:
         decode_token(
             negative_vector["token"],
-            codecs=codecs,
+            codecs=on_sync_codecs.codecs,
             mode=Mode(negative_vector["mode"]),
             keys=keys,
             purpose=negative_vector["purpose"],
@@ -399,14 +400,15 @@ async def test_negative_vector_fails_through_adecode_as_through_decode(
     with pytest.raises(error_class) as on_async:
         await adecode_token(
             negative_vector["token"],
-            codecs=codecs,
+            codecs=on_async_codecs.codecs,
             mode=Mode(negative_vector["mode"]),
             keys=keys,
             purpose=negative_vector["purpose"],
             clock_tolerance=negative_vector.get("clockTolerance", 0),
             now=negative_vector["now"],
         )
-    assert_vector_error(on_async.value, negative_vector)
+    assert_vector_error(on_sync.value, negative_vector, on_sync_codecs)
+    assert_vector_error(on_async.value, negative_vector, on_async_codecs)
     _assert_same_error(on_async.value, on_sync.value)
 
 

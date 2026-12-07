@@ -4,9 +4,9 @@ from typing import Never, TypeVar
 import pytest
 from vector_cases import (
     ERROR_CLASSES,
-    allowed_codecs,
     assert_vector_error,
     expected_expiry,
+    recorded_codecs,
     vector_keyring,
     vector_nonce_source,
 )
@@ -103,14 +103,15 @@ def test_positive_vector_decodes_to_its_input_key_id_and_expiry(
 def test_negative_vector_fails_with_its_error_kind(
     negative_vector: NegativeVector, vector_keys: dict[int, bytes]
 ) -> None:
+    recorded = recorded_codecs(negative_vector)
     with pytest.raises(ERROR_CLASSES[negative_vector["error"]]) as raised:
         decode_token(
             negative_vector["token"],
-            codecs=allowed_codecs(negative_vector),
+            codecs=recorded.codecs,
             mode=Mode(negative_vector["mode"]),
             keys=vector_keyring(vector_keys, min(vector_keys)),
             purpose=negative_vector["purpose"],
             clock_tolerance=negative_vector.get("clockTolerance", 0),
             now=negative_vector["now"],
         )
-    assert_vector_error(raised.value, negative_vector)
+    assert_vector_error(raised.value, negative_vector, recorded)

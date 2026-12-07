@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lacre/Lacre.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lacre.Tests/Lacre.Tests.csproj" />
+  </Folder>
+</Solution>

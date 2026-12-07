@@ -2,7 +2,12 @@ import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: ['**/dist/**', '**/coverage/**', 'spec/vectors/**'],
+    ignorePatterns: [
+      '**/dist/**',
+      '**/coverage/**',
+      'spec/vectors/**',
+      'ports/dotnet/**/packages.lock.json',
+    ],
     singleQuote: true,
     semi: false,
     sortPackageJson: true,

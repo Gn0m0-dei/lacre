@@ -384,7 +384,7 @@ lacre keeps no state, so it cannot revoke one link or make a link work only once
 
 ## Specification
 
-lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Python, Go and .NET ports are in this repository and ports to Rust, Java and PHP are planned, as [Ports](#ports) lists; every port implements it from that page and checks itself against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.
+lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) specifies version 1 on one page, precisely enough to implement without reading this code: the token text, the header, key derivation, both modes, padding, the decode order, the codecs, the error kinds and worked examples with every intermediate value. Python, Go, .NET and Rust ports are in this repository and ports to Java and PHP are planned, as [Ports](#ports) lists; every port implements it from that page and checks itself against the shared test vectors in `spec/vectors/v1.json`, which every implementation, this one included, must pass byte for byte. Once v1 is released those vectors never change: a change to an existing vector requires a new format version.
 
 [Section 11 of SPEC.md](SPEC.md#11-test-vectors) defines the vector file. A port runs it like this:
 
@@ -393,7 +393,7 @@ lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) speci
 - Encode every positive vector's `input` with its `activeKeyId` active and its `expiresIn` and `pad`, to exactly its `token`, then decode that token, with only the vector's own `codec` allowed, back to its `input`.
 - Decode every negative vector's `token` with the listed `codecs` and its `clockTolerance`, with any published key active, and expect the error kind that `error` names.
 
-[`packages/lacre/test/vectors.test.ts`](packages/lacre/test/vectors.test.ts) runs the file this way for this package, [`ports/python/tests/test_vectors.py`](ports/python/tests/test_vectors.py) for the Python port, [`ports/go/vectors_test.go`](ports/go/vectors_test.go) for the Go port and [`ports/dotnet/tests/Lacre.Tests/VectorTests.cs`](ports/dotnet/tests/Lacre.Tests/VectorTests.cs) for the .NET port.
+[`packages/lacre/test/vectors.test.ts`](packages/lacre/test/vectors.test.ts) runs the file this way for this package, [`ports/python/tests/test_vectors.py`](ports/python/tests/test_vectors.py) for the Python port, [`ports/go/vectors_test.go`](ports/go/vectors_test.go) for the Go port, [`ports/dotnet/tests/Lacre.Tests/VectorTests.cs`](ports/dotnet/tests/Lacre.Tests/VectorTests.cs) for the .NET port and [`ports/rust/src/envelope/tests/vectors.rs`](ports/rust/src/envelope/tests/vectors.rs) for the Rust port.
 
 ### Ports
 
@@ -402,6 +402,6 @@ lacre is a wire format as much as a TypeScript library. [SPEC.md](SPEC.md) speci
 | Python   | [`ports/python`](ports/python) | In this repository, not yet published |
 | Go       | [`ports/go`](ports/go)         | In this repository, not yet published |
 | .NET     | [`ports/dotnet`](ports/dotnet) | In this repository, not yet published |
-| Rust     | `ports/rust`                   | Planned                               |
+| Rust     | [`ports/rust`](ports/rust)     | In this repository, not yet published |
 | Java     | `ports/java`                   | Planned                               |
 | PHP      | `ports/php`                    | Planned                               |

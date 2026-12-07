@@ -87,3 +87,31 @@ jobs:
       - run: uv run --locked mypy
       - run: uv run --locked pyright
       - run: uv run --locked pytest
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        go: ['1.26', '1.27']
+    defaults:
+      run:
+        working-directory: ports/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          check-latest: true
+          cache: false
+      - name: Check that go.mod is tidy and requires no module
+        run: |
+          go mod tidy -diff
+          test "$(go list -m all)" = github.com/Gn0m0-dei/lacre/ports/go
+      - name: Check formatting
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -count=1 ./...

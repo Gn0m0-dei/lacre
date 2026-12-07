@@ -1,0 +1,36 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,props,slnx,config,json}]
+indent_style = space
+indent_size = 2
+
+[*.cs]
+indent_style = space
+indent_size = 4
+csharp_style_namespace_declarations = file_scoped:error
+csharp_using_directive_placement = outside_namespace:error
+dotnet_sort_system_directives_first = true
+csharp_new_line_before_open_brace = all
+csharp_prefer_braces = true:error
+dotnet_style_require_accessibility_modifiers = always:error
+
+# CA1032: a message or inner-exception constructor would allow a message other than the one SPEC section 9 specifies.
+dotnet_diagnostic.CA1032.severity = none
+
+[src/Lacre/Mode.cs]
+# CA1008: Mode has no zero member on purpose, so default(Mode) is rejected and a zero-initialized field never picks an algorithm.
+dotnet_diagnostic.CA1008.severity = none
+
+[src/Lacre/Keys.cs]
+# CA2208: the master-key length error names the caller's public keys parameter, which supplied the keyring, not this internal helper's lookup parameter.
+dotnet_diagnostic.CA2208.severity = none
+
+[src/Lacre/LacreToken.cs]
+# CA1062: the forwarders pass every argument to Envelope; depth 4 reaches the deepest ThrowIfNull (codecs in AllowedCodecs.From), so a missing check still fails the build, while the default stops before PrepareEncode's ThrowIfNull(keys) and flags keys falsely.
+dotnet_code_quality.CA1062.max_interprocedural_method_call_chain = 4

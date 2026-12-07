@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Lacre/Lacre.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="VectorFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../spec/vectors/v1.json'))" />
+    <AssemblyMetadata Include="ReadmeFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../README.md'))" />
+    <AssemblyMetadata Include="ReadmeExamplesSource" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)ReadmeExamplesTests.cs'))" />
+  </ItemGroup>
+</Project>

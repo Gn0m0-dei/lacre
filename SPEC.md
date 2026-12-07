@@ -33,7 +33,7 @@ Decoding the text and re-encoding the bytes MUST give back the input; that compa
 
 The header is 3 bytes, or 7 with an expiry. It is authenticated in both modes (section 5). Examples: `10 02 01` is sign, key 2, codec 1, no flags; `12 01 01 6955b93c` is sign, key 1, codec 1, expiring at 1767225660; `17 09 80 01020304` is seal, padded, key 9, codec `80`, expiring at `0x01020304`.
 
-Expiry is optional. On encode, a lifetime `expiresIn` in whole seconds, at least 1, gives `expiresAt = now + expiresIn`, which MUST NOT exceed `2^32 - 1`. Without a lifetime the expires flag is clear, bytes 3-6 are absent and the token never expires.
+Expiry is optional. On encode, a lifetime `expiresIn` in whole seconds, at least 1, gives `expiresAt = now + expiresIn`, which MUST be from 0 to `2^32 - 1`. Without a lifetime the expires flag is clear, bytes 3-6 are absent and the token never expires.
 
 ## 4. Keys
 
@@ -46,8 +46,9 @@ Expiry is optional. On encode, a lifetime `expiresIn` in whole seconds, at least
 
 The application provides keys through a keyring: the active key id and a resolver from a key id to a lookup. The resolver MAY perform I/O. TypeScript's resolver is asynchronous. A port MUST accept a synchronous resolver, an asynchronous one or both, following its language's idiom. For the same input, nonce and clock, every variant MUST produce the same token, and the same error for the same failure. An implementation MUST NOT assume where keys are stored.
 
-- A lookup returns the 32-byte master key, or no key for an unknown or revoked key. A lookup with no key is reported as **unknown key**: on encode for the active key id, on decode at step 4.
-- A resolver failure MUST pass through unchanged: the caller receives the resolver's own failure, the same object where the language has object identity, neither wrapped nor replaced by a new error, and never as **unknown key**. A failure is what the resolver throws or rejects with or, in a language whose resolvers return errors, such as Go and Rust, the error it returns. A port whose encode or decode returns its errors as a sum type MAY carry the failure in a variant of it that holds the failure as is (Rust). An asynchronous API that reports failures through a future or promise MUST complete it with the resolver's own failure itself, or with the variant of the previous sentence (in Java, `completeExceptionally` with that failure, not with a `CompletionException` around it); a wrapper that the platform adds only when the caller joins or waits on it, such as Java's `CompletionException` from `join()` or `ExecutionException` from `get()`, or .NET's `AggregateException` from `Wait()`, is not a change.
+- A lookup returns the 32-byte master key, or no key for an unknown or revoked key. A lookup with no key is reported as **unknown key**: on encode for the active key id, on decode at step 4. Only the language's absence value is no key: null, None, nil, an empty Optional and the like. A present key that is not 32 bytes, the empty key included, is a programming error (section 9.1), never no key.
+- A resolver failure MUST pass through unchanged: the caller receives the resolver's own failure, the same object where the language has object identity, neither wrapped nor replaced by a new error, and never as **unknown key**. A failure is what the resolver throws or rejects with or, in a language whose resolvers return errors, such as Go and Rust, the error it returns. When a resolver returns a failure together with a key, the failure wins: it passes through unchanged and the key is not checked. A port whose encode or decode returns its errors as a sum type MAY carry the failure in a variant of it that holds the failure as is (Rust). An asynchronous API that reports failures through a future or promise MUST complete it with the resolver's own failure itself, or with the variant of the previous sentence (in Java, `completeExceptionally` with that failure, not with a `CompletionException` around it); a wrapper that the platform adds only when the caller joins or waits on it, such as Java's `CompletionException` from `join()` or `ExecutionException` from `get()`, or .NET's `AggregateException` from `Wait()`, is not a change.
+- On decode, the resolver receives the key id the token carries before the token is authenticated, so a forged token can name any key id. A resolver therefore reports no key for an id it does not hold, and fails only for a real fault, such as a key store it cannot reach or a call that was cancelled. A resolver that fails for an unknown id turns forged tokens into errors that are not token errors, and one that answers a cancelled or failed lookup with no key turns a fault into **unknown key**.
 - Encode always uses the active key and writes its id in header byte 1. Decode MUST return the key id the token was issued under, so the application can re-encode it under the active key (lazy migration).
 - Key states follow from resolution: active is the active key id; retired still resolves and still decodes; revoked no longer resolves.
 - An implementation MUST call the resolver on every encode that passes its argument checks, its codec and its padding, in the order of section 5, and on every decode that reaches step 4, and MUST NOT cache master keys. An application's resolver MAY cache keys; a revocation then waits until that cache drops the key. Without a cache, revocation takes effect on the next call only for a live resolver.
@@ -106,6 +107,7 @@ A codec has a one-byte id, an `encode` function from a value to bytes and a `dec
 
 - `decode` receives the authenticated payload bytes, after padding removal. In TypeScript it receives them as a view, not a copy; that is TypeScript API, not part of this specification, and other implementations MAY pass a copy.
 - `decode` MUST throw on bytes it cannot read. That failure surfaces as **tampered** with the codec's error as its cause, and only after a valid tag.
+- A failure of `encode` is not a token error: it passes through unchanged, and no token is issued.
 - Decode receives the allowed codecs as named entries and returns the matching name with the value; two allowed codecs that share an id are a programming error. An empty set of allowed codecs is valid: every token that passes steps 1 to 6 then fails at step 7 with **unknown codec**.
 
 | Id          | Codec                               |
@@ -142,6 +144,8 @@ Examples: `127` is `7f`, `128` is `80 01`, `2^53 - 1` is `ffffffffffffff0f`. Por
 
 - The six kinds share one base, so an application can answer every token error the same way. Implementations SHOULD use these messages verbatim; class names and the `LacreErrorName` enum are TypeScript API, not part of this specification.
 - Every tag or format failure MUST be the same **tampered** error with the same generic message. Its message, cause and logs MUST NOT say which check failed or carry offsets, lengths or expected values. The only cause ever attached is a codec's own error at step 9.
+- The step-9 cause is the codec's own failure, carried unchanged whatever its type, even when it is itself a token error. Where error matching follows causes, such as Go's `errors.Is`, that failure may match both **tampered** and the cause's kind; an application classifies a step-9 failure as **tampered**.
+- Among the failures of the cryptographic primitives, only a tag that does not match or a failed AES-GCM authentication is **tampered**. Any other failure of a platform primitive is not a token error and passes through unchanged: for example a refused configuration, such as a FIPS-only mode that refuses a caller-supplied GCM nonce, or a wrong key size.
 
 ### 9.1 Programming errors
 
@@ -151,7 +155,7 @@ These are not token errors and MUST NOT be reported as any of the six kinds. Dec
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----- |
 | mode is neither sign nor seal, on encode or decode                                                                                                         | `TypeError`    | all   |
 | purpose not well-formed Unicode, or not 1 to 255 UTF-8 bytes, on encode or decode                                                                          | `RangeError`   | all   |
-| `expiresIn` not a whole number of seconds from 1, or `expiresAt > 2^32 - 1`                                                                                | `RangeError`   | all   |
+| `expiresIn` not a whole number of seconds from 1, or `expiresAt` outside 0 to `2^32 - 1`                                                                   | `RangeError`   | all   |
 | clock tolerance not a whole number of seconds from 0 (ports MUST accept at least 0 to `2^32 - 1` and MAY reject more; TypeScript accepts up to `2^53 - 1`) | `RangeError`   | all   |
 | pad: an empty list, or a size not a whole number from 1 to 65,536                                                                                          | `RangeError`   | all   |
 | codec id on encode not an integer from 1 to 255                                                                                                            | `RangeError`   | all   |
@@ -165,6 +169,7 @@ These are not token errors and MUST NOT be reported as any of the six kinds. Dec
 
 - Ports MAY add the argument checks their language needs, run before step 1 with the port's argument error: for example, an allowed codec whose id is not an integer from 1 to 255, or a token that is not text. In some languages `true` or `1.0` equals `1`, so without the first check such an id would match codec id 1.
 - Where a row asks for a whole number or an integer, a port MAY reject a boolean, or a floating-point value in a language that separates integer and floating-point types, even when it equals a whole number, such as `true` or `60.0`.
+- No expiry is the absence of `expiresIn` (section 3), never a zero or default value: a lifetime of 0 is the `expiresIn` error in every port.
 
 ## 10. Worked examples
 

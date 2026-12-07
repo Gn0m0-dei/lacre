@@ -166,6 +166,8 @@ public sealed class Base64UrlTextTests
         }
         var missingPadding = (TestData.SpecSection2.QuantumLength - text.Length % TestData.SpecSection2.QuantumLength) % TestData.SpecSection2.QuantumLength;
         var standard = text.Replace('-', '+').Replace('_', '/').PadRight(text.Length + missingPadding, '=');
-        return ReferenceEncode(Convert.FromBase64String(standard)) == text;
+        var decoded = new byte[standard.Length];
+        return Convert.TryFromBase64String(standard, decoded, out var written)
+            && ReferenceEncode(decoded.AsSpan(0, written).ToArray()) == text;
     }
 }

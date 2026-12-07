@@ -222,6 +222,34 @@
       "now": 1767225600,
       "nonce": "000102030405060708090a0b",
       "token": "FAEBAAECAwQFBgcICQoL-Fhv4uaOTT8DRkWpAYMfLRS4U-qgiFc6AMdOe3JJe4m7-jcWLfByTU6oQNnRgUEwelkTs6AcBP_A4z4TPfgCyXsgBwHggmi2naY4Z0mDe7tnCMmJXzjmF8O1xJabtZxunA5unKEwqQAqemjSEBbbZdG_JQ"
+    },
+    {
+      "name": "sign-idset-purpose-as-is-spaces-and-case",
+      "mode": "sign",
+      "purpose": " Favorites ",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "token": "EAEBBQZK6cmcU7fE-5PhFb2uR27YwA"
+    },
+    {
+      "name": "sign-idset-purpose-as-is-nfd",
+      "mode": "sign",
+      "purpose": "café",
+      "activeKeyId": 1,
+      "codec": "idSet",
+      "input": [
+        5,
+        12,
+        87
+      ],
+      "now": 1767225600,
+      "token": "EAEBBQZK_oDdMKxy6ewxG1PSExMlQg"
     }
   ],
   "negative": [
@@ -621,6 +649,17 @@
       "error": "UnknownCodecError",
       "now": 1767225600,
       "token": "EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA"
+    },
+    {
+      "name": "forged-codec-id-not-allowed",
+      "mode": "sign",
+      "purpose": "favorites",
+      "codecs": [
+        "idSet"
+      ],
+      "error": "TamperedError",
+      "now": 1767225600,
+      "token": "EAECBQZKp6PvRlyP5K7Iun_oTLuMdA"
     }
   ]
 }

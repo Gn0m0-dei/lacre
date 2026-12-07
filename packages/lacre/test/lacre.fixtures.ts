@@ -2095,6 +2095,12 @@ export const FIXTURES = Object.freeze<Fixtures>({
       { ...signIdSetBasic, name: 'sign-idset-key-2', activeKeyId: rotatedActiveKeyId },
       { ...signIdSetBasic, name: 'sign-idset-utf8-purpose', purpose: 'baja-suscripción' },
       { ...sealIdSetBasic, name: 'seal-idset-fifty', input: fiftyIds },
+      {
+        ...signIdSetBasic,
+        name: 'sign-idset-purpose-as-is-spaces-and-case',
+        purpose: ' Favorites ',
+      },
+      { ...signIdSetBasic, name: 'sign-idset-purpose-as-is-nfd', purpose: 'cafe\u0301' },
     ],
     negative: [
       {
@@ -2405,6 +2411,14 @@ export const FIXTURES = Object.freeze<Fixtures>({
         codecs: [],
         error: LacreErrorName.UnknownCodec,
         origin: issuedFrom(signIdSetBasic),
+      },
+      {
+        name: 'forged-codec-id-not-allowed',
+        mode: Mode.Sign,
+        purpose,
+        codecs: idSetOnly,
+        error: LacreErrorName.Tampered,
+        origin: alteredFrom(signIdSetBasic, codecIdForged.alter),
       },
     ],
   },

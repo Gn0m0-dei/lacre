@@ -18,6 +18,9 @@ import {
   SPECIFICATION_PAGE,
   SPECIFICATION_SOURCE,
   TEXT_ENCODING,
+  USE_CASE_FORM_SOURCE,
+  USE_CASES_PAGE,
+  USE_CASES_PATH,
   VECTORS_PAGE,
 } from '#test/built-site.fixtures.ts'
 
@@ -63,7 +66,17 @@ const LINE_BREAK = '\n'
 
 const INFOGRAPHIC_SOURCE = /src="([^"]*how-it-works[^"]*\.svg)"/g
 
+const SVG_TITLE = /<title[^>]*>([^<]*)</g
+
+const SCRIPT_TAG = '<script'
+
+const REDUCED_MOTION = '@media (prefers-reduced-motion:reduce)'
+
 const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
+
+const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
+
+const LIMITS_PAGE = `${SITE.base}/concepts/limits/`
 
 const captured = (text: string, pattern: RegExp) =>
   [...text.matchAll(pattern)].map(([, value = '']) => value)
@@ -75,6 +88,7 @@ const sectionsOf = (markdown: string) =>
     .map((line) => line.replace(SECTION_HEADING, ''))
 
 const pageCodeLanguages = new Map([
+  ['getting-started/use-cases/', []],
   ['guides/sign-or-seal/', []],
   ['guides/purposes/', []],
   ['guides/expiry/', [...exampleLanguages, PLAIN_TEXT]],
@@ -116,6 +130,15 @@ describe('the built site', () => {
     ).toBe(true)
   })
 
+  it('draws the infographic with no script, titled with its alt text, and still for readers who ask for reduced motion', () => {
+    const [source = ''] = captured(builtPage(HOME_PAGE), INFOGRAPHIC_SOURCE)
+    const image = builtPage(new URL(source.slice(`${SITE.base}/`.length), BUILT_SITE))
+
+    expect(captured(image, SVG_TITLE)).toEqual([HOW_IT_WORKS_ALT])
+    expect(image).not.toContain(SCRIPT_TAG)
+    expect(image).toContain(REDUCED_MOTION)
+  })
+
   it('shows the quick start and then the install commands on the home page, in seven languages', () => {
     expect(codeLanguagesOf(HOME_PAGE)).toEqual([...exampleLanguages, ...installFormats])
   })
@@ -136,6 +159,19 @@ describe('the built site', () => {
     expect(new Set(captured(page, TABLE_OF_CONTENTS_ENTRY))).toEqual(
       new Set([TABLE_OF_CONTENTS_TOP, ...sectionsOf(source)]),
     )
+  })
+
+  it('links the use cases page from the home page', () => {
+    expect(builtPage(HOME_PAGE)).toContain(`href="${SITE.base}/${USE_CASES_PATH}"`)
+  })
+
+  it('sends the jobs that need state from the use cases page to the page on what lacre cannot do', () => {
+    expect(builtPage(USE_CASES_PAGE)).toContain(`href="${LIMITS_PAGE}"`)
+  })
+
+  it('invites readers to propose a use case through an issue form of the repository', () => {
+    expect(builtPage(USE_CASES_PAGE)).toContain(`href="${USE_CASE_FORM}"`)
+    expect(existsSync(USE_CASE_FORM_SOURCE)).toBe(true)
   })
 
   it('links the test vectors file of the repository from the vectors page', () => {

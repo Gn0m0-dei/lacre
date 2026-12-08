@@ -1,0 +1,69 @@
+---
+title: Use cases
+description: Jobs that lacre does with nothing stored, and the mode, purpose, codec and lifetime that each one uses.
+---
+
+lacre fits any job where a link, or a value your server hands out, carries a few ids and must come back unchanged, and where you would otherwise store a database row behind a random id, or trust a value the client could edit. Each use case below says what an application keeps today to do the job, and how lacre does it with nothing stored. The names are the TypeScript package's; every [language](/lacre/languages/typescript/) has the same options.
+
+| Use case                                  | Mode | Purpose                    | Lifetime   |
+| ----------------------------------------- | ---- | -------------------------- | ---------- |
+| [Shared lists](#shared-lists)             | Seal | `'favorites'`              | a year     |
+| [Comparisons](#comparisons)               | Sign | `'compare'`                | 90 days    |
+| [Unsubscribe links](#unsubscribe-links)   | Seal | `'unsubscribe:newsletter'` | a year     |
+| [Guest orders](#guest-orders)             | Seal | `'order-status'`           | 30 days    |
+| [Downloads](#downloads)                   | Seal | `'download:invoice'`       | 15 minutes |
+| [Draft previews](#draft-previews)         | Seal | `'preview'`                | 7 days     |
+| [Pagination cursors](#pagination-cursors) | Sign | `'next-page:orders'`       | an hour    |
+
+Every use case but the last packs its ids with the `idSet` codec, and pagination cursors use [a codec of your own](/lacre/guides/writing-a-codec/). Two things hold for all of them:
+
+- Give every token a lifetime with `expiresIn`: a link that leaks works for as long as its token opens. See [Expiry](/lacre/guides/expiry/).
+- A token proves that your server issued its value and that nobody changed it, and nothing more. Check that its ids still exist, and decide what the link grants, as each use case says.
+
+## Shared lists
+
+Favorites, wishlists, playlists, a shortlist of homes sent to a client. To keep the link short, the usual way stores the list in a table and puts the row's random id in the link, and a job deletes the lists that nobody opens any more.
+
+lacre seals the ids into the link itself: the `idSet` codec packs them as varint gaps, so the favorites `[5, 12, 87]`, sealed with a lifetime, make a 51-character token. Seal mode keeps the ids out of whoever reads the link in a browser history, a log or a link preview. Anyone who holds the link sees the list, which is what sharing it means: a list that must stay private belongs behind your sign-in.
+
+## Comparisons
+
+A link to a side-by-side comparison of products, plans or listings. The ids are public, since every product page shows them, so sign mode is enough: it leaves the ids readable and makes a token 12 bytes shorter than seal mode. The products `[311, 4021, 4188]`, signed with a lifetime, make a 39-character token. Nobody can edit the link to compare other products, or thousands of them, without breaking the tag.
+
+## Unsubscribe links
+
+Every marketing email needs a link that unsubscribes its recipient in one click, with no sign-in, and the same link fits the one-click `List-Unsubscribe` header of [RFC 8058](https://www.rfc-editor.org/rfc/rfc8058), which Gmail and Yahoo ask of bulk senders and which wants a URL that is hard to forge. The usual way stores a random token per subscriber, or puts the subscriber's id in the link and lets anyone unsubscribe anyone by changing it.
+
+lacre seals the subscriber's id with a purpose per list, such as `'unsubscribe:newsletter'`, so a link for one list never unsubscribes from another. Unsubscribing twice changes nothing, so a link that works more than once does no harm. Give it a lifetime longer than your recipients keep their email around, such as a year.
+
+## Guest orders
+
+A customer who checked out without an account needs a link to their order's status, and later one to review it. The usual way stores an access token per order.
+
+lacre seals the order's id with a lifetime such as 30 days. The link is the customer's only key, so whoever holds it sees the order until it expires. Seal mode hides the order id, which in sign mode would show how many orders you take. Give each page its own purpose, such as `'order-status'` and `'order-review'`, so that a link to one never opens the other. A review can be sent again from the same link, so store it under the order id and replace it, instead of counting on the link to work once.
+
+## Downloads
+
+An invoice, a report or an export that a link in an email or a page lets someone download for a few minutes. The usual way stores a download token with its expiry and a job that cleans the table up, or uses the presigned URLs of a storage service, which only work for the objects it stores ([Compared with other tools](/lacre/concepts/compared-with/)).
+
+lacre seals the file's id with a short lifetime, such as 15 minutes, and your server sends the file once the token opens. Anyone who holds the link in that time can download the file, so keep the lifetime short, and send the link only where you would send the file itself.
+
+## Draft previews
+
+An editor shares a draft article, page or design with a reviewer who has no account. The usual way stores a preview key per draft.
+
+lacre seals the draft's id with a lifetime of a few days: the reviewer sees the draft until then, and a new link takes one call. A preview link cannot be revoked on its own, so a leaked one shows the draft until it expires: keep the lifetime as short as the review.
+
+## Pagination cursors
+
+An API or a listing hands out a cursor for its next page. A plain offset, or a cursor that is base64 of JSON, can be edited to jump anywhere or to put other values into the query.
+
+A [codec of your own](/lacre/guides/writing-a-codec/) packs the position and the sort direction into 5 bytes, and sign mode, with a lifetime of an hour, makes a 38-character token that nobody can edit. Seal it when the position reveals something, such as how many rows a table holds. Give each listing its own purpose, such as `'next-page:orders'`, so that a cursor from one list never replays on another: see [Purposes](/lacre/guides/purposes/).
+
+## What lacre is not for
+
+A job that needs a link to work only once, or to be revoked on its own, needs state that your application keeps: password resets, magic sign-in links, single-use invitations and coupons, tickets checked at a door, and sessions. [What lacre cannot do](/lacre/concepts/limits/) explains why, and what to store instead.
+
+## Your use case
+
+Do you use lacre for a job this page does not list, or have one in mind? [Tell us about it](https://github.com/Gn0m0-dei/lacre/issues/new?template=use-case.yml): what the link carries, what you store today, and the lifetime you need. Use cases that others can reuse are added to this page.

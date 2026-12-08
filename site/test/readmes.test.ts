@@ -176,7 +176,7 @@ describe('readmeFindings', () => {
           FENCE,
           '',
           `${FENCE}sh`,
-          'npm install lacre',
+          'pnpm add @gn0m0-dei/lacre',
           FENCE,
           '',
           `${FENCE}text`,

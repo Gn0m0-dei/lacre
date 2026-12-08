@@ -38,7 +38,7 @@ import {
 } from './reference.utils.js'
 import { tokenBytes } from './tokens.utils.js'
 
-const { context } = FIXTURES
+const { context, vectorNonce } = FIXTURES
 
 const { masterKey1 } = FIXTURES.keys
 
@@ -99,7 +99,7 @@ const paddedFavoritesToken = (mode: Mode) => {
     masterKey: masterKey1,
     purpose: FIXTURES.purpose,
     payload: fromHex(paddedFavorites.hex),
-    nonce: context.nonce,
+    nonce: vectorNonce,
     padded: true,
   }
   return referenceToken(input)

@@ -51,7 +51,7 @@ const encodeOptions = <Value>(vector: PositiveVector, codec: Codec<Value>) => {
 
 const encodeContext = (vector: PositiveVector) => {
   const context: EncodeContext = {
-    nonce: vector.nonce == null ? zeroNonce : fromHex(vector.nonce),
+    drawNonce: () => (vector.nonce == null ? zeroNonce : fromHex(vector.nonce)),
     now: vector.now,
   }
   return context

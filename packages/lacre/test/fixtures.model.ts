@@ -60,6 +60,7 @@ export enum VectorSource {
   NodeBufferBase64Url = 'node:buffer base64url',
   Ecma262WellFormedUnicode = 'ECMA-262 IsStringWellFormedUnicode',
   V1Vectors = 'spec/vectors/v1.json',
+  V1PublicationDesign = 'v1-publication design',
 }
 
 export interface Base64UrlKnownAnswer {
@@ -670,7 +671,14 @@ export type CodeUnitCheck = (codeUnit: number) => boolean
 
 export type PurposeBoundaryCheck = (units: readonly string[]) => boolean
 
+export interface NonceDrawCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly drawnLengths: readonly number[]
+}
+
 export interface EnvelopeFixtures {
+  readonly nonceDrawCases: readonly NonceDrawCase[]
   readonly ids: readonly number[]
   readonly unsortedIds: readonly number[]
   readonly payloadHex: string
@@ -1282,6 +1290,7 @@ export interface Fixtures {
   readonly purpose: string
   readonly causeField: ErrorField
   readonly context: EncodeContext
+  readonly vectorNonce: Uint8Array
   readonly keys: KeyFixtures
   readonly subkeys: readonly SubkeyCase[]
   readonly crypto: CryptoFixtures

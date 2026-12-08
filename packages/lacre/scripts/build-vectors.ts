@@ -19,7 +19,7 @@ import {
   type VectorInput,
 } from './vectors.model.js'
 
-const { vectorCases, context } = FIXTURES
+const { vectorCases, context, vectorNonce } = FIXTURES
 
 const issuingKeys = () =>
   Object.fromEntries(
@@ -68,7 +68,7 @@ const positiveVector = async (vectorCase: PositiveVectorCase) => {
     ...(vectorCase.expiresIn == null ? {} : { expiresIn: vectorCase.expiresIn }),
     ...(vectorCase.pad == null ? {} : { pad: vectorCase.pad }),
     now: context.now,
-    ...(isSealed ? { nonce: toHex(context.nonce) } : {}),
+    ...(isSealed ? { nonce: toHex(vectorNonce) } : {}),
     token: await issueToken(vectorCase),
   }
   return vector

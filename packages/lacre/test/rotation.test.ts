@@ -18,7 +18,7 @@ import { FIXTURES } from './lacre.fixtures.js'
 import { referenceToken } from './reference.utils.js'
 import { sampledLabels } from './statistics.utils.js'
 
-const { context } = FIXTURES
+const { context, vectorNonce } = FIXTURES
 
 const { masterKey2 } = FIXTURES.keys
 
@@ -74,7 +74,7 @@ const activeKeyTokenInput = (mode: Mode) => {
     masterKey: masterKey2,
     purpose: FIXTURES.purpose,
     payload: fromHex(payloadHex),
-    nonce: context.nonce,
+    nonce: vectorNonce,
     padded: false,
   }
   return input

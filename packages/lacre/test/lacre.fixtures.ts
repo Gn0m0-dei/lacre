@@ -1008,7 +1008,8 @@ export const FIXTURES = Object.freeze<Fixtures>({
   },
   purpose,
   causeField: 'cause',
-  context: { nonce: vectorNonce, now: issueTime },
+  context: { drawNonce: () => vectorNonce, now: issueTime },
+  vectorNonce,
   keys: { masterKey1, masterKey2 },
   subkeys: [
     { source: VectorSource.V1CorePlan, mode: Mode.Sign, subkeyHex: signSubkeyHex },
@@ -1359,6 +1360,14 @@ export const FIXTURES = Object.freeze<Fixtures>({
     },
   },
   envelope: {
+    nonceDrawCases: [
+      { source: VectorSource.V1PublicationDesign, mode: Mode.Sign, drawnLengths: [] },
+      {
+        source: VectorSource.V1PublicationDesign,
+        mode: Mode.Seal,
+        drawnLengths: [sealNonceLength],
+      },
+    ],
     ids: favoriteIds,
     unsortedIds: [87, 5, 12, 87],
     payloadHex: favoritePayloadHex,

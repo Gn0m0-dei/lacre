@@ -78,7 +78,7 @@ export const referencePaddedBytesToken = (mode: Mode, purposeText: string, padde
     masterKey: FIXTURES.keys.masterKey1,
     purpose: purposeText,
     payload: fromHex(paddedHex),
-    nonce: FIXTURES.context.nonce,
+    nonce: FIXTURES.vectorNonce,
     padded: true,
   }
   return referenceToken(input)

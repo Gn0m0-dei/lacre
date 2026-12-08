@@ -20,7 +20,7 @@ import {
   Mode,
 } from '#lacre/index.js'
 import { VectorCodec } from '#scripts/vectors.model.js'
-import { cursorCodec } from './cursor.utils.js'
+import { cursorCodec } from '#snippets/codec.js'
 import {
   AlterationKind,
   AlterationOutcome,

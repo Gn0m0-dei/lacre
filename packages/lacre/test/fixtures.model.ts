@@ -1,3 +1,5 @@
+import { SortDirection } from '#snippets/codec.js'
+import type { Cursor } from '#snippets/codec.js'
 import type { CipherGCMTypes } from 'node:crypto'
 import type { Arbitrary } from 'fast-check'
 import type { decode, encode } from '#lacre/envelope.js'
@@ -1129,15 +1131,8 @@ export interface TamperingFixtures {
   readonly failureStages: FailureStages
 }
 
-export enum SortDirection {
-  Ascending = 0,
-  Descending = 1,
-}
-
-export interface Cursor {
-  readonly position: number
-  readonly direction: SortDirection
-}
+export { SortDirection }
+export type { Cursor }
 
 export interface CursorValues {
   readonly cursor: Cursor

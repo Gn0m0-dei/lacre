@@ -1,5 +1,18 @@
-import type { Codec } from '#lacre/index.js'
-import { type Cursor, SortDirection } from './fixtures.model.js'
+// #region codec
+import { type Codec, decode, encode, Mode } from 'lacre'
+// #endregion
+import type { Keyring } from 'lacre'
+
+// #region codec
+export enum SortDirection {
+  Ascending = 0,
+  Descending = 1,
+}
+
+export interface Cursor {
+  readonly position: number
+  readonly direction: SortDirection
+}
 
 const CURSOR = Object.freeze({
   id: 0x80,
@@ -44,4 +57,22 @@ export const cursorCodec: Codec<Cursor> = {
     }
     return { position: view.getUint32(CURSOR.positionOffset), direction }
   },
+}
+// #endregion
+
+export const codec = async (keys: Keyring) => {
+  // #region codec
+  const token = await encode(
+    { position: 4200, direction: SortDirection.Descending },
+    { codec: cursorCodec, mode: Mode.Sign, keys, purpose: 'next-page:orders' },
+  )
+
+  const result = await decode(token, {
+    codecs: { cursor: cursorCodec },
+    mode: Mode.Sign,
+    keys,
+    purpose: 'next-page:orders',
+  })
+  // #endregion
+  return result
 }

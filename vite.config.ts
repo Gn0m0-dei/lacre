@@ -77,6 +77,7 @@ export default defineConfig({
         },
       },
       { files: ['**/test/**'], plugins: ['vitest'], rules: { 'no-magic-numbers': 'off' } },
+      { files: ['packages/lacre/snippets/**'], rules: { 'no-magic-numbers': 'off' } },
       {
         files: ['**/vite.config.ts', 'lint/lacre.plugin.ts', 'site/astro.config.ts'],
         rules: { 'no-restricted-exports': 'off' },

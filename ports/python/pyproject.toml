@@ -1,11 +1,29 @@
 [project]
 name = "lacre"
-version = "0.0.0"
+version = "0.1.0"
 description = "Python port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["token", "signed", "encrypted", "url-safe", "tamper-proof"]
+classifiers = [
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Typing :: Typed",
+]
 dependencies = ["cryptography>=50.0.0"]
+
+[project.urls]
+Homepage = "https://gn0m0-dei.github.io/lacre/"
+Documentation = "https://gn0m0-dei.github.io/lacre/languages/python/"
+Source = "https://github.com/Gn0m0-dei/lacre"
+Issues = "https://github.com/Gn0m0-dei/lacre/issues"
 
 [dependency-groups]
 dev = [

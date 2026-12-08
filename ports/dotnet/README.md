@@ -11,7 +11,7 @@ Status: in this repository, not yet published. The API keeps the names of the [T
 
 ## Install
 
-There is no NuGet package yet. Add the repository to your source tree, for example as a Git submodule, and reference the library project from your own:
+There is no NuGet package yet. Clone the repository with `git clone https://github.com/Gn0m0-dei/lacre` and reference the library project from your own. This repository's git objects use SHA-256 hashes, so a repository that uses SHA-1 hashes, as most do, cannot record it cleanly as a Git submodule: Git truncates the recorded commit and shows the submodule as modified from then on.
 
 ```xml
 <ItemGroup>

@@ -116,6 +116,8 @@ jobs:
       - run: uv run --locked mypy
       - run: uv run --locked pyright
       - run: uv run --locked pytest
+      - name: Build the sdist and the wheel as the release does
+        run: uv build --no-sources -o "$RUNNER_TEMP/dist"
 
   go:
     if: ${{ !inputs.port || inputs.port == 'go' }}
@@ -186,6 +188,8 @@ jobs:
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build --no-restore -warnaserror
       - run: dotnet test --no-build
+      - name: Pack the package and its symbols as the release does
+        run: dotnet pack src/Lacre/Lacre.csproj --no-restore -c Release -o "$RUNNER_TEMP/nupkg"
 
   rust:
     if: ${{ !inputs.port || inputs.port == 'rust' }}
@@ -226,6 +230,9 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --no-deps --locked
+      - name: Package and verify the crate as the release does, without uploading it
+        if: matrix.dependencies == 'locked'
+        run: cargo publish --dry-run --locked
 
   java:
     if: ${{ !inputs.port || inputs.port == 'java' }}
@@ -256,6 +263,9 @@ jobs:
           test "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p')" = "$MATRIX_JAVA"
           test "$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p')" = "$MATRIX_JAVA"
       - run: ./mvnw -B verify
+      - name: Build the Maven Central bundle as the release does, without signing or uploading it
+        if: matrix.java == '17'
+        run: ./mvnw -B -P release -Dgpg.skip -DskipTests -DskipUpload deploy
 
   php:
     if: ${{ !inputs.port || inputs.port == 'php' }}

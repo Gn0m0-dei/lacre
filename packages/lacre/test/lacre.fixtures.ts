@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer'
+import { format, inspect, type InspectOptions } from 'node:util'
 import { bytes } from '#lacre/codecs/bytes.js'
 import { idSet } from '#lacre/codecs/id-set.js'
 import {
@@ -214,6 +215,12 @@ const wrongMarkerPadding: PaddingRejectionCase = {
 }
 const codecFailure = new RangeError('cursor out of range')
 const resolverFailure = new Error('key service unreachable')
+const printableKeyText = 'lacre-master-key-never-printed!!'
+const fullInspection: InspectOptions = {
+  showHidden: true,
+  depth: Number.POSITIVE_INFINITY,
+  getters: true,
+}
 const failingCodec: Codec<Uint8Array> = {
   id: firstApplicationCodecId,
   encode: (value) => value,
@@ -1328,6 +1335,28 @@ export const FIXTURES = Object.freeze<Fixtures>({
     maxPropertyKeys: 8,
     maxPropertyMarginBytes: 8,
     resolverFailure,
+    disclosure: {
+      keyText: printableKeyText,
+      key: new TextEncoder().encode(printableKeyText),
+      activeKeyId: firstKeyId,
+      json: '{"activeKeyId":1}',
+      textEncoding: 'base64url',
+      whitespace: /\s/g,
+      renderings: [
+        {
+          label: 'JSON.stringify of an enclosing object',
+          render: (keys) => JSON.stringify({ keys }),
+        },
+        { label: 'String conversion', render: String },
+        {
+          label: 'util.inspect at its most revealing',
+          render: (keys) => inspect(keys, fullInspection),
+        },
+        { label: 'util.format with the o specifier', render: (keys) => format('%o', keys) },
+        { label: 'util.format with the O specifier', render: (keys) => format('%O', keys) },
+        { label: 'util.format with the j specifier', render: (keys) => format('%j', keys) },
+      ],
+    },
   },
   envelope: {
     ids: favoriteIds,

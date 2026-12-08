@@ -9,7 +9,7 @@ Pass `expiresIn`, a lifetime in seconds, to give a token an expiry. It is stored
 
 <Example id="expiry" />
 
-`decode` reads the clock when it is called. It accepts the token up to the end of its expiry second, returns that second as `result.expiresAt`, and fails with `ExpiredError` after it. A token issued without `expiresIn` never expires, and its result has no `expiresAt`. `expiresIn` must be a positive whole number of seconds whose expiry fits in 32-bit Unix time (February 2106); anything else is an argument error, a `RangeError` in TypeScript.
+`decode` reads the clock when it is called. It accepts the token up to the end of its expiry second, returns that second as `result.expiresAt`, and fails with `ExpiredError` after it. A token issued without `expiresIn` never expires, and its result has no `expiresAt`, so set it on every token: a link that leaks stays usable for as long as its token opens. `expiresIn` must be a positive whole number of seconds whose expiry fits in 32-bit Unix time (February 2106); anything else is an argument error, a `RangeError` in TypeScript.
 
 `decode` cannot require a token to carry an expiry: a token issued without `expiresIn` decodes without an `expiresAt`. An application whose tokens must expire checks `expiresAt` itself.
 

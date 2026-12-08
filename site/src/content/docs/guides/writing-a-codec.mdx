@@ -26,6 +26,7 @@ A token opens wherever `decode` is called with its mode and purpose, so if every
 ## Keep in mind
 
 - The codec's `decode` must throw on bytes it cannot read, as the cursor's does on a wrong length or an unknown direction byte, instead of guessing a value. lacre's `decode` then fails with a `TamperedError` whose cause is the error the codec threw, with the same generic message as every other `TamperedError`.
+- Keep the payload out of the codec's errors. A message that quotes the bytes it failed on, or an error that keeps them, puts a sealed token's plaintext in your logs.
 - The codec's `encode` should throw on a value it cannot represent. The cursor's throws for a position outside 0 to `0xFFFFFFFF`; in TypeScript it also throws for a position that is not an integer and for an unknown direction, because `DataView`'s `setUint32` silently turns -1 into `0xFFFFFFFF` and 1.5 into 1, which would issue a token for another cursor.
 - In TypeScript, the codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
 - In TypeScript, lacre's `decode` reads the record of allowed codecs and each codec's `id` when it is called, and a codec's `decode` only when it runs, after the tag: do not replace a codec's `decode` while a call to lacre's `decode` that allows it is running.

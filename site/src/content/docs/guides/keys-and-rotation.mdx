@@ -17,6 +17,8 @@ A keyring is an active key id and a `resolve` function, so you can write one ove
 
 On `decode`, `resolve` receives the key id the token carries before the token is authenticated, so a forged token can name any id from 0 to 255. Keep `resolve` cheap: every token that passes the structural checks reaches it before its tag is checked, so a flood of forged tokens is a flood of calls to it. lacre keeps no cache and calls `resolve` for every token it issues or opens; a cache in your resolver saves calls to the key service, but delays a revocation for as long as it keeps the key.
 
+A slow resolver shifts expiry by its latency. `encode` and `decode` read the clock once, before they call the resolver, so `decode` accepts a token that expired while the resolver was working, by at most its latency, and `encode` takes that latency off the token's life. Bound the resolver with a timeout, and fail on it: never answer a lookup that timed out with nothing, which lacre would report as an unknown key.
+
 The keyring helper, `keyring()` in TypeScript, is a snapshot: it copies the keys when it is built, and later changes to the object you passed or to the key bytes have no effect. Revoking a key means building a new keyring without it. To revoke a key at once, without a redeploy, write a resolver over a live store and remove the key there.
 
 ## Key states

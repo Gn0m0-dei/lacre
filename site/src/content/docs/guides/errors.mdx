@@ -30,7 +30,7 @@ In TypeScript, the `LacreErrorName` enum lists these names and `LacreError`'s ow
 8. padding, when the token is padded: `TamperedError`
 9. codec decode: `TamperedError`
 
-The expiry, the codec id and the payload are acted on only after the tag is verified, and the header is authenticated too, so a changed codec id or expiry fails at step 5, not at step 6 or 7. Every `TamperedError` carries the same message, whichever check failed, so the error tells an attacker nothing about how close a forgery came.
+The expiry, the codec id and the payload are acted on only after the tag is verified, and the header is authenticated too, so a changed codec id or expiry fails at step 5, not at step 6 or 7. Every `TamperedError` carries the same message and no detail, whichever check failed, so the error tells an attacker nothing about how close a forgery came. The one cause ever attached to it is a codec's own error, after the tag has verified.
 
 ## Answering a bad token
 

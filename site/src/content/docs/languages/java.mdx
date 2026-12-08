@@ -62,7 +62,7 @@ When your store's client hands out a future that other callers share, chain `cop
 
 The map of allowed codecs only needs a common supertype of their decoded values: `Map.of("favorites", Lacre.ID_SET, "legacy", Lacre.BYTES)` gives a `Decoded<Object>`, which you read with `instanceof`, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. Codecs of your own that decode to the members of one sealed interface give a `Decoded` of that interface, which needs no cast. An empty map is valid: every token that gets as far as the codec check then throws `UnknownCodecException`.
 
-`Lacre.ID_SET` takes a collection of ids: `encode` sorts them and drops duplicates, and `decode` returns them ascending in an unmodifiable `List<Long>`. Any implementation of `Codec<I, O>`, with an `id`, an `encode` and a `decode`, is a codec, and an id outside 1 to 255 throws `IllegalArgumentException`.
+`Lacre.ID_SET` takes a collection of ids: `encode` sorts them and drops duplicates, and `decode` returns them ascending in an unmodifiable `List<Long>`. `Lacre.BYTES` carries any bytes unchanged, as a copy. Any implementation of `Codec<I, O>`, with an `id`, an `encode` and a `decode`, is a codec, and an id outside 1 to 255 throws `IllegalArgumentException`.
 
 - An exception that the codec's `encode` throws reaches the caller of `encode`, and no token is issued.
 - The codec's `decode` runs only after the token's tag has verified. When it throws, lacre's `decode` throws a `TamperedException` whose cause is that exception, the same instance. A JVM `Error` thrown by a codec, such as `OutOfMemoryError`, is not wrapped: it reaches the caller unchanged.

@@ -88,7 +88,9 @@ type DecodeOptions struct {
 	ClockTolerance time.Duration
 }
 
-// Decoded is what Decode returns for a valid token.
+// Decoded is what Decode returns for a valid token. Formatting a Decoded with
+// fmt, log or slog prints Value, which in seal mode is the plaintext: never log
+// one.
 type Decoded[V any] struct {
 	// Codec is the name, in the codecs map given to Decode, of the codec that
 	// read the token.

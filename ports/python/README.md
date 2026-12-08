@@ -7,7 +7,7 @@ Status: in this repository, not yet published. The API keeps the names of the [T
 ## Requirements
 
 - Python 3.11 or later.
-- One dependency, [`cryptography`](https://cryptography.io) 48.0.1 or later, for HKDF-SHA256 and AES-256-GCM. HMAC-SHA256 and the constant-time tag comparison come from the standard library.
+- One dependency, [`cryptography`](https://cryptography.io) 50.0.0 or later, for HKDF-SHA256 and AES-256-GCM. HMAC-SHA256 and the constant-time tag comparison come from the standard library.
 
 ## Install
 

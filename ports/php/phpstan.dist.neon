@@ -1,0 +1,15 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+    phpVersion:
+        min: 80300
+        max: 80699
+    checkMissingOverrideMethodAttribute: true
+    treatPhpDocTypesAsCertain: false

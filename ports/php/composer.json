@@ -1,0 +1,37 @@
+{
+  "name": "gn0m0-dei/lacre",
+  "description": "PHP port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens.",
+  "license": "MIT",
+  "type": "library",
+  "require": {
+    "php": "^8.3",
+    "php-64bit": "*",
+    "ext-openssl": "*"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "^3.95.33",
+    "phpstan/phpstan": "^2.4",
+    "phpstan/phpstan-phpunit": "^2.1.8",
+    "phpstan/phpstan-strict-rules": "^2.1.3",
+    "phpunit/phpunit": "^12.5.47"
+  },
+  "minimum-stability": "stable",
+  "autoload": {
+    "psr-4": {
+      "Lacre\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Lacre\\Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "allow-plugins": {},
+    "platform": {
+      "php": "8.3.0"
+    },
+    "secure-http": true,
+    "sort-packages": true
+  }
+}

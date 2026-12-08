@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that each port carries the repository's license
+        run: for port in ports/*/; do cmp LICENSE "${port}LICENSE"; done
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15

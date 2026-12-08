@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
 import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
+import type { InstallBlock } from '#config/install.model.ts'
 import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
 import type { BuiltSite } from '#helpers/links.model.ts'
@@ -44,11 +45,21 @@ const LINE_BREAKS = [
 const readmeFile = (language: Language) =>
   language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
 
-const NOT_YET_MARKED: ReadonlySet<string> = new Set(
-  [Language.Python, Language.Go, Language.DotNet, Language.Rust, Language.Java, Language.Php].map(
-    readmeFile,
-  ),
+const NOT_YET_REWRITTEN: readonly Language[] = [
+  Language.Go,
+  Language.DotNet,
+  Language.Rust,
+  Language.Java,
+  Language.Php,
+]
+
+const NOT_YET_MARKED: ReadonlySet<string> = new Set(NOT_YET_REWRITTEN.map(readmeFile))
+
+const REWRITTEN_PORTS = Object.values(Language).filter(
+  (language) => language !== Language.TypeScript && !NOT_YET_REWRITTEN.includes(language),
 )
+
+const PORT_SECTIONS = ['Requirements', 'Install', 'Quick start', 'Documentation']
 
 const REASONS_SECTION = 'Why lacre'
 
@@ -118,12 +129,20 @@ const findingAt = (line: number, problem: ReadmeProblem, subject: string): Readm
   subject,
 })
 
+const readmeText = (language: Language) =>
+  readFileSync(new URL(readmeFile(language), REPOSITORY_ROOT), TEXT_ENCODING)
+
 const repositoryReadmes = () =>
   Object.values(Language).map((language): Readme => ({
     file: readmeFile(language),
     language,
-    text: readFileSync(new URL(readmeFile(language), REPOSITORY_ROOT), TEXT_ENCODING),
+    text: readmeText(language),
   }))
+
+const fencedBlock = ({ code, format }: InstallBlock) => `${FENCE}${format}${LF}${code}${LF}${FENCE}`
+
+const sectionsOf = (markdown: string) =>
+  [...markdown.matchAll(SECTION_HEADING)].map(([, title = '']) => title)
 
 const repositoryFindings = () => {
   assert.isTrue(existsSync(BUILT_SITE), BUILD_FIRST)
@@ -131,7 +150,7 @@ const repositoryFindings = () => {
   return repositoryReadmes().flatMap((readme) => readmeFindings(readme, sources))
 }
 
-const rootReadmeText = () => readFileSync(new URL(ROOT_README, REPOSITORY_ROOT), TEXT_ENCODING)
+const rootReadmeText = () => readmeText(Language.TypeScript)
 
 const sectionOf = (markdown: string, title: string) => {
   const [, rest = ''] = markdown.split(`${SECTION_START}${title}`)
@@ -293,9 +312,7 @@ describe('the READMEs of the repository', () => {
 
 describe('the root README', () => {
   it('holds only the sections the root README spec lists, in its order', () => {
-    expect([...rootReadmeText().matchAll(SECTION_HEADING)].map(([, title = '']) => title)).toEqual(
-      ROOT_SECTIONS,
-    )
+    expect(sectionsOf(rootReadmeText())).toEqual(ROOT_SECTIONS)
   })
 
   it('shows the infographic with the alt text of the home page', () => {
@@ -328,5 +345,25 @@ describe('the root README', () => {
     expect(DETAIL_PAGES.filter((page) => !text.includes(`${SITE_ROOT}/${page}`))).toEqual([])
     expect(REPOSITORY_LINKS.filter((link) => !text.includes(link))).toEqual([])
     expect(text).toContain(USE_CASE_FORM)
+  })
+})
+
+describe.each(REWRITTEN_PORTS)('the README of the %s port', (language) => {
+  it('holds only the sections the port README spec lists, in its order', () => {
+    expect(sectionsOf(readmeText(language))).toEqual(PORT_SECTIONS)
+  })
+
+  it('quotes the quick start example', () => {
+    expect(readmeText(language)).toContain(`<!-- example: ${QUICK_START} -->`)
+  })
+
+  it('shows the install of its language', () => {
+    const text = readmeText(language)
+
+    expect(INSTALL[language].map(fencedBlock).filter((block) => !text.includes(block))).toEqual([])
+  })
+
+  it('links its language page', () => {
+    expect(readmeText(language)).toContain(languagePage(language))
   })
 })

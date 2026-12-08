@@ -13,6 +13,19 @@ export default defineConfig({
       editLink: { baseUrl: SITE.editBase },
       sidebar: [
         { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
+        {
+          label: 'Guides',
+          items: [
+            'guides/sign-or-seal',
+            'guides/purposes',
+            'guides/expiry',
+            'guides/keys-and-rotation',
+            'guides/errors',
+            'guides/constant-length',
+            'guides/codecs',
+            'guides/writing-a-codec',
+          ],
+        },
       ],
       social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],
       title: SITE.title,

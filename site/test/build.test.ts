@@ -7,6 +7,7 @@ import { SITE } from '#config/site.ts'
 import {
   ATTRIBUTE_END,
   BUILD_FIRST,
+  builtPageAt,
   CODE_LANGUAGE_ATTRIBUTE,
   HOME_PAGE,
   INSTALL_PAGE,
@@ -31,6 +32,22 @@ const installFormats = Object.values(Language).flatMap((language) =>
   INSTALL[language].map(({ format }) => format),
 )
 
+const PLAIN_TEXT = 'text'
+
+const examplesTimes = (count: number) =>
+  Array.from({ length: count }, () => exampleLanguages).flat()
+
+const guideCodeLanguages = new Map([
+  ['guides/sign-or-seal/', []],
+  ['guides/purposes/', []],
+  ['guides/expiry/', [...exampleLanguages, PLAIN_TEXT]],
+  ['guides/keys-and-rotation/', examplesTimes(3)],
+  ['guides/errors/', exampleLanguages],
+  ['guides/constant-length/', exampleLanguages],
+  ['guides/codecs/', exampleLanguages],
+  ['guides/writing-a-codec/', exampleLanguages],
+])
+
 describe('the built site', () => {
   it('has a home page titled with the site title', () => {
     expect(builtPage(HOME_PAGE)).toMatch(new RegExp(`<title>[^<]*${SITE.title}`))
@@ -47,4 +64,11 @@ describe('the built site', () => {
   it('shows the key generation and then the quick start on the quick start page, in seven languages', () => {
     expect(codeLanguagesOf(QUICK_START_PAGE)).toEqual([...exampleLanguages, ...exampleLanguages])
   })
+
+  it.each([...guideCodeLanguages])(
+    'shows the examples of %s in seven languages',
+    (path, languages) => {
+      expect(codeLanguagesOf(builtPageAt(path))).toEqual(languages)
+    },
+  )
 })

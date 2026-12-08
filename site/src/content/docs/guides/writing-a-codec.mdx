@@ -1,0 +1,31 @@
+---
+title: Writing a codec
+description: Pack your own kind of value into a token, such as a pagination cursor.
+---
+
+import Example from '#components/Example.astro'
+
+A codec is a one-byte `id`, an `encode` function that turns a value into payload bytes, and a `decode` function that turns them back. The id is stored in the token's authenticated header, and `decode` uses it to pick, among the codecs you allow, the one that reads the payload. Codec ids are split into ranges:
+
+| Id               | Codec                               |
+| ---------------- | ----------------------------------- |
+| `0x00`           | reserved                            |
+| `0x01`           | `idSet`                             |
+| `0x02`           | `bytes`                             |
+| `0x03` to `0x7F` | reserved for future built-in codecs |
+| `0x80` to `0xFF` | your application codecs             |
+
+Give an application codec an id from `0x80` to `0xFF`. This one packs a pagination cursor, a position from 0 to 2^32 - 1 and a sort direction, into 5 bytes, and issues and opens a signed token for it with the `keys` of the [Quick start](/lacre/getting-started/quick-start/):
+
+<Example id="codec" />
+
+The result's value is the cursor, position 4200 in descending order, and `result.codec` is `'cursor'`. The token is 32 characters long: a 3-byte header, the 5-byte cursor and a 16-byte tag. Every check of the envelope applies to it as to a token of a built-in codec.
+
+A token opens wherever `decode` is called with its mode and purpose, so if every listing of your application uses the purpose `'next-page'`, a cursor issued for one list replays on any other: give each listing its own purpose, as this one does with `'next-page:orders'`. See [Purposes](/lacre/guides/purposes/).
+
+## Keep in mind
+
+- The codec's `decode` must throw on bytes it cannot read, as the cursor's does on a wrong length or an unknown direction byte, instead of guessing a value. lacre's `decode` then fails with a `TamperedError` whose cause is the error the codec threw, with the same generic message as every other `TamperedError`.
+- The codec's `encode` should throw on a value it cannot represent. The cursor's throws for a position outside 0 to `0xFFFFFFFF`; in TypeScript it also throws for a position that is not an integer and for an unknown direction, because `DataView`'s `setUint32` silently turns -1 into `0xFFFFFFFF` and 1.5 into 1, which would issue a token for another cursor.
+- In TypeScript, the codec's `decode` receives a view of the authenticated payload bytes, not a copy: it can be a subarray of a larger buffer, so read it through its own offset and length, and copy it if you keep it.
+- In TypeScript, lacre's `decode` reads the record of allowed codecs and each codec's `id` when it is called, and a codec's `decode` only when it runs, after the tag: do not replace a codec's `decode` while a call to lacre's `decode` that allows it is running.

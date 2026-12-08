@@ -124,11 +124,12 @@ export interface ParsedHeader extends Header {
 }
 
 export interface EncodeContext {
-  readonly nonce: Uint8Array
+  readonly drawNonce: () => Uint8Array
   readonly now: number
 }
 
 export interface Protection {
+  readonly nonceOf: (drawNonce: () => Uint8Array) => Uint8Array
   readonly protect: (
     subkey: Uint8Array,
     header: Uint8Array,

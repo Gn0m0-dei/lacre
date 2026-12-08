@@ -101,6 +101,7 @@ const ownPayload = (payload: Uint8Array) => {
 }
 
 const signProtection: Protection = {
+  nonceOf: () => new Uint8Array(LACRE.modes[Mode.Sign].nonceLength),
   protect: async (subkey, header, body) =>
     concatBytes(body, await hmacTag(subkey, concatBytes(header, body))),
   open: async (subkey, header, rest) => {
@@ -118,6 +119,7 @@ const signProtection: Protection = {
 }
 
 const sealProtection: Protection = {
+  nonceOf: (drawNonce) => ownBytes(drawNonce()),
   protect: async (subkey, header, body, nonce) =>
     concatBytes(nonce, await sealBytes(subkey, nonce, body, header)),
   open: (subkey, header, rest) => {
@@ -215,7 +217,7 @@ export const encodeToken = async <Value>(
   const payload = ownPayload(codec.encode(value))
   const isPadded = pad != null
   const body = isPadded ? padPayload(payload, normalizeBuckets(pad)) : payload
-  const nonce = ownBytes(context.nonce)
+  const nonce = PROTECTIONS[mode].nonceOf(context.drawNonce)
   const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: isPadded, ...expiry })
   const masterKey = await resolveMasterKey(keys, activeKeyId)
   const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
@@ -260,7 +262,7 @@ export const decodeToken = async <Values>(
 const nowInSeconds = () => Math.floor(Date.now() / LACRE.envelope.millisecondsPerSecond)
 
 export const encode = <Value>(value: Value, options: EncodeOptions<Value>): Promise<string> =>
-  encodeToken(value, options, { nonce: randomNonce(), now: nowInSeconds() })
+  encodeToken(value, options, { drawNonce: randomNonce, now: nowInSeconds() })
 
 export const decode = <Values>(
   token: string,

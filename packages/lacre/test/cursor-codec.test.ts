@@ -7,7 +7,7 @@ import { FIXTURES } from './lacre.fixtures.js'
 import { referenceToken } from './reference.utils.js'
 import { allRejected, bitFlips, lengthChanges, outcomeOf, verdictsOf } from './tokens.utils.js'
 
-const { context, causeField } = FIXTURES
+const { context, causeField, vectorNonce } = FIXTURES
 
 const {
   codecId,
@@ -45,7 +45,7 @@ const authenticTokenOf = (mode: Mode, payloadHex: string) => {
     masterKey: FIXTURES.keys.masterKey1,
     purpose: page.purpose,
     payload: fromHex(payloadHex),
-    nonce: context.nonce,
+    nonce: vectorNonce,
     padded: false,
   }
   return referenceToken(input)

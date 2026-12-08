@@ -11,7 +11,7 @@ import {
   tuple,
   uint8Array,
 } from 'fast-check'
-import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, it, vi } from 'vite-plus/test'
 import { bytes } from '#lacre/codecs/bytes.js'
 import { idSet } from '#lacre/codecs/id-set.js'
 import { decode, encode, encodeToken } from '#lacre/envelope.js'
@@ -41,6 +41,7 @@ import { sampledLabels } from './statistics.utils.js'
 import { tokenBytes } from './tokens.utils.js'
 
 const {
+  nonceDrawCases,
   ids,
   unsortedIds,
   payloadHex,
@@ -66,7 +67,7 @@ const {
 
 const purposeBoundaries = Object.values(PurposeBoundary)
 
-const { context } = FIXTURES
+const { context, vectorNonce } = FIXTURES
 
 const { masterKey1 } = FIXTURES.keys
 
@@ -102,7 +103,7 @@ const knownTokenInput = (mode: Mode) => {
     masterKey: masterKey1,
     purpose: FIXTURES.purpose,
     payload: fromHex(payloadHex),
-    nonce: context.nonce,
+    nonce: vectorNonce,
     padded: false,
   }
   return input
@@ -136,7 +137,7 @@ const encodeInput = (input: ReferenceTokenInput) =>
       keys: keyringOf(input),
       purpose: input.purpose,
     },
-    { ...context, nonce: input.nonce },
+    { ...context, drawNonce: () => input.nonce },
   )
 
 const roundTripHex = async (input: ReferenceTokenInput) => {
@@ -339,6 +340,16 @@ const sampledPurposeBoundaries = () =>
   sampledLabels(anyPurposeUnits.map(reachedPurposeBoundaries), propertyRuns, statisticsSuffix)
 
 describe('envelope', () => {
+  it.each(nonceDrawCases)(
+    'draws nonces of $drawnLengths bytes from the platform for one $mode token ($source)',
+    async ({ mode, drawnLengths }) => {
+      const getRandomValues = vi.spyOn(crypto, 'getRandomValues')
+      await encode(ids, { ...favorites, mode })
+      expect(getRandomValues.mock.calls.map(([array]) => array.byteLength)).toEqual(drawnLengths)
+      getRandomValues.mockRestore()
+    },
+  )
+
   describe.each(knownTokens)('a $mode token', ({ source, mode, token }) => {
     it(`matches the token node:crypto builds with HKDF-SHA256 and HMAC-SHA256 truncated to ${String(cryptoReference.tagLength)} bytes or AES-256-GCM over the header (${source})`, () => {
       expect(referenceToken(knownTokenInput(mode))).toBe(token)
@@ -445,8 +456,12 @@ describe('envelope', () => {
   it.each(sealKnownTokens)(
     'issues the $mode known token when the caller overwrites the nonce right after the call ($source)',
     async ({ mode, token }) => {
-      const nonce = Uint8Array.from(context.nonce)
-      const pending = encodeToken(ids, { ...favorites, mode }, { ...context, nonce })
+      const nonce = Uint8Array.from(vectorNonce)
+      const pending = encodeToken(
+        ids,
+        { ...favorites, mode },
+        { ...context, drawNonce: () => nonce },
+      )
       nonce.reverse()
       expect(await pending).toBe(token)
     },

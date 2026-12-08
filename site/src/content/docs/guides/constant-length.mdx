@@ -5,7 +5,7 @@ description: Pad sealed tokens so that their length does not give away how many 
 
 import Example from '#components/Example.astro'
 
-Sealing hides the ids but not the length of their payload: a token for many ids is longer than one for a few. Pass `pad` to pad the payload to a bucket before it is sealed: one size in bytes, such as `pad: 128`, or a list of sizes, such as `pad: [64, 128, 256]`, each from 1 to 65,536, in any order. The payload and one marker byte go into the smallest bucket that holds them:
+Sealing hides the ids but not the length of their payload: a token for many ids is longer than one for a few. Pass `pad` to pad the payload to a bucket before it is sealed: one size in bytes, such as `pad: 128`, or a list of sizes, such as `pad: [64, 128, 256]`, each from 1 to 65,536, in any order. The payload and one marker byte go into the smallest bucket that holds them. This example uses the `keys` of the [Quick start](/lacre/getting-started/quick-start/), and in Go its `ctx`:
 
 <Example id="padding" />
 

@@ -15,7 +15,7 @@ A codec is a one-byte `id`, an `encode` function that turns a value into payload
 | `0x03` to `0x7F` | reserved for future built-in codecs |
 | `0x80` to `0xFF` | your application codecs             |
 
-Give an application codec an id from `0x80` to `0xFF`. This one packs a pagination cursor, a position from 0 to 2^32 - 1 and a sort direction, into 5 bytes, and issues and opens a signed token for it with the `keys` of the [Quick start](/lacre/getting-started/quick-start/):
+Give an application codec an id from `0x80` to `0xFF`. This one packs a pagination cursor, a position from 0 to 2^32 - 1 and a sort direction, into 5 bytes, and issues and opens a signed token for it with the `keys` of the [Quick start](/lacre/getting-started/quick-start/), and in Go its `ctx`:
 
 <Example id="codec" />
 

@@ -172,3 +172,39 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push "$RUNNER_TEMP/nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+
+  maven-central:
+    needs: [guard, checks]
+    if: needs.guard.outputs.port == 'java'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: maven-central
+      url: https://central.sonatype.com/artifact/io.github.gn0m0-dei/lacre
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ports/java
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          verify-signature: true
+          cache-jdk: false
+          overwrite-settings: false
+      - name: Check that pom.xml declares the tag's version
+        env:
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: test "$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)" = "$VERSION"
+      - name: Sign, upload and publish, waiting until Maven Central serves the release
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: ./mvnw -B -P release -DskipTests deploy

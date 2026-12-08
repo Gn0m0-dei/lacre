@@ -4,5 +4,66 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
+    ignore:
+      # Pinned to a master commit and refreshed by hand: its only tag, v1, is older than master.
+      - dependency-name: dtolnay/rust-toolchain
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(deps)
+  - package-ecosystem: uv
+    directory: /ports/python
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(python)
+  - package-ecosystem: gomod
+    directory: /ports/go
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(go)
+  - package-ecosystem: nuget
+    directory: /ports/dotnet
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(dotnet)
+  - package-ecosystem: cargo
+    directory: /ports/rust
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(rust)
+  - package-ecosystem: maven
+    directory: /ports/java
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(java)
+  - package-ecosystem: composer
+    directory: /ports/php
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build(php)

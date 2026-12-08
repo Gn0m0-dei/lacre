@@ -489,8 +489,8 @@ internal static class TestData
     {
         internal const string VectorFileMetadata = "VectorFile";
         internal const int FileVersion = 1;
-        internal const int PositiveVectorMinimum = 12;
-        internal const int NegativeVectorMinimum = 36;
+        internal const int PositiveVectorMinimum = 14;
+        internal const int NegativeVectorMinimum = 37;
         internal const string Sign = "sign";
         internal const string Seal = "seal";
         internal const string IdSet = "idSet";

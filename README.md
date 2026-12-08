@@ -1,4 +1,4 @@
-![lacre: tamper-proof, compact links with no database, in TypeScript, Python, Go, .NET, Rust, Java and PHP](.github/assets/cover.svg)
+![lacre: tamper-proof, compact links with no database, in TypeScript, Python, Go, .NET, Rust, Java and PHP](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/cover.svg)
 
 # lacre · Tamper-proof, compact links with no database.
 
@@ -6,7 +6,7 @@ lacre turns small values, above all sets of ids, into short, URL-safe tokens tha
 
 Status: v1 is not frozen yet. The Python, Go, .NET, Rust and Java ports are published at 0.x; the PHP port and the TypeScript package are not published yet.
 
-![How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state and its expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: shared favorites, a comparison, an unsubscribe link, a guest order, a download and a draft preview.](.github/assets/how-it-works.svg)
+![How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state and its expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: shared favorites, a comparison, an unsubscribe link, a guest order, a download and a draft preview.](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/how-it-works.svg)
 
 ## Why lacre
 
@@ -77,8 +77,8 @@ The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the detail:
 
 - Guides: [sign or seal](https://gn0m0-dei.github.io/lacre/guides/sign-or-seal/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [keys and rotation](https://gn0m0-dei.github.io/lacre/guides/keys-and-rotation/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [constant length](https://gn0m0-dei.github.io/lacre/guides/constant-length/), [codecs](https://gn0m0-dei.github.io/lacre/guides/codecs/) and [writing a codec](https://gn0m0-dei.github.io/lacre/guides/writing-a-codec/).
 - Concepts: [how it works](https://gn0m0-dei.github.io/lacre/concepts/how-it-works/), the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and how it [compares with other tools](https://gn0m0-dei.github.io/lacre/concepts/compared-with/).
-- The format: [SPEC.md](SPEC.md) specifies version 1 on one page, which the [specification page](https://gn0m0-dei.github.io/lacre/specification/) renders, and every implementation passes the shared test vectors in [`spec/vectors/v1.json`](spec/vectors/v1.json) byte for byte.
+- The format: [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) specifies version 1 on one page, which the [specification page](https://gn0m0-dei.github.io/lacre/specification/) renders, and every implementation passes the shared test vectors in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json) byte for byte.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/Gn0m0-dei/lacre/blob/main/LICENSE).

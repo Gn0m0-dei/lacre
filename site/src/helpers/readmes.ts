@@ -149,10 +149,13 @@ const linkFindings =
 
 const isPortReadme = (readme: Readme) => readme.language !== Language.TypeScript
 
+const relativeLinkPattern = (readme: Readme) =>
+  isPortReadme(readme) ? README.relativeLink : README.rootRelativeLink
+
 const relativeLinkFindings =
   (readme: Readme) =>
   (text: string, index: number): readonly ReadmeFinding[] =>
-    captured(text, README.relativeLink).map(
+    captured(text, relativeLinkPattern(readme)).map(
       findingAt(readme, index + 1, ReadmeProblem.RelativeLink),
     )
 
@@ -161,11 +164,10 @@ export const readmeFindings = (
   sources: ReadmeSources,
 ): readonly ReadmeFinding[] => {
   const lines = readme.text.split(REGION.lineBreak)
-  const portLines = isPortReadme(readme) ? lines : []
   return [
     ...fencedBlocks(lines).flatMap(blockFindings(readme, sources, lines)),
     ...lines.flatMap(installFindings(readme, sources)),
     ...lines.flatMap(linkFindings(readme, sources)),
-    ...portLines.flatMap(relativeLinkFindings(readme)),
+    ...lines.flatMap(relativeLinkFindings(readme)),
   ]
 }

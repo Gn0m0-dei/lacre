@@ -18,6 +18,8 @@ from lacre._envelope import decode_token, encode_token
 Value = TypeVar("Value")
 
 VECTOR_FILE_VERSION = 1
+V1_POSITIVE_VECTOR_MINIMUM = 14
+V1_NEGATIVE_VECTOR_MINIMUM = 37
 
 
 def _encode_with(
@@ -57,6 +59,11 @@ def _decode_with(
 
 def test_vector_file_is_version_1(vector_file: VectorFile) -> None:
     assert vector_file["version"] == VECTOR_FILE_VERSION
+
+
+def test_vector_file_holds_at_least_the_v1_vectors(vector_file: VectorFile) -> None:
+    assert len(vector_file["positive"]) >= V1_POSITIVE_VECTOR_MINIMUM
+    assert len(vector_file["negative"]) >= V1_NEGATIVE_VECTOR_MINIMUM
 
 
 def test_vector_names_are_unique(vector_file: VectorFile) -> None:

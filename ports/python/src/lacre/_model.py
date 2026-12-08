@@ -124,6 +124,9 @@ class Decoded(Generic[ValueOut]):
     codec decoded, ``key_id`` the key id the token was issued under (re-encode it
     when it is not the active one) and ``expires_at`` the token's expiry as an
     aware UTC ``datetime``, or ``None`` for a token that never expires.
+
+    Its ``repr`` prints ``value``, which in seal mode is the decrypted plaintext:
+    never log a ``Decoded``.
     """
 
     codec: str

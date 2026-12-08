@@ -128,13 +128,18 @@ export interface EncodeContext {
   readonly now: number
 }
 
+export interface SubkeyUse {
+  readonly algorithm: HmacImportParams | AesDerivedKeyParams
+  readonly usages: readonly KeyUsage[]
+}
+
 export interface Protection {
   readonly nonceOf: (drawNonce: () => Uint8Array) => Uint8Array
   readonly protect: (
-    subkey: Uint8Array,
+    subkey: CryptoKey,
     header: Uint8Array,
     body: Uint8Array,
     nonce: Uint8Array,
   ) => Promise<Uint8Array>
-  readonly open: (subkey: Uint8Array, header: Uint8Array, rest: Uint8Array) => Promise<Uint8Array>
+  readonly open: (subkey: CryptoKey, header: Uint8Array, rest: Uint8Array) => Promise<Uint8Array>
 }

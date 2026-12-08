@@ -34,7 +34,10 @@ import type {
   GcmKnownAnswer,
   GcmOpening,
   GcmOpeningField,
+  HkdfModeCase,
   PurposeCase,
+  ReferenceFingerprint,
+  SubkeyFingerprint,
 } from './fixtures.model.js'
 import { fromHex, toHex, toHexByte } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
@@ -44,7 +47,8 @@ const {
   purposeBoundaries,
   viewCases,
   headerLengths,
-  invalidAesKeyLength,
+  subkeyProbe,
+  subkeyUseCases,
   nonceDraws,
   maxPropertyDataBytes,
   maxPropertyAdditionalDataBytes,
@@ -71,23 +75,71 @@ const referenceInfo = (mode: Mode, purpose: string) =>
     utf8Of(purpose),
   ])
 
-const referenceHkdfHex = (ikm: Uint8Array, info: Uint8Array) =>
-  toHex(
-    new Uint8Array(hkdfSync(reference.hash, ikm, new Uint8Array(), info, reference.subkeyLength)),
-  )
+const referenceHkdf = (ikm: Uint8Array, info: Uint8Array) =>
+  new Uint8Array(hkdfSync(reference.hash, ikm, new Uint8Array(), info, reference.subkeyLength))
 
 const referenceTagHex = (key: Uint8Array, data: Uint8Array) =>
   toHex(createHmac(reference.hash, key).update(data).digest().subarray(0, reference.tagLength))
 
-const referenceSeal = ({ key, nonce, plaintext, additionalData }: GcmInput) => {
-  const cipher = createCipheriv(reference.cipher, key.content, nonce.content, {
+const referenceSealBytes = (
+  key: Uint8Array,
+  nonce: Uint8Array,
+  plaintext: Uint8Array,
+  additionalData: Uint8Array,
+) => {
+  const cipher = createCipheriv(reference.cipher, key, nonce, {
     authTagLength: reference.tagLength,
   })
-  cipher.setAAD(additionalData.content)
+  cipher.setAAD(additionalData)
   return Uint8Array.from(
-    Buffer.concat([cipher.update(plaintext.content), cipher.final(), cipher.getAuthTag()]),
+    Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]),
   )
 }
+
+const referenceSeal = ({ key, nonce, plaintext, additionalData }: GcmInput) =>
+  referenceSealBytes(key.content, nonce.content, plaintext.content, additionalData.content)
+
+const hmacKeyOf = (key: Uint8Array) =>
+  crypto.subtle.importKey(
+    reference.rawKeyFormat,
+    Uint8Array.from(key),
+    reference.webCryptoHmac,
+    false,
+    ['sign'],
+  )
+
+const aesKeyOf = (key: Uint8Array) =>
+  crypto.subtle.importKey(
+    reference.rawKeyFormat,
+    Uint8Array.from(key),
+    reference.webCryptoAesGcm,
+    false,
+    ['encrypt', 'decrypt'],
+  )
+
+const FINGERPRINTS: Readonly<Record<Mode, SubkeyFingerprint>> = {
+  [Mode.Sign]: (subkey) => hmacTag(subkey, subkeyProbe.data),
+  [Mode.Seal]: (subkey) => sealBytes(subkey, subkeyProbe.nonce, subkeyProbe.data, subkeyProbe.data),
+}
+
+const REFERENCE_FINGERPRINTS: Readonly<Record<Mode, ReferenceFingerprint>> = {
+  [Mode.Sign]: (subkey) => referenceTagHex(subkey, subkeyProbe.data),
+  [Mode.Seal]: (subkey) =>
+    toHex(referenceSealBytes(subkey, subkeyProbe.nonce, subkeyProbe.data, subkeyProbe.data)),
+}
+
+const fingerprintOf = async (mode: Mode, pending: Promise<CryptoKey>) =>
+  toHex(await FINGERPRINTS[mode](await pending))
+
+const referenceFingerprintOf = (mode: Mode, subkey: Uint8Array) =>
+  REFERENCE_FINGERPRINTS[mode](subkey.subarray(0, reference.subkeyLength))
+
+const hkdfModeCases = FIXTURES.crypto.hkdfKnownAnswers.flatMap((knownAnswer) =>
+  modes.map((mode) => {
+    const modeCase: HkdfModeCase = { ...knownAnswer, mode }
+    return modeCase
+  }),
+)
 
 const referenceEqual = ({ left, right }: ByteInputPair) =>
   left.content.length === right.content.length && timingSafeEqual(left.content, right.content)
@@ -116,11 +168,21 @@ const knownOpening = ({ keyHex, nonceHex, sealedHex, additionalDataHex }: GcmKno
   return opening
 }
 
-const sealKnownAnswer = ({ keyHex, nonceHex, plaintextHex, additionalDataHex }: GcmKnownAnswer) =>
-  sealBytes(fromHex(keyHex), fromHex(nonceHex), fromHex(plaintextHex), fromHex(additionalDataHex))
+const sealKnownAnswer = async ({
+  keyHex,
+  nonceHex,
+  plaintextHex,
+  additionalDataHex,
+}: GcmKnownAnswer) =>
+  sealBytes(
+    await aesKeyOf(fromHex(keyHex)),
+    fromHex(nonceHex),
+    fromHex(plaintextHex),
+    fromHex(additionalDataHex),
+  )
 
-const openWith = ({ key, nonce, sealed, additionalData }: GcmOpening) =>
-  openBytes(key, nonce, sealed, additionalData)
+const openWith = async ({ key, nonce, sealed, additionalData }: GcmOpening) =>
+  openBytes(await aesKeyOf(key), nonce, sealed, additionalData)
 
 const withFlip = (opening: GcmOpening, { field, bit }: BitFlip) => {
   const altered: GcmOpening = { ...opening, [field]: flipBit(opening[field], bit) }
@@ -282,10 +344,26 @@ const anyBytePair = oneof(
   })
 
 describe('crypto', () => {
-  it.each(FIXTURES.crypto.hkdfKnownAnswers)(
-    'derives the HKDF-SHA256 output of IKM hex "$ikmHex", an empty salt and info hex "$infoHex" ($source)',
-    async ({ ikmHex, infoHex, okmHex }) => {
-      expect(toHex(await deriveSubkey(fromHex(ikmHex), fromHex(infoHex)))).toBe(okmHex)
+  it.each(hkdfModeCases)(
+    `derives from IKM hex "$ikmHex", an empty salt and info hex "$infoHex" a $mode key that works as the first ${String(reference.subkeyLength)} bytes of the HKDF-SHA256 output ($source)`,
+    async ({ ikmHex, infoHex, okmHex, mode }) => {
+      expect(await fingerprintOf(mode, deriveSubkey(fromHex(ikmHex), mode, fromHex(infoHex)))).toBe(
+        referenceFingerprintOf(mode, fromHex(okmHex)),
+      )
+    },
+  )
+
+  it.each(subkeyUseCases)(
+    'derives the $mode subkey as a non-extractable $algorithm key for $usages only ($source)',
+    async ({ mode, algorithm, usages }) => {
+      const info = subkeyInfo(mode, encodeText(FIXTURES.purpose))
+      const subkey = await deriveSubkey(FIXTURES.keys.masterKey1, mode, info)
+      expect(subkey.extractable).toBe(false)
+      expect(subkey.algorithm.name).toBe(algorithm)
+      expect(subkey.usages.toSorted()).toEqual(usages)
+      await expect(crypto.subtle.exportKey(reference.rawKeyFormat, subkey)).rejects.toThrow(
+        DOMException,
+      )
     },
   )
 
@@ -297,17 +375,19 @@ describe('crypto', () => {
   )
 
   it.each(FIXTURES.subkeys)(
-    `derives the independently computed $mode subkey for purpose "${FIXTURES.purpose}" ($source)`,
+    `derives a $mode key for purpose "${FIXTURES.purpose}" that works as the independently computed subkey ($source)`,
     async ({ mode, subkeyHex }) => {
       const info = subkeyInfo(mode, encodeText(FIXTURES.purpose))
-      expect(toHex(await deriveSubkey(FIXTURES.keys.masterKey1, info))).toBe(subkeyHex)
+      expect(await fingerprintOf(mode, deriveSubkey(FIXTURES.keys.masterKey1, mode, info))).toBe(
+        referenceFingerprintOf(mode, fromHex(subkeyHex)),
+      )
     },
   )
 
   it.each(FIXTURES.crypto.hmacKnownAnswers)(
     `tags $label with the first ${String(reference.tagLength)} bytes of HMAC-SHA256 ($source)`,
     async ({ keyHex, dataHex, tagHex }) => {
-      expect(toHex(await hmacTag(fromHex(keyHex), fromHex(dataHex)))).toBe(tagHex)
+      expect(toHex(await hmacTag(await hmacKeyOf(fromHex(keyHex)), fromHex(dataHex)))).toBe(tagHex)
     },
   )
 
@@ -362,56 +442,50 @@ describe('crypto', () => {
     },
   )
 
-  it.each(FIXTURES.crypto.gcmKnownAnswers)(
-    `lets the key import failure of a ${String(invalidAesKeyLength)}-byte key for $label through as Web Crypto's own DOMException (${VectorSource.WebCryptoSpec})`,
-    async (knownAnswer) => {
-      const opening = knownOpening(knownAnswer)
-      const key = opening.key.subarray(0, invalidAesKeyLength)
-      await expect(openWith({ ...opening, key })).rejects.toThrow(DOMException)
-    },
-  )
-
   it.each(FIXTURES.subkeys)(
     'keeps the $mode subkey when the caller overwrites the master key and info before awaiting ($source)',
     async ({ mode, subkeyHex }) => {
       const masterKey = Uint8Array.from(FIXTURES.keys.masterKey1)
       const info = subkeyInfo(mode, encodeText(FIXTURES.purpose))
-      const pending = deriveSubkey(masterKey, info)
+      const pending = deriveSubkey(masterKey, mode, info)
       overwrite(masterKey, info)
-      expect(toHex(await pending)).toBe(subkeyHex)
+      expect(await fingerprintOf(mode, pending)).toBe(
+        referenceFingerprintOf(mode, fromHex(subkeyHex)),
+      )
     },
   )
 
   it.each(FIXTURES.crypto.hmacKnownAnswers)(
-    'keeps the tag of $label when the caller overwrites the key and data before awaiting ($source)',
+    'keeps the tag of $label when the caller overwrites the data before awaiting ($source)',
     async ({ keyHex, dataHex, tagHex }) => {
-      const key = fromHex(keyHex)
+      const subkey = await hmacKeyOf(fromHex(keyHex))
       const data = fromHex(dataHex)
-      const pending = hmacTag(key, data)
-      overwrite(key, data)
+      const pending = hmacTag(subkey, data)
+      overwrite(data)
       expect(toHex(await pending)).toBe(tagHex)
     },
   )
 
   it.each(FIXTURES.crypto.gcmKnownAnswers)(
-    'keeps the sealing of $label when the caller overwrites every input before awaiting ($source)',
+    'keeps the sealing of $label when the caller overwrites every byte input before awaiting ($source)',
     async ({ keyHex, nonceHex, plaintextHex, additionalDataHex, sealedHex }) => {
-      const key = fromHex(keyHex)
+      const subkey = await aesKeyOf(fromHex(keyHex))
       const nonce = fromHex(nonceHex)
       const plaintext = fromHex(plaintextHex)
       const additionalData = fromHex(additionalDataHex)
-      const pending = sealBytes(key, nonce, plaintext, additionalData)
-      overwrite(key, nonce, plaintext, additionalData)
+      const pending = sealBytes(subkey, nonce, plaintext, additionalData)
+      overwrite(nonce, plaintext, additionalData)
       expect(toHex(await pending)).toBe(sealedHex)
     },
   )
 
   it.each(FIXTURES.crypto.gcmKnownAnswers)(
-    'keeps the opening of $label when the caller overwrites every input before awaiting ($source)',
+    'keeps the opening of $label when the caller overwrites every byte input before awaiting ($source)',
     async (knownAnswer) => {
       const { key, nonce, sealed, additionalData } = knownOpening(knownAnswer)
-      const pending = openBytes(key, nonce, sealed, additionalData)
-      overwrite(key, nonce, sealed, additionalData)
+      const subkey = await aesKeyOf(key)
+      const pending = openBytes(subkey, nonce, sealed, additionalData)
+      overwrite(nonce, sealed, additionalData)
       expect(toHex(await pending)).toBe(knownAnswer.plaintextHex)
     },
   )
@@ -437,8 +511,8 @@ describe('crypto', () => {
     expectTypeOf(subkeyInfo).returns.toEqualTypeOf<Uint8Array<ArrayBuffer>>()
   })
 
-  it('resolves a derived subkey as bytes backed by an ArrayBuffer', () => {
-    expectTypeOf(deriveSubkey).returns.resolves.toEqualTypeOf<Uint8Array<ArrayBuffer>>()
+  it('resolves a derived subkey as a CryptoKey', () => {
+    expectTypeOf(deriveSubkey).returns.resolves.toEqualTypeOf<CryptoKey>()
   })
 
   it('resolves an HMAC tag as bytes backed by an ArrayBuffer', () => {
@@ -467,11 +541,11 @@ describe('crypto', () => {
     )
   })
 
-  it('derives the subkey node:crypto hkdfSync derives for any 32-byte master key and any info, views included (property)', async () => {
+  it('derives for every mode, every 32-byte master key and every info a key that works as the subkey node:crypto hkdfSync derives, views included (property)', async () => {
     await assert(
-      asyncProperty(anyKey, anyInfo, async (key, info) => {
-        expect(toHex(await deriveSubkey(key.view, info.view))).toBe(
-          referenceHkdfHex(key.content, info.content),
+      asyncProperty(constantFrom(...modes), anyKey, anyInfo, async (mode, key, info) => {
+        expect(await fingerprintOf(mode, deriveSubkey(key.view, mode, info.view))).toBe(
+          referenceFingerprintOf(mode, referenceHkdf(key.content, info.content)),
         )
       }),
     )
@@ -480,7 +554,7 @@ describe('crypto', () => {
   it('tags any data, empty included, as node:crypto createHmac truncated to the tag length does, views included (property)', async () => {
     await assert(
       asyncProperty(anyKey, anyData, async (key, data) => {
-        expect(toHex(await hmacTag(key.view, data.view))).toBe(
+        expect(toHex(await hmacTag(await hmacKeyOf(key.view), data.view))).toBe(
           referenceTagHex(key.content, data.content),
         )
       }),
@@ -492,7 +566,14 @@ describe('crypto', () => {
       asyncProperty(anyGcmInput(0), async (input) => {
         const { key, nonce, plaintext, additionalData } = input
         expect(
-          toHex(await sealBytes(key.view, nonce.view, plaintext.view, additionalData.view)),
+          toHex(
+            await sealBytes(
+              await aesKeyOf(key.view),
+              nonce.view,
+              plaintext.view,
+              additionalData.view,
+            ),
+          ),
         ).toBe(toHex(referenceSeal(input)))
       }),
     )

@@ -59,7 +59,7 @@ const result = await decode(token, {
 
 ## Install
 
-Each language installs from this repository until it is published; its page has the details.
+The TypeScript package is not on npm yet, so `npm install lacre` fails until it is published, and the other languages install from this repository; each language's page has the details.
 
 | Language                                                              | Install                                                                                                                                                                        |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

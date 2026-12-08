@@ -46,7 +46,7 @@ Errors that are not a `LacreError` mean a bug or an outage, not a bad token, and
 
 - a `RangeError` for invalid options: a purpose that is not well-formed Unicode of 1 to 255 UTF-8 bytes, an invalid `expiresIn`, `clockTolerance` or `pad`, a codec passed to `encode` whose id is not an integer from 1 to 255, a key id that is not an integer from 0 to 255, a `keyring()` whose `active` id is not among its `keys`, or a master key that is not 32 bytes;
 - a `TypeError` when `mode` is neither `Mode.Sign` nor `Mode.Seal`, checked first on `encode` and `decode`, before the keyring is called;
-- a `TypeError` when two allowed codecs share an id, checked before `decode` reads the token;
+- a `TypeError` when two allowed codecs share an id, or when one is allowed under a symbol key, checked before `decode` reads the token;
 - a `TypeError` when a codec's `encode` returns something other than a `Uint8Array`;
 - any error your own keyring's `resolve` throws or rejects with, unchanged, so an unreachable key service is never reported as an unknown key.
 

@@ -518,6 +518,23 @@ export interface KeyringReference {
   readonly keyIdCount: number
 }
 
+export type KeyringRender = (keys: Keyring) => string
+
+export interface KeyringRenderingCase {
+  readonly label: string
+  readonly render: KeyringRender
+}
+
+export interface KeyDisclosureFixtures {
+  readonly keyText: string
+  readonly key: Uint8Array
+  readonly activeKeyId: number
+  readonly json: string
+  readonly textEncoding: BufferEncoding
+  readonly whitespace: RegExp
+  readonly renderings: readonly KeyringRenderingCase[]
+}
+
 export interface KeyringFixtures {
   readonly standard: Keyring
   readonly rotated: Keyring
@@ -543,6 +560,7 @@ export interface KeyringFixtures {
   readonly maxPropertyKeys: number
   readonly maxPropertyMarginBytes: number
   readonly resolverFailure: Error
+  readonly disclosure: KeyDisclosureFixtures
 }
 
 export type ByteViewChange = (view: DataView) => void

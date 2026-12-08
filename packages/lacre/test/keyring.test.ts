@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import {
   array,
   assert,
@@ -51,6 +52,7 @@ const {
   maxPropertyKeys,
   maxPropertyMarginBytes,
   resolverFailure,
+  disclosure,
 } = FIXTURES.keyring
 
 const { masterKey1 } = FIXTURES.keys
@@ -96,6 +98,20 @@ const keyViewOf = (viewCase: ByteViewCase) =>
 const configOf = (active: number, key: Uint8Array) => {
   const config: KeyringConfig = { active, keys: { [active]: key } }
   return config
+}
+
+const disclosedKeyring = keyring(configOf(disclosure.activeKeyId, disclosure.key))
+
+const disclosedKeyForms = [
+  toHex(disclosure.key),
+  Buffer.from(disclosure.key).toString(disclosure.textEncoding),
+  disclosure.keyText,
+  String(Array.from(disclosure.key)),
+]
+
+const keyFormsIn = (text: string) => {
+  const unspaced = text.replaceAll(disclosure.whitespace, '')
+  return disclosedKeyForms.filter((form) => unspaced.includes(form))
 }
 
 const resolvedHexAfterOverwrite = async (key: Uint8Array) => {
@@ -403,6 +419,21 @@ describe('keyring', () => {
 
   it(`keeps the master key when the caller overwrites a key the keyring resolved (${VectorSource.V1CorePlan})`, async () => {
     expect(await resolvedHexAfterOverwritingAResolvedKey()).toBe(toHex(masterKey1))
+  })
+
+  it(`serializes a keyring with JSON.stringify to its active key id alone (${VectorSource.KeyManagementSpec})`, () => {
+    expect(JSON.stringify(disclosedKeyring)).toBe(disclosure.json)
+  })
+
+  it.each(disclosure.renderings)(
+    `never prints or serializes a master key through $label (${VectorSource.KeyManagementSpec})`,
+    ({ render }) => {
+      expect(keyFormsIn(render(disclosedKeyring))).toStrictEqual([])
+    },
+  )
+
+  it(`refuses to structuredClone a keyring with a ${DOMException.name} (${VectorSource.KeyManagementSpec})`, () => {
+    expect(() => structuredClone(disclosedKeyring)).toThrow(DOMException)
   })
 
   it('exports the keyring helper from the package entry', () => {

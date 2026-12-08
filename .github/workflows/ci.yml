@@ -47,7 +47,7 @@ jobs:
         run: bash .github/scripts/vectors-guard.sh
 
   check:
-    if: ${{ !inputs.port }}
+    if: ${{ !inputs.port || inputs.port == 'typescript' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -70,7 +70,7 @@ jobs:
       - run: node packages/lacre/scripts/smoke.mjs
 
   runtimes:
-    if: ${{ !inputs.port }}
+    if: ${{ !inputs.port || inputs.port == 'typescript' }}
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15

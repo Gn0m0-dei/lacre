@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    tags: ['ports/*/v*']
+    tags: ['ports/*/v*', 'v*']
 
 permissions: {}
 
@@ -37,6 +37,43 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       port: ${{ needs.guard.outputs.port }}
+
+  npm:
+    needs: [guard, checks]
+    if: needs.guard.outputs.port == 'typescript'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@gn0m0-dei/lacre
+    permissions:
+      contents: read
+      id-token: write # to exchange for an npm token through trusted publishing and sign the provenance attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: '24.23.0'
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - name: Check that package.json declares the tag's version
+        working-directory: packages/lacre
+        env:
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: test "$(jq -r .version package.json)" = "$VERSION"
+      - name: Build and publish with provenance, through trusted publishing or the bootstrap token
+        working-directory: packages/lacre
+        env:
+          NODE_AUTH_TOKEN: ${{ vars.NPM_BOOTSTRAP == 'true' && secrets.NPM_BOOTSTRAP_TOKEN || '' }}
+        run: |
+          if [[ -n "$NODE_AUTH_TOKEN" ]]; then
+            printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$RUNNER_TEMP/npm-auth"
+            export PNPM_CONFIG_NPMRC_AUTH_FILE="$RUNNER_TEMP/npm-auth"
+          fi
+          vp pm publish --provenance --access public --no-git-checks
 
   go-proxy:
     needs: [guard, checks]

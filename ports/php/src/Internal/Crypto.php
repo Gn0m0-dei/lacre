@@ -49,9 +49,11 @@ final class Crypto
     public static function seal(
         #[\SensitiveParameter]
         string $subkey,
+        #[\SensitiveParameter]
         string $nonce,
         #[\SensitiveParameter]
         string $plaintext,
+        #[\SensitiveParameter]
         string $header,
     ): string {
         $tag = null;
@@ -75,10 +77,13 @@ final class Crypto
     public static function open(
         #[\SensitiveParameter]
         string $subkey,
+        #[\SensitiveParameter]
         string $nonce,
+        #[\SensitiveParameter]
         string $ciphertext,
         #[\SensitiveParameter]
         string $tag,
+        #[\SensitiveParameter]
         string $header,
     ): string {
         if (strlen($tag) !== Format::GCM_TAG_BYTES) {

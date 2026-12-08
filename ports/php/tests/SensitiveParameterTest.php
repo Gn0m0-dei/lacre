@@ -25,7 +25,8 @@ final class SensitiveParameterTest extends TestCase
 {
     /**
      * Every parameter that can hold an id, a payload, a seal plaintext, a master key, a subkey,
-     * a genuine token, its bytes or its tag is marked, whether or not its method throws today.
+     * a genuine token, its bytes or a slice of them (header, nonce, ciphertext or tag) is marked,
+     * whether or not its method throws today.
      *
      * @return iterable<string, array{class-string, non-empty-string, non-empty-string}>
      */
@@ -48,8 +49,13 @@ final class SensitiveParameterTest extends TestCase
         yield 'plan-7.3-crypto-tag-matches-signed-payload' => [Crypto::class, 'tagMatches', 'signed'];
         yield 'plan-7.3-crypto-seal-subkey' => [Crypto::class, 'seal', 'subkey'];
         yield 'plan-7.3-crypto-seal-plaintext' => [Crypto::class, 'seal', 'plaintext'];
+        yield 'final-review-crypto-seal-nonce' => [Crypto::class, 'seal', 'nonce'];
+        yield 'final-review-crypto-seal-header' => [Crypto::class, 'seal', 'header'];
         yield 'plan-7.3-crypto-open-subkey' => [Crypto::class, 'open', 'subkey'];
         yield 'review-7.5-crypto-open-tag' => [Crypto::class, 'open', 'tag'];
+        yield 'final-review-crypto-open-nonce' => [Crypto::class, 'open', 'nonce'];
+        yield 'final-review-crypto-open-ciphertext' => [Crypto::class, 'open', 'ciphertext'];
+        yield 'final-review-crypto-open-header' => [Crypto::class, 'open', 'header'];
         yield 'review-7.6-crypto-tag-matches-tag' => [Crypto::class, 'tagMatches', 'tag'];
         yield 'review-7.6-base64url-encode-bytes' => [Base64Url::class, 'encode', 'bytes'];
         yield 'review-7.6-base64url-strict-decode-standard' => [Base64Url::class, 'strictDecode', 'standard'];
@@ -77,8 +83,10 @@ final class SensitiveParameterTest extends TestCase
         yield 'review-7.5-envelope-sealed-prepared' => [Envelope::class, 'sealed', 'prepared'];
         yield 'review-7.5-envelope-opened-subkey' => [Envelope::class, 'opened', 'subkey'];
         yield 'review-7.5-envelope-opened-rest' => [Envelope::class, 'opened', 'rest'];
+        yield 'final-review-envelope-opened-header' => [Envelope::class, 'opened', 'header'];
         yield 'review-7.5-envelope-verified-subkey' => [Envelope::class, 'verified', 'subkey'];
         yield 'review-7.5-envelope-verified-rest' => [Envelope::class, 'verified', 'rest'];
+        yield 'final-review-envelope-verified-header' => [Envelope::class, 'verified', 'header'];
         yield 'plan-7.5-envelope-codec-value-payload' => [Envelope::class, 'codecValue', 'payload'];
         yield 'review-7.5-prepared-encode-payload' => [PreparedEncode::class, '__construct', 'payload'];
         yield 'review-7.6-prepared-decode-data' => [PreparedDecode::class, '__construct', 'data'];

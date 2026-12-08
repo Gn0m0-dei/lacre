@@ -1,0 +1,23 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
+import { LANGUAGE_SYNC_KEY } from '#config/languages.ts'
+import { examplesFrom } from '#helpers/examples.ts'
+import { EXAMPLE_SOURCES } from '#helpers/sources.ts'
+
+interface Props {
+  readonly id: string
+}
+
+const { id } = Astro.props
+const examples = examplesFrom(EXAMPLE_SOURCES, id)
+---
+
+<Tabs syncKey={LANGUAGE_SYNC_KEY}>
+  {
+    examples.map(({ code, label, lang }) => (
+      <TabItem label={label}>
+        <Code code={code} lang={lang} />
+      </TabItem>
+    ))
+  }
+</Tabs>

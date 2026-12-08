@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      port:
+        description: The port whose checks run, as named under ports/; empty runs every job.
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -29,6 +36,7 @@ jobs:
       - run: bash .github/scripts/release-scripts.test.sh
 
   check:
+    if: ${{ !inputs.port }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -51,6 +59,7 @@ jobs:
       - run: node packages/lacre/scripts/smoke.mjs
 
   runtimes:
+    if: ${{ !inputs.port }}
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -71,6 +80,7 @@ jobs:
       - run: bun packages/lacre/scripts/smoke.mjs
 
   python:
+    if: ${{ !inputs.port || inputs.port == 'python' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -108,6 +118,7 @@ jobs:
       - run: uv run --locked pytest
 
   go:
+    if: ${{ !inputs.port || inputs.port == 'go' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -136,6 +147,7 @@ jobs:
       - run: go test -count=1 ./...
 
   dotnet:
+    if: ${{ !inputs.port || inputs.port == 'dotnet' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -176,6 +188,7 @@ jobs:
       - run: dotnet test --no-build
 
   rust:
+    if: ${{ !inputs.port || inputs.port == 'rust' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -215,6 +228,7 @@ jobs:
         run: cargo doc --no-deps --locked
 
   java:
+    if: ${{ !inputs.port || inputs.port == 'java' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -244,6 +258,7 @@ jobs:
       - run: ./mvnw -B verify
 
   php:
+    if: ${{ !inputs.port || inputs.port == 'php' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:

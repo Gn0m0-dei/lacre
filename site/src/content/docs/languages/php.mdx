@@ -1,0 +1,108 @@
+---
+title: PHP
+description: The PHP port of lacre, where its API differs from TypeScript, key stores, strict types and tokens in logs.
+---
+
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The PHP port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/php`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/php): in this repository, not yet published. Its API keeps the names of the TypeScript package in PHP's style, and every guide applies to it.
+
+## Requirements
+
+- PHP 8.3 or later, 64-bit (`PHP_INT_SIZE` 8).
+- The `openssl` extension, for AES-256-GCM. HKDF-SHA256, HMAC-SHA256, the constant-time tag comparison and the random nonces come from PHP itself (`hash_hkdf`, `hash_hmac`, `hash_equals` and `random_bytes`).
+- No Composer runtime dependencies.
+
+## Install
+
+There is no Packagist release yet. Packagist and Composer's `vcs` repositories both need `composer.json` at the root of a repository, and this repository keeps the port in `ports/php`; a read-only split repository with the port at its root comes with the first published release. Until then, clone the repository next to your project's directory and add the port to your project as a path repository:
+
+<LanguageInstall language={Language.Php} />
+
+Composer reads the clone's branch for the version, such as `dev-main`, which `@dev` accepts, and symlinks the port's directory, `ports/php` of the clone, into `vendor/`, so keep the clone where it is. Every public class is in the `Lacre` namespace, as in `use Lacre\Lacre;`.
+
+## API differences from TypeScript
+
+### Names and types
+
+- `Lacre::encode` and `Lacre::decode` take named arguments: `mode`, `value` or `token`, `codec` or `codecs`, `keys` and `purpose`, then `expiresIn` and `pad` for `encode` and `clockTolerance` for `decode`. The built-in codecs are `new IdSetCodec()` and `new BytesCodec()`, and the modes `Mode::Seal` and `Mode::Sign`.
+- `decode` takes the allowed codecs as an array keyed by name and returns a `Decoded` with `value`, `codec`, `keyId` and `expiresAt`. `expiresAt` is a `DateTimeImmutable` at a whole second in UTC, or `null` for a token that never expires, and `decode` accepts the token through the whole of that second.
+- `expiresIn` is an `int` of whole seconds, at least 1. `null`, the default, issues a token that never expires. `clockTolerance` is a whole number of seconds, 0 by default.
+- `pad` is one bucket size in bytes or a list of sizes. Without it there is no padding, and an empty list throws `ValueError`.
+- `StaticKeyring::of(active: 1, keys: [1 => $masterKey])` builds a keyring, and throws `ValueError` when a key is not 32 bytes. Generate every key with `random_bytes(32)`, never from a passphrase or as hex text: a 32-character passphrase or `bin2hex(random_bytes(16))` passes the length check with far less entropy.
+
+`Decoded` is a plain readonly object: `var_dump`, `print_r`, `var_export` and `json_encode` print its `value`, in seal mode the very data the token hides. Never log the decoded result.
+
+### Synchronous only
+
+lacre has no asynchronous API: `Lacre::encode` and `Lacre::decode` return when the token is issued or opened, and a keyring's `resolve` may block, for example on a call to a key service. Each call reads the clock once, before it calls the resolver, so a slow resolver shifts expiry by its latency: `decode` accepts a token that expired while the resolver was working, by at most that latency, and `encode` takes it off the token's life. Bound the resolver's I/O with a timeout.
+
+### Key stores
+
+To read keys from a live store, and revoke a key at once without a redeploy, implement `Keyring`: an `activeKeyId()` method and a `resolve()` method that returns the binary 32-byte master key for a key id, or `null` for a key id the store does not hold, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). Never answer a failed lookup with `null`, and never throw a `LacreException` from a keyring: either way an outage would reach your application as a bad token. If your store's client throws a not-found error for a missing key, map that error to `null`.
+
+An exception that `resolve` throws reaches the caller of `encode` or `decode` unchanged, as the same object, with no previous exception added: keep connection strings, credentials and keys out of its message, and mark the parameters that hold them `#[\SensitiveParameter]`. A keyring that stores an exception and throws it again throws the same instance each time, with the stack trace of the place where it was created.
+
+`StaticKeyring::of` builds a snapshot: it copies every key when it is built, so later changes to the array, or to a variable that one of its elements references, have no effect. It never shows its keys: `var_dump`, `print_r`, `var_export` and an `(array)` cast show only the active key id, `json_encode` gives `{}`, and it cannot be cast to a string, serialized, unserialized or cloned. `==` compares only the active key id, never the keys, so two keyrings with the same active key id and different keys are `==`: compare keyrings with `===`.
+
+### Codecs
+
+Key the allowed codecs by name. `$result->codec` is the key under which the matching codec was allowed, as a string, so codecs given as a list come back named `'0'`, `'1'` and so on. Two allowed codecs may not share an id: `decode` throws `ValueError` when they do, and `TypeError` for an element that is not a `Codec`. An empty array is valid: every token that gets as far as the codec check then throws `UnknownCodecException`.
+
+`IdSetCodec` takes a list only, and rejects any other array with `TypeError`: `array_filter` and `array_unique` keep the keys of the ids they keep, so pass `array_values()` of the result, while `array_flip` and `array_fill_keys` put the ids in the keys, so pass `array_keys()` of the result. `array_values(array_flip($ids))` would seal the positions 0, 1, 2 and so on, a different set, without any error. `BytesCodec` carries any string of bytes unchanged, the empty string included. Any class that implements `Codec`, with an `id`, an `encode` and a `decode`, is a codec, and an id outside 1 to 255 throws `ValueError`.
+
+- An exception that the codec's `encode` throws reaches the caller of `encode`, and no token is issued.
+- The codec's `decode` runs only after the token's tag has verified. When it throws, lacre's `decode` throws a `TamperedException` whose `getPrevious()` is that throwable, the same instance, whatever its class. Log that previous throwable on the server only, and mark the parameters of your codec's `encode` and `decode` `#[\SensitiveParameter]`, as the built-in codecs do.
+
+### Errors
+
+Every failure caused by the token itself throws a subclass of `LacreException`, which extends `RuntimeException`: `TamperedException`, `ExpiredException`, `UnknownKeyException`, `UnknownCodecException`, `VersionException` and `PaddingOverflowException`, with the TypeScript messages. `LacreException` is abstract, and these six final classes are all lacre throws. Catch `LacreException` only, never `Throwable`, `Exception` or `RuntimeException`: a resolver's outage, often a `RuntimeException` or a `PDOException`, would then show as an invalid link.
+
+Everything else means a bug or an outage, not a bad token, and is never a `LacreException`. lacre checks the mode, the purpose, the options, the codecs and the keyring's active key id before it runs the codec, reads the token or calls the resolver. The messages lacre writes start with `lacre:` and name what was wrong:
+
+| Exception           | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TypeError`         | an argument of the wrong type, which PHP rejects itself in a file that declares `strict_types=1`; and, from lacre, a `pad` list with an element that is not an `int`; a codecs array with an element that is not a `Codec`; a key id in `StaticKeyring::of` that is not an `int`, or a key that is not a string; ids for `IdSetCodec` that are not a list of `int`s; a value for `BytesCodec` that is not a string                                                                                                      |
+| `ValueError`        | a purpose that is empty, longer than 255 UTF-8 bytes or not well-formed UTF-8; an `expiresIn` below 1 or past 32-bit time; a negative `clockTolerance`; an empty `pad` list or a size outside 1 to 65,536; a key id outside 0 to 255, from `StaticKeyring::of` or from a keyring's `activeKeyId()`; a master key that is not 32 bytes, from `StaticKeyring::of` or from a resolver; an active key id missing from the keys; a codec id outside 1 to 255; two allowed codecs that share an id; ids outside 0 to 2^53 - 1 |
+| any other exception | thrown by your resolver or by a codec's `encode`, passed through unchanged                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+`StaticKeyring` throws `LogicException` when it is serialized, unserialized or cloned, `random_bytes` throws `Random\RandomException` when the system has no secure random source, and `encode` throws `RuntimeException` in the unlikely case that OpenSSL fails to encrypt. A purpose is compared byte for byte: lacre never normalizes it, so two purposes that look the same but are written with different code points, such as the NFC and NFD forms of one word, are different purposes.
+
+## Strict types
+
+Declare `strict_types=1` in every file that calls lacre, as the examples do. In coercive mode PHP converts the arguments before lacre sees them: `true` becomes `1`, `'16'` becomes `16`, and a float such as `expiresIn: 59.9` or `clockTolerance: 0.5` is truncated to `59` or `0` with only an `E_DEPRECATED` notice. Bucket sizes inside a `pad` list and the ids given to `IdSetCodec` are never converted, in either mode: anything but an `int` there throws `TypeError`.
+
+## Tokens in logs and stack traces
+
+A token is a bearer value: whoever holds a copy can use it until it expires. lacre marks its own parameters that hold a token, a value, a payload or a keyring `#[\SensitiveParameter]`, so a stack trace through lacre shows them as `SensitiveParameterValue` objects. Your own functions' arguments still appear in traces, so:
+
+- set `zend.exception_ignore_args=On` in production, which `php.ini-production` already does, and keep `display_errors` off;
+- mark your own parameters that hold a token, a keyring or a codec's values and payloads `#[\SensitiveParameter]`, as the examples do;
+- never send a stack trace, an exception message from a resolver or a codec, or a file and line number to the client.
+
+Everything under `Lacre\Internal` is not API, even where it is public: `Envelope` takes a nonce source and the current time for the vector tests, and only its `@internal` tag marks it. Call `Lacre::encode` and `Lacre::decode`, which draw every nonce from `random_bytes()` and read the system clock.
+
+## Running the tests
+
+From `ports/php`, with PHP 8.3 or later and Composer, install the development tools, check `composer.json` and `composer.lock`, check the formatting, run PHPStan at its strictest level and run the tests, which read the shared vectors from `../../spec/vectors/v1.json` and run every documented example:
+
+```sh
+composer install
+composer validate --strict
+vendor/bin/php-cs-fixer check --diff
+vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+vendor/bin/phpunit
+```
+
+Without PHP on the machine, run the same commands in the official images, with the whole repository mounted so that the tests can read the vectors:
+
+```sh
+docker run --rm -v "$PWD/../..":/repo -w /repo/ports/php composer:2.11.3 composer install
+docker run --rm -v "$PWD/../..":/repo -w /repo/ports/php composer:2.11.3 composer validate --strict
+docker run --rm -v "$PWD/../..":/repo -w /repo/ports/php php:8.3-cli vendor/bin/php-cs-fixer check --diff
+docker run --rm -v "$PWD/../..":/repo -w /repo/ports/php php:8.3-cli vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+docker run --rm -v "$PWD/../..":/repo -w /repo/ports/php php:8.3-cli vendor/bin/phpunit
+```
+
+PHP-CS-Fixer prints a warning that it found no PHP version requirement in `composer.json`; the warning comes from the `php-64bit` requirement and does not affect the check. CI runs these commands on PHP 8.3 and 8.5, and PHP-CS-Fixer on 8.5 only.

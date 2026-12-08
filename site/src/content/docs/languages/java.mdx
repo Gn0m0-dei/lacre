@@ -1,0 +1,94 @@
+---
+title: Java
+description: The Java port of lacre, where its API differs from TypeScript, async calls, cancellation and key stores.
+---
+
+import LanguageExample from '#components/LanguageExample.astro'
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The Java port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/java`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/java): in this repository, not yet published. Its API keeps the names of the TypeScript package in Java's style, and every guide applies to it.
+
+## Requirements
+
+- Java 17 or later. The library is one module, `io.github.gn0m0_dei.lacre`, and works on the class path too.
+- One dependency, [Bouncy Castle](https://www.bouncycastle.org/) `bcprov-jdk18on` 1.87, which provides HKDF-SHA256 only. Everything else comes from the JDK: HMAC-SHA256 and AES-256-GCM from the standard JCA providers, and every 12-byte nonce from `SecureRandom`. In sign mode, `MessageDigest.isEqual` compares the 16-byte HMAC tag in constant time; in seal mode, the JCA's AES-GCM `Cipher` checks the GCM tag.
+
+## Install
+
+There is no Maven Central release yet: nothing is published there. Build the port from the repository, install it into your local Maven repository, and depend on it:
+
+<LanguageInstall language={Language.Java} />
+
+`./mvnw -B install` installs into `~/.m2/repository`, because the port's `.mvn/settings.xml` replaces your own settings for this build. If your own `settings.xml` sets another `localRepository`, pass `-Dmaven.repo.local=<that path>` to the install.
+
+In a modular application, add `requires io.github.gn0m0_dei.lacre;` to your `module-info.java`. Every public type is in the package `io.github.gn0m0_dei.lacre`, and the examples use them without the package name. The jar's manifest seals that package, so on the class path no other jar can declare classes in it. Code on the class path can still reach its package-private members through reflection with `setAccessible`.
+
+## API differences from TypeScript
+
+### Names and types
+
+- `Lacre.encode` and `Lacre.decode` take the value or the token, the codec or the allowed codecs, the mode, the keys and the purpose as arguments. `encode` takes an optional `EncodeOptions` last, and `decode` an optional clock tolerance. The built-in codecs are `Lacre.ID_SET` and `Lacre.BYTES`, and the modes `Mode.SEAL` and `Mode.SIGN`.
+- `EncodeOptions.defaults()` issues a token that never expires and is not padded; each `with` method returns new options. `withExpiresIn` takes a `Duration` of whole seconds, at least 1, and `withPad` one or more bucket sizes in bytes.
+- `decode` takes the allowed codecs as a `Map` and returns a `Decoded` record with `value()`, `codec()`, `keyId()` and `expiresAt()`. `expiresAt()` is an `Optional<Instant>` at a whole second, empty for a token that never expires, and `decode` accepts the token through the whole of that second. The clock tolerance is the `Duration` that the six-argument `decode` takes, a whole number of seconds from 0; the five-argument `decode` uses 0.
+- `StaticKeyring.of(active, keys)` builds a keyring from a map of key ids and keys, and throws `IllegalArgumentException` when a key is not 32 bytes. Load keys so that no exception of the JDK echoes them: `Base64.getUrlDecoder()` reports text that is not base64url with a message that names the offending character, and that character is part of your key.
+
+`Decoded` is a record, and its `toString()` prints its value: in seal mode, the very data the token hides. Never log a `Decoded`.
+
+### Async and cancellation
+
+`encodeAsync` and `decodeAsync` take the same arguments as `encode` and `decode`, but an `AsyncKeyring`, and issue the same tokens. They return a `CompletableFuture` and never throw: every failure, an argument error included, completes the future exceptionally. `StaticKeyring` implements both `Keyring` and `AsyncKeyring`:
+
+<LanguageExample id="java-async" language={Language.Java} />
+
+`favorites` completes with `[5, 12, 87]`, and `favoritesLater` answers a token error with an empty `Optional`. Keep in mind:
+
+- The failure reaches the future as it is: lacre's own exceptions as the synchronous forms throw them, and a resolver failure exactly as the resolver's stage completed with it. A resolver that builds its stage with `supplyAsync`, or as a dependent stage such as `thenApply`, delivers the JDK's `CompletionException` around its failure, and lacre passes that on as it is.
+- Only `join()` and `get()` wrap the failure. `join()` throws a `CompletionException` whose cause is the failure, or the failure itself when it is a `CompletionException`. `get()` throws an `ExecutionException` whose cause is the failure, or the cause of a failure that is a `CompletionException`. For a cancelled future both throw a `CancellationException`: on JDK 17 the future's own, and on JDK 25 a new one whose cause is the future's own. A `catch (UnknownKeyException e)` around either never matches. Read failures with `handle`, `exceptionally` or `whenComplete` attached to the future that lacre returns, which receive the exception itself; a stage you chain in between, such as `thenApply`, wraps it in `CompletionException` first.
+- Neither method blocks, and neither has an executor of its own. The argument checks run on your thread, and so does the codec of `encodeAsync`, before the resolver is called. When the resolver's stage is already complete, as a `StaticKeyring`'s is, the whole call runs on your thread before it returns. Otherwise the rest of the work, the codec of `decodeAsync` included, and your dependent stages run on the thread that completes the resolver's stage. A dependent that blocks on that thread, such as one that joins a future the same thread must complete, deadlocks.
+- Both methods read the clock when they are called, before the key is resolved. `decodeAsync` therefore accepts a token that expired while the resolver's stage was pending, by at most the resolver's latency, and `encodeAsync` takes that latency off the token's life.
+- lacre sets no timeout. A stage that never completes leaves the returned future pending, holding what the call prepared, for `encodeAsync` the encoded value, which in seal mode is the plaintext. Bound your resolver with `orTimeout` on its stage: it fails the stage, so a lookup that takes too long reaches the caller as a failure, never as an unknown key.
+- Cancelling the returned future with `cancel()` does not reach the resolver, whose lookup goes on; the key that arrives later is ignored, and the future stays cancelled.
+
+### Key stores
+
+To read keys from a live store, implement `Keyring`, an `activeKeyId` method and a `resolve` method that returns an `Optional<byte[]>`, or `AsyncKeyring`, whose `resolveAsync` returns a `CompletionStage<Optional<byte[]>>`, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). A class may implement both. Complete with `Optional.empty()` for an id you do not hold, which makes encode and decode throw `UnknownKeyException`, and fail only for a real fault, such as a store you cannot reach or a lookup that was cancelled or timed out: lacre passes that failure on unchanged. Never answer a failed lookup with `Optional.empty()`, and never return `null` or complete with `null`, which lacre reports as a `NullPointerException`.
+
+When your store's client hands out a future that other callers share, chain `copy()` before `orTimeout`, so that the timeout fails only your copy and leaves the client's own future intact. The copy is a dependent stage: when the store's future fails, the copy holds that failure wrapped in the JDK's `CompletionException`, and lacre passes the wrapper on as it is.
+
+`StaticKeyring.of` builds a snapshot: it copies every key when it is built, so later changes to the map or to the key arrays have no effect. It never shows its keys: its `toString()` is `StaticKeyring[activeKeyId=1]`, two keyrings are equal only when they are the same object, and it is neither serializable nor cloneable. Its keys sit in a `transient` field, which reflection-based serializers such as Gson skip by default; never configure a serializer to include transient fields.
+
+### Codecs
+
+The map of allowed codecs only needs a common supertype of their decoded values: `Map.of("favorites", Lacre.ID_SET, "legacy", Lacre.BYTES)` gives a `Decoded<Object>`, which you read with `instanceof`, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. Codecs of your own that decode to the members of one sealed interface give a `Decoded` of that interface, which needs no cast. An empty map is valid: every token that gets as far as the codec check then throws `UnknownCodecException`.
+
+`Lacre.ID_SET` takes a collection of ids: `encode` sorts them and drops duplicates, and `decode` returns them ascending in an unmodifiable `List<Long>`. Any implementation of `Codec<I, O>`, with an `id`, an `encode` and a `decode`, is a codec, and an id outside 1 to 255 throws `IllegalArgumentException`.
+
+- An exception that the codec's `encode` throws reaches the caller of `encode`, and no token is issued.
+- The codec's `decode` runs only after the token's tag has verified. When it throws, lacre's `decode` throws a `TamperedException` whose cause is that exception, the same instance. A JVM `Error` thrown by a codec, such as `OutOfMemoryError`, is not wrapped: it reaches the caller unchanged.
+
+### Errors
+
+Every failure caused by the token itself throws a subclass of `LacreException`, an unchecked exception: `TamperedException`, `ExpiredException`, `UnknownKeyException`, `UnknownCodecException`, `VersionException` and `PaddingOverflowException`, with the TypeScript messages. `LacreException` is sealed: these six classes are all there is.
+
+Everything else means a bug or an outage, not a bad token, and is never a `LacreException`. lacre checks the mode, the purpose, the options, the codecs and the keyring before it runs the codec, reads the token or calls the resolver. Neither exception has a cause, and each message names what was wrong:
+
+| Exception                  | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NullPointerException`     | a `null` argument: the token, codec, mode, keyring, purpose, options or clock tolerance; a `null` codecs map, or a `null` name or codec in it; a `null` id collection or id for `ID_SET`, or a `null` array for `BYTES`; a `null` lifetime or bucket array in `EncodeOptions`; a `null` map, key id or key in `StaticKeyring.of`; a codec whose `encode` returns `null`; a resolver that returns `null`, or a `resolveAsync` that returns a `null` stage or completes with `null`                                                                                                                              |
+| `IllegalArgumentException` | a purpose that is empty, longer than 255 UTF-8 bytes or not well-formed Unicode, such as a lone surrogate; a lifetime below 1 second, not a whole number of seconds or past 32-bit time; a negative clock tolerance or one that is not a whole number of seconds; no bucket size, or a size outside 1 to 65,536; a key id outside 0 to 255; a master key that is not 32 bytes, from `StaticKeyring.of` or from a resolver; an active key id missing from the keys; two entries of the key map that share a key id; a codec id outside 1 to 255; two allowed codecs that share an id; ids outside 0 to 2^53 - 1 |
+| any other exception        | thrown by your resolver or by a codec's `encode`, passed through unchanged, as is any JVM `Error`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+A purpose is used as is: lacre never normalizes it, so two purposes that look the same but are written with different code points are different purposes.
+
+## Running the tests
+
+The port builds with the Maven Wrapper and needs nothing installed but a JDK, 17 or later. From `ports/java`, compile with all lint warnings as errors, check the formatting and run the tests, which read the shared vectors from `../../spec/vectors/v1.json` and run every documented example:
+
+```sh
+./mvnw -B verify
+```
+
+The first run downloads Maven 3.10.2 and checks its SHA-256 before it uses it. `.mvn/maven.config` makes every download from Maven Central fail on a checksum mismatch and points Maven at `.mvn/settings.xml`, whose only setting mirrors every repository to Central, so a build never reads your own `~/.m2/settings.xml`. The Maven Enforcer rejects a plugin or dependency without a fixed version. The formatter, google-java-format through Spotless, runs only on JDK 21 and later; JDK 17 builds and tests without it. On JDK 25, Spotless prints warnings about `sun.misc.Unsafe` methods, which do not affect the build.
+
+CI runs `./mvnw -B verify` on Temurin 17 and 25.

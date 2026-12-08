@@ -28,16 +28,22 @@ const codeLanguagesOf = (page: URL) =>
 
 const exampleLanguages = Object.values(Language).map((language) => LANGUAGES[language].lang)
 
-const installFormats = Object.values(Language).flatMap((language) =>
-  INSTALL[language].map(({ format }) => format),
-)
+const installFormatsOf = (language: Language) => INSTALL[language].map(({ format }) => format)
+
+const installFormats = Object.values(Language).flatMap((language) => installFormatsOf(language))
 
 const PLAIN_TEXT = 'text'
+
+const SHELL = 'sh'
 
 const examplesTimes = (count: number) =>
   Array.from({ length: count }, () => exampleLanguages).flat()
 
-const SHELL = 'sh'
+const languagePage = (language: Language) => [
+  ...installFormatsOf(language),
+  LANGUAGES[language].lang,
+  SHELL,
+]
 
 const pageCodeLanguages = new Map([
   ['guides/sign-or-seal/', []],
@@ -52,6 +58,13 @@ const pageCodeLanguages = new Map([
   ['concepts/threat-model/', []],
   ['concepts/limits/', []],
   ['concepts/compared-with/', []],
+  ['languages/typescript/', [...installFormatsOf(Language.TypeScript), SHELL]],
+  ['languages/python/', languagePage(Language.Python)],
+  ['languages/go/', languagePage(Language.Go)],
+  ['languages/dotnet/', languagePage(Language.DotNet)],
+  ['languages/rust/', languagePage(Language.Rust)],
+  ['languages/java/', languagePage(Language.Java)],
+  ['languages/php/', [...installFormatsOf(Language.Php), SHELL, SHELL]],
 ])
 
 describe('the built site', () => {

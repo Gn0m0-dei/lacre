@@ -1,0 +1,123 @@
+---
+title: Rust
+description: The Rust port of lacre, where its API differs from TypeScript, async calls, key stores, panics and key memory.
+---
+
+import LanguageExample from '#components/LanguageExample.astro'
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The Rust port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/rust`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/rust): in this repository, not yet published. Its API keeps the names of the TypeScript package in Rust's style, and every guide applies to it.
+
+## Requirements
+
+- Rust 1.88 or later. The crate uses edition 2024.
+- Five dependencies, all from [RustCrypto](https://github.com/RustCrypto) except `base64`:
+  - [`hkdf`](https://crates.io/crates/hkdf) derives the subkey for each mode and purpose with HKDF-SHA256;
+  - [`hmac`](https://crates.io/crates/hmac) computes HMAC-SHA256 in sign mode and compares the 16-byte truncated tag in constant time;
+  - [`sha2`](https://crates.io/crates/sha2) provides SHA-256 to both;
+  - [`aes-gcm`](https://crates.io/crates/aes-gcm) encrypts and authenticates in seal mode with AES-256-GCM, and its `getrandom` feature draws every 12-byte nonce from the operating system's secure random source;
+  - [`base64`](https://crates.io/crates/base64) encodes and decodes unpadded base64url with its strict engine; lacre adds its own alphabet, length and re-encoding checks, so that every token has exactly one text form.
+
+lacre ships no async runtime and depends on no `serde` and no `zeroize`.
+
+## Install
+
+There is no crates.io release yet, and Cargo cannot take the port as a git dependency: this repository's git objects use SHA-256 hashes, which neither Cargo's built-in git nor its `net.git-fetch-with-cli` mode can fetch. Clone the repository and depend on the port by its path:
+
+<LanguageInstall language={Language.Rust} />
+
+`base64` is only for the [quick start](/lacre/getting-started/quick-start/), which reads the master key from base64url text. Every public item is at the crate root, as in `use lacre::{Mode, encode}`.
+
+## API differences from TypeScript
+
+### Names and types
+
+- `encode` and `decode` take the mode, the keys and a `Purpose` as arguments, and the rest in an `EncodeOptions` or `DecodeOptions` struct: `expires_in`, `clock_tolerance` and `pad`. They return a `Result` instead of throwing. The built-in codecs are `ID_SET` and `BYTES`, and the modes `Mode::Seal` and `Mode::Sign`.
+- `Purpose::new` checks a purpose once, and `IdSet::new` a set of ids, so the types carry checked values. `decode` takes the allowed codecs as a slice of `AllowedCodec` and returns a `Decoded` with `value`, `codec`, `key_id` and `expires_at`. `expires_at` is a `SystemTime` at a whole second, or `None` for a token that never expires, and `decode` accepts the token through the whole of that second.
+- `expires_in` is a `u32` of whole seconds, at least 1. `None`, the default, issues a token that never expires, and `Some(0)` returns `Error::Argument(ArgumentError::ExpiresIn)`. `clock_tolerance` is a `u32` of whole seconds, 0 by default.
+- `pad` takes a `Padding`, built from bucket sizes in bytes. `None`, the default, means no padding. `Padding::new` returns `ArgumentError::Pad` for an empty list or a size outside 1 to 65,536.
+- `StaticKeyring::new(active, keys)` builds a keyring from a map of key ids and `MasterKey` values. `MasterKey::try_from` returns `ArgumentError::MasterKeyLength` when the bytes are not 32.
+
+`Decoded` derives `Debug`, which prints its `value`: in seal mode, the very data the token hides. Never log a `Decoded`, or anything that formats it with `{:?}`.
+
+### Async
+
+`encode_async` and `decode_async` take the same arguments as `encode` and `decode`, issue the same tokens and return the same errors; the only difference is that they await the key from an `AsyncResolve` keyring. `StaticKeyring` serves both forms. lacre ships no async runtime and needs none: drive the futures with your application's runtime.
+
+<LanguageExample id="rust-async" language={Language.Rust} />
+
+Keep in mind:
+
+- The futures are lazy: nothing happens until they are polled, not even the checks of the options and the codecs. Every error of the call, an argument error included, comes out of the future.
+- Each future reads the clock once, on its first poll, before it awaits the resolver.
+- Dropping a future before it completes cancels the call and leaves nothing behind: the resolver's future, if it has started, is dropped with it, no nonce is drawn and no token is issued. Your resolver's future must therefore be safe to drop at any `.await`.
+- lacre sets no timeout. Put your runtime's timeout around the call, which cancels it as above, or inside your resolver, around the key store's lookup. A resolver whose lookup times out returns that as its own error, which reaches the caller as `Error::Resolver`; never answer a timeout with `Ok(None)`.
+- The future of `encode_async` is `Send` when the value, the codec and the keyring are `Sync`, and the future of `decode_async` when the keyring is `Sync`, so it can move across the threads of a work-stealing runtime.
+- Polling a future again after it has completed panics, as for any `async fn`.
+
+### Key stores
+
+To read keys from a live store, implement `Resolve`, an `active_key_id` method and a `resolve` method, or, for a store that performs I/O, `AsyncResolve`, whose `resolve` may be an `async fn`, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). The resolver returns the master key, or `Ok(None)` for an unknown or revoked key id, which makes encode and decode return `Error::Token(TokenError::UnknownKey)`. Its error type is any `std::error::Error + Send + Sync + 'static`.
+
+When your store's client fails with a not-found error for a key id it does not hold, return `Ok(None)`. When the store cannot be reached, return an error: lacre returns it unchanged, as `Error::Resolver`, so an outage is never reported as an unknown key. Never answer a failed, cancelled or timed-out lookup with `Ok(None)`: lacre would then return `TokenError::UnknownKey`, a token error, for an outage.
+
+`StaticKeyring` is a snapshot: it owns the `MasterKey` values it is built from, and `MasterKey::from` and `MasterKey::try_from` copy the bytes, so later changes to your buffers have no effect. A `StaticKeyring` never prints or exposes its keys: its `Debug` shows only the active key id, and it has no `Clone` and no equality. A `MasterKey` has no `Clone`, no equality and no way to read its bytes back, and its `Debug` prints `MasterKey { .. }`.
+
+### Codecs
+
+Each `AllowedCodec` holds one codec's decode, and `AllowedCodec::map` lifts its value into a type of yours, so codecs with different value types can share one call: map each into a variant of one enum, and match on the variant, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. lacre does not check that the names are unique: two entries may share a name, so tell codecs apart by the variant that `map` chose, not by `result.codec`. An empty slice of codecs is valid: every token that gets as far as the codec check then returns `Error::Token(TokenError::UnknownCodec)`.
+
+Any type that implements `Codec`, with its `Value`, its `Error`, an `id`, an `encode` and a `decode`, serves `encode` and `encode_async`; `decode` and `decode_async` take it through `AllowedCodec::new`, which also needs it to be `Sync`. A codec id of `0x00` returns `Error::Argument(ArgumentError::CodecId)`.
+
+- `Codec::encode` cannot fail. A value that needs checks makes them when it is built, as `IdSet::new` returns `ArgumentError::IdsOutOfRange` for an id above 2^53 - 1.
+- The codec's `decode` runs only after the token's tag has verified. When it returns an error, lacre's `decode` returns `Error::Token(TokenError::Tampered(Some(cause)))`, with the same message as every other tampered token, whose `cause`, also its `source()`, is the codec's error, boxed unchanged: `cause.downcast_ref` gives it back.
+- Keep the payload out of the codec's error. The `Debug` of a tampered error prints the cause's `Debug`, and an error that keeps the bytes it failed on, as the standard library's `FromUtf8Error` does, prints a sealed token's plaintext.
+
+### Errors
+
+Every encode and decode returns `lacre::Error<E>`, where `E` is the keyring's own error type: `Error::Token` for a token that lacre refuses, `Error::Argument` for an argument it does not accept, and `Error::Resolver` for the resolver's own failure. `Error` displays the message of the value it holds, and its `source()` is that value's source.
+
+Every failure caused by the token itself is an `Error::Token` holding a `TokenError`: `Tampered`, `Expired`, `UnknownKey`, `UnknownCodec`, `Version` and `PaddingOverflow`, with the TypeScript messages. `Tampered(None)` is every tampered token but the one a codec could not read, `Tampered(Some(cause))`. Log the `Display` of a token error, never its `Debug`, which prints that cause's `Debug`.
+
+A wrong type does not compile, and the types rule out several argument errors of the other ports: the mode is a `Mode`, key ids and codec ids are `u8`, `clock_tolerance` is a `u32`, a purpose is UTF-8 text, and a resolver hands back a `MasterKey`, which always holds 32 bytes. The other argument errors are an `ArgumentError`, returned by the constructor that rejects the value, or by encode and decode as `Error::Argument`, before they read the token or call the resolver:
+
+| Variant                            | Returned for                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ArgumentError::Purpose`           | `Purpose::new` with an empty text, or one longer than 255 UTF-8 bytes                              |
+| `ArgumentError::ExpiresIn`         | encode with an `expires_in` of `Some(0)`, or with a lifetime whose expiry is past 32-bit Unix time |
+| `ArgumentError::Pad`               | `Padding::new` with no size, or with a size outside 1 to 65,536                                    |
+| `ArgumentError::CodecId`           | encode with a codec whose id is 0, or decode with an allowed codec whose id is 0                   |
+| `ArgumentError::DuplicateCodecIds` | decode with two allowed codecs that share an id                                                    |
+| `ArgumentError::MasterKeyLength`   | `MasterKey::try_from` with a slice that is not 32 bytes                                            |
+| `ArgumentError::ActiveKeyMissing`  | `StaticKeyring::new` with an active key id that is not among its keys                              |
+| `ArgumentError::IdsOutOfRange`     | `IdSet::new` with an id above 2^53 - 1                                                             |
+
+`ArgumentError` is `#[non_exhaustive]`, so a `match` on it needs a wildcard arm; `TokenError` is exhaustive, because format v1 fixes its six kinds. `Error::Resolver` holds your resolver's error exactly as it returned it.
+
+## Panics
+
+lacre panics, instead of returning an error or falling back to another value, in three cases that a correct deployment never meets:
+
+- encode in seal mode, when the operating system's secure random source fails to draw the nonce. Go's `crypto/rand` crashes the program in the same case since Go 1.24; lacre panics instead, which unwinds;
+- encode and decode, when the system clock reads before 1970;
+- encode in seal mode, when AES-256-GCM refuses a payload above 2^36 - 32 bytes, about 64 GiB, which only an unpadded payload can reach.
+
+None of them is a token or argument error, and a fallback nonce or clock would weaken the tokens. lacre never catches a panic: one in your resolver or codec unwinds through it unchanged.
+
+## Key memory
+
+lacre does not wipe key bytes from memory: a `MasterKey`, a `StaticKeyring` and the subkeys lacre derives are not zeroed when they are dropped, and lacre does not depend on `zeroize`. A move of a `[u8; 32]` copies its bytes anyway, and the buffers your application reads keys into, such as the decoded `Vec<u8>` of the quick start, are yours to handle. The TypeScript and Python packages cannot wipe keys either. The upgrade path is to enable the `zeroize` features of `hmac`, `sha2` and `aes-gcm`, and to hold `MasterKey` and the subkeys in `zeroize::Zeroizing`.
+
+## Running the tests
+
+From `ports/rust`, with Rust 1.88 or later and its `clippy` and `rustfmt` components, check the formatting, run Clippy with warnings as errors, run the tests, which read the shared vectors from `../../spec/vectors/v1.json` and run every documented example, and build the docs with warnings as errors:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked
+```
+
+`--locked` makes Cargo fail, instead of rewriting it, when `Cargo.lock` no longer matches `Cargo.toml`. CI first checks that the committed `Cargo.lock` is current with `cargo fetch --locked`, then runs these commands on Rust 1.88.0 with the committed lock, and on the latest stable Rust after `cargo update` has moved every dependency to its newest version, whatever minimum Rust version it declares. To run the latest-dependencies job yourself, copy `Cargo.lock` aside, run `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=allow cargo update`, then the four commands on the latest stable Rust, as CI does, and put the committed `Cargo.lock` back.

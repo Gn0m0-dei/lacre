@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import starlight from '@astrojs/starlight'
 import { defineConfig } from 'astro/config'
+import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -34,6 +35,10 @@ export default defineConfig({
             'concepts/limits',
             'concepts/compared-with',
           ],
+        },
+        {
+          label: 'Languages',
+          items: Object.values(Language).map((language) => `languages/${language}`),
         },
       ],
       social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],

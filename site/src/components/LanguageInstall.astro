@@ -1,0 +1,13 @@
+---
+import { Code } from '@astrojs/starlight/components'
+import { INSTALL } from '#config/install.ts'
+import type { Language } from '#config/languages.model.ts'
+
+interface Props {
+  readonly language: Language
+}
+
+const { language } = Astro.props
+---
+
+{INSTALL[language].map(({ code, format }) => <Code code={code} lang={format} />)}

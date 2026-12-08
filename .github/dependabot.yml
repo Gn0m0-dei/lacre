@@ -19,6 +19,13 @@ updates:
       default-days: 7
     commit-message:
       prefix: build(deps)
+    groups:
+      site:
+        patterns:
+          - astro
+          - '@astrojs/*'
+          - 'starlight-*'
+          - '@fontsource-variable/*'
   - package-ecosystem: uv
     directory: /ports/python
     schedule:

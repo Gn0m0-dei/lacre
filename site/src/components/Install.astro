@@ -1,0 +1,18 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
+import { INSTALL } from '#config/install.ts'
+import { LANGUAGE_SYNC_KEY, LANGUAGES } from '#config/languages.ts'
+import { Language } from '#config/languages.model.ts'
+---
+
+<Tabs syncKey={LANGUAGE_SYNC_KEY}>
+  {
+    Object.values(Language).map((language) => (
+      <TabItem label={LANGUAGES[language].label}>
+        {INSTALL[language].map(({ code, format }) => (
+          <Code code={code} lang={format} />
+        ))}
+      </TabItem>
+    ))
+  }
+</Tabs>

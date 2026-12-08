@@ -4,4 +4,55 @@ description: Tamper-proof, compact links with no database.
 template: splash
 hero:
   tagline: Tamper-proof, compact links with no database.
+  actions:
+    - text: Get started
+      link: /lacre/getting-started/quick-start/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/Gn0m0-dei/lacre
+      icon: external
+      variant: minimal
 ---
+
+import { Card, CardGrid } from '@astrojs/starlight/components'
+import Example from '#components/Example.astro'
+import Install from '#components/Install.astro'
+
+lacre turns small values, above all sets of ids, into short, URL-safe tokens that travel in a link and must come back unchanged, with nothing stored on the server. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
+
+{/* how-it-works.svg comes here in task 4.1 */}
+
+## Why lacre
+
+<CardGrid>
+  <Card title="No database">
+    The value travels in the link, so nothing is stored on the server: no row to look up when the
+    link comes back, and none to clean up once it expires.
+  </Card>
+  <Card title="Tamper-proof">
+    A token fails when any byte of it changes, and opens only with the keys, the mode and the
+    purpose it was issued with. A sealed token also hides its value.
+  </Card>
+  <Card title="Compact">
+    The header takes 3 bytes, 7 with an expiry, and the `idSet` codec packs sorted ids as varint
+    gaps: 50 ids out of 100,000 make a signed token of 155 characters.
+  </Card>
+  <Card title="Seven languages, one format">
+    TypeScript, Python, Go, .NET, Rust, Java and PHP issue and open the same tokens, byte for byte,
+    and the tests of each one run the shared test vectors.
+  </Card>
+</CardGrid>
+
+## Quick start
+
+Load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+
+<Example id="quick-start" />
+
+The [quick start](/lacre/getting-started/quick-start/) shows how to generate the key.
+
+## Install
+
+<Install />
+
+Status: pre-release. The format and the API are not published yet: [Install](/lacre/getting-started/install/) says where each language installs from.

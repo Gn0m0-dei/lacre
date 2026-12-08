@@ -1,0 +1,20 @@
+---
+title: Quick start
+description: Generate a master key, then seal a set of ids into a token and open it again.
+---
+
+import Example from '#components/Example.astro'
+
+Generate a 32-byte master key once, as base64url text, and store it in your secret manager, never in the repository or the client:
+
+<Example id="generate-key" />
+
+Every language stores the key the same way, so services in different languages can share one key. Draw every key from a secure random source, as these examples do, never from a passphrase or as hex text: a 32-character passphrase, or the 32 hex digits of 16 random bytes, passes the length check with far less entropy.
+
+At startup, load the stored key, here from a `LACRE_MASTER_KEY` environment variable that your secret manager fills, and build a keyring with it. A missing key, or one that does not decode to exactly 32 bytes, fails at startup. A typo that stays inside the base64url alphabet still decodes to 32 bytes, a different key: the application starts, but its tokens fail on every instance that holds the right key. Then seal a set of favorite ids into a token and decode it when it comes back:
+
+<Example id="quick-start" />
+
+The result holds the ids, `[5, 12, 87]`, the name of the codec that read them, `favorites`, and the id of the key the token was issued under, `1`. The token is URL-safe text that only your keys can open, and it is bound to its mode and purpose: decoding it with another mode or purpose fails.
+
+A valid token only proves that your application issued it. Before using the ids, still check that they exist and that the current user may see them.

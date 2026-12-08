@@ -6,6 +6,7 @@ export enum ReadmeProblem {
   BrokenSiteLink = 'broken site link',
   ChangedExample = 'changed example',
   ChangedInstallLine = 'changed install line',
+  RelativeLink = 'relative link',
   UnknownExample = 'unknown example',
   UnmarkedCode = 'unmarked code',
 }

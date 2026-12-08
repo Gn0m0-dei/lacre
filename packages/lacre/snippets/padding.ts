@@ -1,7 +1,7 @@
 // #region padding
-import { encode, idSet, Mode } from 'lacre'
+import { encode, idSet, Mode } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 
 export const padding = async (keys: Keyring) => {
   // #region padding

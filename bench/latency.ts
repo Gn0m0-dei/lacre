@@ -1,4 +1,4 @@
-import { decode, encode, idSet, Mode } from 'lacre'
+import { decode, encode, idSet, Mode } from '@gn0m0-dei/lacre'
 import { BENCH } from './bench.config.js'
 import type { TableColumn } from './bench.model.js'
 import { demoKeys, demoMasterKey } from './keys.utils.js'

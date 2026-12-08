@@ -1,7 +1,7 @@
 // #region codec
-import { type Codec, decode, encode, Mode } from 'lacre'
+import { type Codec, decode, encode, Mode } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 
 // #region codec
 export enum SortDirection {

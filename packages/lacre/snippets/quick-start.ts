@@ -1,6 +1,6 @@
 // #region quick-start
 import { Buffer } from 'node:buffer'
-import { decode, encode, idSet, keyring, Mode } from 'lacre'
+import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
 // #endregion
 
 export const quickStart = async () => {

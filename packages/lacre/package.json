@@ -1,5 +1,5 @@
 {
-  "name": "lacre",
+  "name": "@gn0m0-dei/lacre",
   "version": "0.1.0",
   "description": "Tamper-proof, compact links with no database: sign or seal small payloads such as id sets into URL-safe tokens with HMAC-SHA256 or AES-256-GCM.",
   "keywords": [
@@ -39,7 +39,7 @@
     "smoke": "node scripts/smoke.mjs",
     "test": "vp test run --coverage",
     "vectors": "vpx ./scripts/generate-vectors.ts",
-    "prepack": "node -e \"['README.md', 'LICENSE'].forEach((file) => require('node:fs').copyFileSync('../../' + file, file))\""
+    "prepack": "vp pack && node -e \"['README.md', 'LICENSE'].forEach((file) => require('node:fs').copyFileSync('../../' + file, file))\""
   },
   "devDependencies": {
     "@types/node": "26.6.11",

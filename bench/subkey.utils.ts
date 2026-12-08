@@ -1,4 +1,4 @@
-import { Mode } from 'lacre'
+import { Mode } from '@gn0m0-dei/lacre'
 import { LATENCY } from './latency.config.js'
 import type { SubkeyImporters } from './latency.model.js'
 

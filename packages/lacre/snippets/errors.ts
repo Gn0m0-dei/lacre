@@ -1,7 +1,7 @@
 // #region errors
-import { decode, idSet, LacreError, Mode } from 'lacre'
+import { decode, idSet, LacreError, Mode } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 
 export const errors = (keys: Keyring) => {
   // #region errors

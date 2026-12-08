@@ -1,0 +1,142 @@
+---
+import { LinkButton } from '@astrojs/starlight/components'
+import { Image } from 'astro:assets'
+import seal from '#assets/seal.svg'
+import { HERO } from '#config/home.ts'
+import { LANGUAGES } from '#config/languages.ts'
+import { Language } from '#config/languages.model.ts'
+import { SITE } from '#config/site.ts'
+
+const { data } = Astro.locals.starlightRoute.entry
+const languagePage = (language: Language) => `${SITE.base}/languages/${language}/`
+---
+
+{
+  data.hero && (
+    <div class="hero">
+      <Image src={seal} alt="" class="seal" loading="eager" />
+      <div class="copy">
+        <h1 id={HERO.pageTitleId} data-page-title>
+          {data.title}
+        </h1>
+        <p class="tagline">{data.hero.tagline}</p>
+        <p class="primitives">{HERO.primitives}</p>
+      </div>
+      <p class="link">
+        <span class="prefix">{HERO.link.prefix}</span>
+        <span class="token">{HERO.link.token}</span>
+      </p>
+      <nav class="languages" aria-label="Languages">
+        {Object.values(Language).map((language) => (
+          <a class="hero-language" href={languagePage(language)}>
+            {LANGUAGES[language].label}
+          </a>
+        ))}
+      </nav>
+      <div class="actions">
+        {data.hero.actions.map(({ attrs, icon, link, text, variant }) => (
+          <LinkButton href={link} variant={variant} icon={icon?.name} {...attrs}>
+            {text}
+          </LinkButton>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 1.5rem clamp(1.25rem, 4vw, 3rem);
+    padding-block: clamp(2rem, calc(1rem + 8vmin), 6rem) 1rem;
+  }
+
+  .seal {
+    width: clamp(5.5rem, calc(3rem + 10vw), 11rem);
+    height: auto;
+  }
+
+  .copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  h1 {
+    font-size: clamp(var(--sl-text-4xl), calc(1rem + 7vw), 7rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--sl-color-white);
+  }
+
+  .tagline {
+    font-family: 'Space Grotesk Variable', var(--__sl-font);
+    font-size: clamp(var(--sl-text-lg), calc(0.75rem + 1.5vw), var(--sl-text-3xl));
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--sl-color-gray-2);
+  }
+
+  .primitives {
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-sm);
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+  }
+
+  .link,
+  .languages,
+  .actions {
+    grid-column: 1 / -1;
+  }
+
+  .link {
+    margin: 0;
+    padding: 1rem 1.5rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.75rem;
+    background-color: var(--sl-color-gray-6);
+    font-family: var(--__sl-font-mono);
+    font-size: clamp(var(--sl-text-sm), calc(0.5rem + 0.8vw), var(--sl-text-xl));
+    overflow-wrap: anywhere;
+  }
+
+  .prefix {
+    color: var(--sl-color-gray-3);
+  }
+
+  .token {
+    color: var(--sl-color-white);
+  }
+
+  .languages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .hero-language {
+    padding: 0.35rem 0.95rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 999rem;
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+  }
+
+  .hero-language:hover {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    margin-top: 0.5rem;
+  }
+</style>

@@ -29,6 +29,27 @@
   --sl-color-black: #ffffff;
 }
 
+:root {
+  --sl-font-mono: 'JetBrains Mono Variable';
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.site-title {
+  font-family: 'Space Grotesk Variable', var(--__sl-font);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-variant-ligatures: none;
+}
+
 img[src*='how-it-works'] {
   border-radius: 0.75rem;
 }

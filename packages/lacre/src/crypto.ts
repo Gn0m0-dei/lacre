@@ -2,15 +2,10 @@ import { concatBytes } from './concat-bytes.js'
 import { TamperedError } from './errors.js'
 import { wireMode } from './format.js'
 import { LACRE } from './lacre.config.js'
-import { Mode } from './lacre.model.js'
+import { Mode, type SubkeyUse } from './lacre.model.js'
 import { ownBytes } from './own-bytes.js'
 
 const textEncoder = new TextEncoder()
-
-const aesKey = (subkey: Uint8Array, usage: KeyUsage) =>
-  crypto.subtle.importKey(LACRE.crypto.keyFormat, ownBytes(subkey), LACRE.crypto.aesGcm, false, [
-    usage,
-  ])
 
 const gcmParams = (nonce: Uint8Array, additionalData: Uint8Array) => {
   const params: AesGcmParams = {
@@ -22,6 +17,21 @@ const gcmParams = (nonce: Uint8Array, additionalData: Uint8Array) => {
   return params
 }
 
+const SUBKEY_USES: Readonly<Record<Mode, SubkeyUse>> = Object.freeze({
+  [Mode.Sign]: Object.freeze({
+    algorithm: {
+      name: LACRE.crypto.hmac,
+      hash: LACRE.crypto.hash,
+      length: LACRE.crypto.subkeyBits,
+    },
+    usages: [LACRE.crypto.usage.sign],
+  }),
+  [Mode.Seal]: Object.freeze({
+    algorithm: { name: LACRE.crypto.aesGcm, length: LACRE.crypto.subkeyBits },
+    usages: [LACRE.crypto.usage.encrypt, LACRE.crypto.usage.decrypt],
+  }),
+})
+
 export const subkeyInfo = (mode: Mode, purpose: Uint8Array) =>
   concatBytes(
     textEncoder.encode(LACRE.crypto.infoPrefix),
@@ -29,62 +39,50 @@ export const subkeyInfo = (mode: Mode, purpose: Uint8Array) =>
     purpose,
   )
 
-export const deriveSubkey = async (masterKey: Uint8Array, info: Uint8Array) => {
+export const deriveSubkey = async (masterKey: Uint8Array, mode: Mode, info: Uint8Array) => {
   const params: HkdfParams = {
     name: LACRE.crypto.hkdf,
     hash: LACRE.crypto.hash,
     salt: new Uint8Array(),
     info: ownBytes(info),
   }
+  const { algorithm, usages } = SUBKEY_USES[mode]
   const baseKey = await crypto.subtle.importKey(
     LACRE.crypto.keyFormat,
     ownBytes(masterKey),
     LACRE.crypto.hkdf,
     false,
-    [LACRE.crypto.usage.deriveBits],
+    [LACRE.crypto.usage.deriveKey],
   )
-  return new Uint8Array(await crypto.subtle.deriveBits(params, baseKey, LACRE.crypto.subkeyBits))
+  return crypto.subtle.deriveKey(params, baseKey, algorithm, false, [...usages])
 }
 
-export const hmacTag = async (subkey: Uint8Array, data: Uint8Array) => {
-  const algorithm: HmacImportParams = { name: LACRE.crypto.hmac, hash: LACRE.crypto.hash }
-  const ownData = ownBytes(data)
-  const key = await crypto.subtle.importKey(
-    LACRE.crypto.keyFormat,
-    ownBytes(subkey),
-    algorithm,
-    false,
-    [LACRE.crypto.usage.sign],
-  )
-  return new Uint8Array(await crypto.subtle.sign(LACRE.crypto.hmac, key, ownData)).slice(
+export const hmacTag = async (subkey: CryptoKey, data: Uint8Array) =>
+  new Uint8Array(await crypto.subtle.sign(LACRE.crypto.hmac, subkey, ownBytes(data))).slice(
     0,
     LACRE.format.tagLength,
   )
-}
 
 export const sealBytes = async (
-  subkey: Uint8Array,
+  subkey: CryptoKey,
   nonce: Uint8Array,
   plaintext: Uint8Array,
   additionalData: Uint8Array,
-) => {
-  const params = gcmParams(nonce, additionalData)
-  const ownPlaintext = ownBytes(plaintext)
-  const key = await aesKey(subkey, LACRE.crypto.usage.encrypt)
-  return new Uint8Array(await crypto.subtle.encrypt(params, key, ownPlaintext))
-}
+) =>
+  new Uint8Array(
+    await crypto.subtle.encrypt(gcmParams(nonce, additionalData), subkey, ownBytes(plaintext)),
+  )
 
 export const openBytes = async (
-  subkey: Uint8Array,
+  subkey: CryptoKey,
   nonce: Uint8Array,
   sealed: Uint8Array,
   additionalData: Uint8Array,
 ) => {
   const params = gcmParams(nonce, additionalData)
   const ownSealed = ownBytes(sealed)
-  const key = await aesKey(subkey, LACRE.crypto.usage.decrypt)
   try {
-    return new Uint8Array(await crypto.subtle.decrypt(params, key, ownSealed))
+    return new Uint8Array(await crypto.subtle.decrypt(params, subkey, ownSealed))
   } catch {
     throw new TamperedError()
   }

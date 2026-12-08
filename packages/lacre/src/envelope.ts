@@ -220,7 +220,7 @@ export const encodeToken = async <Value>(
   const nonce = PROTECTIONS[mode].nonceOf(context.drawNonce)
   const header = packHeader({ mode, keyId: activeKeyId, codecId, padded: isPadded, ...expiry })
   const masterKey = await resolveMasterKey(keys, activeKeyId)
-  const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
+  const subkey = await deriveSubkey(masterKey, mode, subkeyInfo(mode, purposeBytes))
   return toBase64Url(
     concatBytes(header, await PROTECTIONS[mode].protect(subkey, header, body, nonce)),
   )
@@ -245,7 +245,7 @@ export const decodeToken = async <Values>(
   const bytes = fromBase64Url(token)
   const header = parseHeader(bytes, mode)
   const masterKey = await resolveMasterKey(keys, header.keyId)
-  const subkey = await deriveSubkey(masterKey, subkeyInfo(mode, purposeBytes))
+  const subkey = await deriveSubkey(masterKey, mode, subkeyInfo(mode, purposeBytes))
   const body = await PROTECTIONS[mode].open(
     subkey,
     bytes.subarray(0, header.length),

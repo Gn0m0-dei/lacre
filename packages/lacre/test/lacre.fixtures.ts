@@ -1137,7 +1137,21 @@ export const FIXTURES = Object.freeze<Fixtures>({
     ],
     viewCases: [uint8ArrayView, nodeBufferView, sharedArrayBufferView],
     headerLengths: [3, 7],
-    invalidAesKeyLength: 31,
+    subkeyProbe: { data: sequenceBytes(16, 0x40), nonce: sequenceBytes(12, 0x60) },
+    subkeyUseCases: [
+      {
+        source: VectorSource.V1PublicationDesign,
+        mode: Mode.Sign,
+        algorithm: 'HMAC',
+        usages: ['sign'],
+      },
+      {
+        source: VectorSource.V1PublicationDesign,
+        mode: Mode.Seal,
+        algorithm: 'AES-GCM',
+        usages: ['decrypt', 'encrypt'],
+      },
+    ],
     nonceDraws: 64,
     reference: {
       infoLabel: 'lacre-v1',
@@ -1156,6 +1170,9 @@ export const FIXTURES = Object.freeze<Fixtures>({
       purposeFiller: 'a',
       bitsPerByte,
       maxByte: 0xff,
+      webCryptoHmac: { name: 'HMAC', hash: 'SHA-256' },
+      webCryptoAesGcm: 'AES-GCM',
+      rawKeyFormat: 'raw',
     },
     maxPropertyDataBytes: maxPropertyBytes,
     maxPropertyAdditionalDataBytes: 16,

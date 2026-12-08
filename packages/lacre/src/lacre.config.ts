@@ -61,7 +61,7 @@ export const LACRE = Object.freeze({
     aesGcm: 'AES-GCM',
     keyFormat: 'raw',
     usage: Object.freeze({
-      deriveBits: 'deriveBits',
+      deriveKey: 'deriveKey',
       sign: 'sign',
       encrypt: 'encrypt',
       decrypt: 'decrypt',

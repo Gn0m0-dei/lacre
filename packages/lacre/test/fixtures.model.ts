@@ -383,6 +383,26 @@ export interface HkdfKnownAnswer {
   readonly okmHex: string
 }
 
+export interface HkdfModeCase extends HkdfKnownAnswer {
+  readonly mode: Mode
+}
+
+export interface SubkeyProbe {
+  readonly data: Uint8Array
+  readonly nonce: Uint8Array
+}
+
+export interface SubkeyUseCase {
+  readonly source: VectorSource
+  readonly mode: Mode
+  readonly algorithm: string
+  readonly usages: readonly KeyUsage[]
+}
+
+export type SubkeyFingerprint = (subkey: CryptoKey) => Promise<Uint8Array>
+
+export type ReferenceFingerprint = (subkey: Uint8Array) => string
+
 export interface HmacKnownAnswer {
   readonly label: string
   readonly source: VectorSource
@@ -462,6 +482,9 @@ export interface CryptoReference {
   readonly purposeFiller: string
   readonly bitsPerByte: number
   readonly maxByte: number
+  readonly webCryptoHmac: HmacImportParams
+  readonly webCryptoAesGcm: string
+  readonly rawKeyFormat: 'raw'
 }
 
 export interface CryptoFixtures {
@@ -473,7 +496,8 @@ export interface CryptoFixtures {
   readonly purposeBoundaries: readonly string[]
   readonly viewCases: readonly ByteViewCase[]
   readonly headerLengths: readonly number[]
-  readonly invalidAesKeyLength: number
+  readonly subkeyProbe: SubkeyProbe
+  readonly subkeyUseCases: readonly SubkeyUseCase[]
   readonly nonceDraws: number
   readonly reference: CryptoReference
   readonly maxPropertyDataBytes: number

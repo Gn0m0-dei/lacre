@@ -23,7 +23,7 @@ const targetFile = (site: BuiltSite, path: string) => {
   return !site.files.has(path) && site.files.has(nested) ? nested : path
 }
 
-const problemsOf = (
+export const linkProblems = (
   site: BuiltSite,
   base: string,
   page: string,
@@ -48,6 +48,6 @@ const problemsOf = (
 export const brokenLinks = (site: BuiltSite, base: string): readonly BrokenLink[] =>
   [...site.pages].flatMap(([page, html]) =>
     hrefsOf(html).flatMap((href) =>
-      problemsOf(site, base, page, href).map((problem) => ({ href, page, problem })),
+      linkProblems(site, base, page, href).map((problem) => ({ href, page, problem })),
     ),
   )

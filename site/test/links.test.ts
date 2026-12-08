@@ -1,12 +1,10 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
 import { SITE } from '#config/site.ts'
 import { brokenLinks } from '#helpers/links.ts'
 import { LinkProblem } from '#helpers/links.model.ts'
 import type { BrokenLink, BuiltSite } from '#helpers/links.model.ts'
-import { BUILD_FIRST, BUILT_SITE, TEXT_ENCODING } from '#test/built-site.fixtures.ts'
+import { BUILD_FIRST, BUILT_SITE, builtSite } from '#test/built-site.fixtures.ts'
 
 const HOME = 'index.html'
 const EXPIRY = 'guides/expiry/index.html'
@@ -16,19 +14,6 @@ const fixtureSite = (pages: ReadonlyMap<string, string>): BuiltSite => ({
   files: new Set([...pages.keys(), STYLESHEET]),
   pages,
 })
-
-const builtSite = (): BuiltSite => {
-  const root = fileURLToPath(BUILT_SITE)
-  const files = readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
-  const pages = new Map(
-    files
-      .filter((file) => file.endsWith('.html'))
-      .map((file) => [file, readFileSync(new URL(file, BUILT_SITE), TEXT_ENCODING)]),
-  )
-  return { files: new Set(files), pages }
-}
 
 describe('brokenLinks', () => {
   it('reports missing pages, missing anchors and links without the base', () => {

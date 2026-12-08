@@ -1,0 +1,241 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { assert, describe, expect, it } from 'vite-plus/test'
+import { INSTALL } from '#config/install.ts'
+import { Language } from '#config/languages.model.ts'
+import { SITE } from '#config/site.ts'
+import type { BuiltSite } from '#helpers/links.model.ts'
+import { readmeFindings } from '#helpers/readmes.ts'
+import { ReadmeProblem } from '#helpers/readmes.model.ts'
+import type { Readme, ReadmeFinding, ReadmeSources } from '#helpers/readmes.model.ts'
+import { EXAMPLE_SOURCES } from '#helpers/sources.ts'
+import {
+  BUILD_FIRST,
+  BUILT_SITE,
+  builtSite,
+  REPOSITORY_ROOT,
+  TEXT_ENCODING,
+} from '#test/built-site.fixtures.ts'
+
+const ROOT_README = 'README.md'
+
+const QUICK_START = 'quick-start'
+
+const FENCE = '```'
+
+const LF = '\n'
+
+const CRLF = '\r\n'
+
+const SITE_ROOT = `${SITE.origin}${SITE.base}`
+
+const languagePage = (language: Language) => `${SITE_ROOT}/languages/${language}/`
+
+const QUICK_START_LINES = [
+  'const token = await encode([5, 12, 87], options)',
+  'const result = await decode(token, options)',
+]
+
+const LINE_BREAKS = [
+  ['LF', LF],
+  ['CRLF', CRLF],
+]
+
+const readmeFile = (language: Language) =>
+  language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
+
+const NOT_YET_MARKED: ReadonlySet<string> = new Set(Object.values(Language).map(readmeFile))
+
+const languagePages: ReadonlyMap<string, string> = new Map(
+  Object.values(Language).map((language) => [
+    `languages/${language}/index.html`,
+    '<h2 id="install">Install</h2>',
+  ]),
+)
+
+const fixturePages = new Map(languagePages).set('index.html', '<h2 id="why-lacre">Why lacre</h2>')
+
+const fixtureSite: BuiltSite = { files: new Set(fixturePages.keys()), pages: fixturePages }
+
+const fixtureSources: ReadmeSources = {
+  examples: new Map([[Language.TypeScript, new Map([[QUICK_START, QUICK_START_LINES.join(LF)]])]]),
+  install: INSTALL,
+  site: fixtureSite,
+}
+
+const rootReadme = (lines: readonly string[], lineBreak: string): Readme => ({
+  file: ROOT_README,
+  language: Language.TypeScript,
+  text: lines.join(lineBreak),
+})
+
+const findingAt = (line: number, problem: ReadmeProblem, subject: string): ReadmeFinding => ({
+  file: ROOT_README,
+  line,
+  problem,
+  subject,
+})
+
+const repositoryReadmes = () =>
+  Object.values(Language).map((language): Readme => ({
+    file: readmeFile(language),
+    language,
+    text: readFileSync(new URL(readmeFile(language), REPOSITORY_ROOT), TEXT_ENCODING),
+  }))
+
+const repositoryFindings = () => {
+  assert.isTrue(existsSync(BUILT_SITE), BUILD_FIRST)
+  const sources: ReadmeSources = { examples: EXAMPLE_SOURCES, install: INSTALL, site: builtSite() }
+  return repositoryReadmes().flatMap((readme) => readmeFindings(readme, sources))
+}
+
+const isUnmarkedCode = ({ problem }: ReadmeFinding) => problem === ReadmeProblem.UnmarkedCode
+
+const isExempt = (finding: ReadmeFinding) =>
+  isUnmarkedCode(finding) && NOT_YET_MARKED.has(finding.file)
+
+describe('readmeFindings', () => {
+  it.each(LINE_BREAKS)(
+    'accepts a marked block that quotes its region, an install command and plain text, with %s line breaks',
+    (_, lineBreak) => {
+      const readme = rootReadme(
+        [
+          '# lacre',
+          '',
+          `<!-- example: ${QUICK_START} -->`,
+          `${FENCE}ts`,
+          ...QUICK_START_LINES,
+          FENCE,
+          '',
+          `${FENCE}sh`,
+          'npm install lacre',
+          FENCE,
+          '',
+          `${FENCE}text`,
+          'FgEBbPlhGjGXQtY-BG3sDfmFbPEu3vdJE6Y-BWtV8wj5gVzjCQo',
+          FENCE,
+          '',
+          FENCE,
+          'expired',
+          FENCE,
+        ],
+        lineBreak,
+      )
+
+      expect(readmeFindings(readme, fixtureSources)).toEqual([])
+    },
+  )
+
+  it.each(LINE_BREAKS)(
+    'reports a marked block that differs from its region, and a marker that names no region, with %s line breaks',
+    (_, lineBreak) => {
+      const readme = rootReadme(
+        [
+          `<!-- example: ${QUICK_START} -->`,
+          `${FENCE}ts`,
+          'const token = await encode([5, 12], options)',
+          FENCE,
+          '',
+          '<!-- example: quick-stat -->',
+          `${FENCE}ts`,
+          ...QUICK_START_LINES,
+          FENCE,
+        ],
+        lineBreak,
+      )
+
+      expect(readmeFindings(readme, fixtureSources)).toEqual([
+        findingAt(2, ReadmeProblem.ChangedExample, QUICK_START),
+        findingAt(7, ReadmeProblem.UnknownExample, 'quick-stat'),
+      ])
+    },
+  )
+
+  it('reports code without a marker, and a shell block that is not an install command of its language', () => {
+    const readme = rootReadme(
+      [
+        `${FENCE}python`,
+        'token = encode([5, 12, 87], ID_SET, Mode.SEAL, keys, "favorites")',
+        FENCE,
+        '',
+        `${FENCE}sh`,
+        'openssl rand -base64 32',
+        FENCE,
+        '',
+        `${FENCE}toml`,
+        'lacre = { path = "path/to/lacre/ports/rust" }',
+        FENCE,
+        '',
+        `<!-- example: ${QUICK_START} -->`,
+        '',
+        'Then decode it:',
+        '',
+        `${FENCE}ts`,
+        ...QUICK_START_LINES,
+        FENCE,
+      ],
+      LF,
+    )
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([
+      findingAt(1, ReadmeProblem.UnmarkedCode, 'python'),
+      findingAt(5, ReadmeProblem.UnmarkedCode, 'sh'),
+      findingAt(9, ReadmeProblem.UnmarkedCode, 'toml'),
+      findingAt(17, ReadmeProblem.UnmarkedCode, 'ts'),
+    ])
+  })
+
+  it('reports a command in an install table row that is not a line of the install of its language', () => {
+    const readme = rootReadme(
+      [
+        '| Language | Install | Guide |',
+        '| --- | --- | --- |',
+        `| Python | \`pip install "lacre @ git+${SITE.repository}#subdirectory=ports/python"\` | [Python](${languagePage(Language.Python)}) |`,
+        `| Rust | \`git clone ${SITE.repository}\`, then \`lacre = { path = "path/to/lacre/ports/rust" }\` | [Rust](${languagePage(Language.Rust)}) |`,
+        `| Go | \`go get github.com/Gn0m0-dei/lacre/ports/go@v1\` | [Go](${languagePage(Language.Go)}) |`,
+      ],
+      LF,
+    )
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([
+      findingAt(
+        5,
+        ReadmeProblem.ChangedInstallLine,
+        'go get github.com/Gn0m0-dei/lacre/ports/go@v1',
+      ),
+    ])
+  })
+
+  it('reports a link to a page or an anchor that the built site does not have', () => {
+    const readme = rootReadme(
+      [
+        `[Why lacre](${SITE_ROOT}/#why-lacre)`,
+        `[Install](${languagePage(Language.Python)}#install)`,
+        `[Documentation](${SITE_ROOT})`,
+        `[Expiry](${SITE_ROOT}/guides/expiry/)`,
+        `See <${languagePage(Language.Python)}#keys>.`,
+      ],
+      LF,
+    )
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([
+      findingAt(4, ReadmeProblem.BrokenSiteLink, `${SITE_ROOT}/guides/expiry/`),
+      findingAt(5, ReadmeProblem.BrokenSiteLink, `${languagePage(Language.Python)}#keys`),
+    ])
+  })
+})
+
+describe('the READMEs of the repository', () => {
+  it('quote their examples, install lines and site pages as the sources hold them', () => {
+    expect(repositoryFindings().filter((finding) => !isExempt(finding))).toEqual([])
+  })
+
+  it('exempt from markers only the READMEs that still show unmarked code', () => {
+    const unmarked = new Set(
+      repositoryFindings()
+        .filter(isUnmarkedCode)
+        .map(({ file }) => file),
+    )
+
+    expect([...NOT_YET_MARKED].filter((file) => !unmarked.has(file))).toEqual([])
+  })
+})

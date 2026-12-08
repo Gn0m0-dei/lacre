@@ -1,5 +1,5 @@
 // #region rotation
-import { keyring } from 'lacre'
+import { keyring } from '@gn0m0-dei/lacre'
 // #endregion
 
 export const rotation = (masterKey1: Uint8Array, masterKey2: Uint8Array) => {

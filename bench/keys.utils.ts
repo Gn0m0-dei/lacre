@@ -1,4 +1,4 @@
-import { keyring } from 'lacre'
+import { keyring } from '@gn0m0-dei/lacre'
 import { BENCH } from './bench.config.js'
 
 const { demoKey } = BENCH

@@ -1,7 +1,7 @@
 // #region resolver
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 // #endregion
-import type { KeyLookup } from 'lacre'
+import type { KeyLookup } from '@gn0m0-dei/lacre'
 
 export const resolver = (loadMasterKey: (keyId: number) => Promise<KeyLookup>) => {
   // #region resolver

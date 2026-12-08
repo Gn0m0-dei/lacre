@@ -12,7 +12,10 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     alias: [
-      { find: /^lacre$/, replacement: fileURLToPath(new URL('src/index.ts', import.meta.url)) },
+      {
+        find: /^@gn0m0-dei\/lacre$/,
+        replacement: fileURLToPath(new URL('src/index.ts', import.meta.url)),
+      },
     ],
     coverage: {
       provider: 'v8',

@@ -1,7 +1,7 @@
 // #region reissue
-import { decode, encode, idSet, Mode } from 'lacre'
+import { decode, encode, idSet, Mode } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 
 export const reissue = (keys: Keyring) => {
   // #region reissue

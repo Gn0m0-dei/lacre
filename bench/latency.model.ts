@@ -1,4 +1,4 @@
-import type { Mode } from 'lacre'
+import type { Mode } from '@gn0m0-dei/lacre'
 
 export enum LatencyOperation {
   EncodeSign = 'encode, sign',

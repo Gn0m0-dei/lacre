@@ -1,4 +1,4 @@
-import { Mode } from 'lacre'
+import { Mode } from '@gn0m0-dei/lacre'
 
 export const LATENCY = Object.freeze({
   warmupRuns: 500,

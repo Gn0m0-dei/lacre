@@ -35,7 +35,7 @@ Load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal
 
 ```ts
 import { Buffer } from 'node:buffer'
-import { decode, encode, idSet, keyring, Mode } from 'lacre'
+import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
 
 const masterKey = Buffer.from(process.env.LACRE_MASTER_KEY ?? '', 'base64url')
 const keys = keyring({ active: 1, keys: { 1: masterKey } })

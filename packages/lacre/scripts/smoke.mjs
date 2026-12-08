@@ -1,4 +1,4 @@
-import { decode, encode, idSet, keyring, Mode } from 'lacre'
+import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
 
 const keys = keyring({ active: 1, keys: { 1: crypto.getRandomValues(new Uint8Array(32)) } })
 

@@ -1,7 +1,7 @@
 // #region codecs
-import { bytes, decode, idSet, Mode } from 'lacre'
+import { bytes, decode, idSet, Mode } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from 'lacre'
+import type { Keyring } from '@gn0m0-dei/lacre'
 
 export const codecs = async (
   keys: Keyring,

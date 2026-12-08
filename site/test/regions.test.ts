@@ -24,7 +24,7 @@ describe('regionsOf', () => {
   it('joins the segments of one id in file order with one blank line', () => {
     const source = lines(
       '// #region quick-start',
-      "import { encode } from 'lacre'",
+      "import { encode } from '@gn0m0-dei/lacre'",
       '// #endregion',
       '',
       'export const run = async () => {',
@@ -37,7 +37,7 @@ describe('regionsOf', () => {
 
     expect(regionsOf(source, 'quick-start.ts').get('quick-start')).toBe(
       lines(
-        "import { encode } from 'lacre'",
+        "import { encode } from '@gn0m0-dei/lacre'",
         '',
         'const token = await encode([5, 12, 87], options)',
       ),

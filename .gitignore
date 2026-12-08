@@ -1,5 +1,6 @@
 node_modules/
 dist/
 coverage/
+.astro/
 packages/lacre/README.md
 packages/lacre/LICENSE

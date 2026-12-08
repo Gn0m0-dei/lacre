@@ -152,6 +152,9 @@ const ownCodecNames = <Values>(codecs: CodecRecord<Values>) => {
 }
 
 const allowedCodecsById = <Values>(codecs: CodecRecord<Values>) => {
+  if (Object.getOwnPropertySymbols(codecs).length) {
+    throw new TypeError('lacre: codec names must be strings or numbers')
+  }
   const names = ownCodecNames(codecs)
   const allowedById = new Map<number, AllowedCodecEntry<Values>>(
     names.map((name) => {
@@ -184,13 +187,13 @@ const runCodec = <Value>(codec: Codec<Value>, payload: Uint8Array) => {
   }
 }
 
-const decodeEntry = <Values, Name extends keyof Values>(
+const decodeEntry = <Values, Name extends CodecName<Values>>(
   allowed: AllowedCodecMap<Values>[Name],
   payload: Uint8Array,
   header: ParsedHeader,
 ) => {
   const entry: DecodedMap<Values>[Name] = {
-    codec: allowed.name,
+    codec: `${allowed.name}`,
     value: runCodec(allowed.codec, payload),
     keyId: header.keyId,
     ...(header.expiresAt == null

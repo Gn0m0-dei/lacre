@@ -93,8 +93,10 @@ export interface DecodedEntry<Name, Value> {
   readonly expiresAt?: Date
 }
 
+export type DecodedCodecName<Name> = `${Name & Exclude<PropertyKey, symbol>}`
+
 export type DecodedMap<Values> = {
-  [Name in keyof Values]: DecodedEntry<Name, Values[Name]>
+  [Name in keyof Values]: DecodedEntry<DecodedCodecName<Name>, Values[Name]>
 }
 
 export type Decoded<Values> = DecodedMap<Values>[keyof Values]

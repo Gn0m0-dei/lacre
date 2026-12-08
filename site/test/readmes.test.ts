@@ -64,7 +64,11 @@ const SECTION_HEADING = /^## (.+)$/gm
 
 const SECTION_START = '\n## '
 
-const INFOGRAPHIC = '.github/assets/how-it-works.svg'
+const REPOSITORY_FILES = 'https://github.com/Gn0m0-dei/lacre/blob/main/'
+
+const REPOSITORY_ASSETS = 'https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/'
+
+const INFOGRAPHIC = `${REPOSITORY_ASSETS}how-it-works.svg`
 
 const NO_DATABASE = /no database/i
 
@@ -83,7 +87,9 @@ const DETAIL_PAGES = [
   'specification/',
 ]
 
-const REPOSITORY_LINKS = ['](SPEC.md)', '](spec/vectors/v1.json)', '](LICENSE)']
+const REPOSITORY_LINKS = ['SPEC.md', 'spec/vectors/v1.json', 'LICENSE'].map(
+  (path) => `](${REPOSITORY_FILES}${path})`,
+)
 
 const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
 
@@ -284,10 +290,32 @@ describe('readmeFindings', () => {
     expect(readmeFindings(readme, fixtureSources)).toEqual([finding])
   })
 
-  it('accepts a relative link in the root README, which only GitHub shows', () => {
-    const readme = rootReadme([`See [SPEC.md](${SPEC_FROM_A_PORT}).`], LF)
+  it('accepts a link of a port README that stays in the port', () => {
+    const readme = pythonReadme(['See [the changelog](CHANGELOG.md) and [Install](#install).'])
 
     expect(readmeFindings(readme, fixtureSources)).toEqual([])
+  })
+
+  it('reports a relative link or image of the root README, which the npm page cannot follow', () => {
+    const readme = rootReadme(
+      [
+        '![lacre](.github/assets/cover.svg)',
+        'See [SPEC.md](SPEC.md) and [the vectors](spec/vectors/v1.json).',
+        '[MIT](LICENSE).',
+        `[Install](#install), [the repository](${SITE.repository}) and [SPEC.md](${REPOSITORY_FILES}SPEC.md).`,
+        `![How lacre works](${INFOGRAPHIC})`,
+        `See [SPEC.md](${SPEC_FROM_A_PORT}).`,
+      ],
+      LF,
+    )
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([
+      findingAt(1, ReadmeProblem.RelativeLink, '.github/assets/cover.svg'),
+      findingAt(2, ReadmeProblem.RelativeLink, 'SPEC.md'),
+      findingAt(2, ReadmeProblem.RelativeLink, 'spec/vectors/v1.json'),
+      findingAt(3, ReadmeProblem.RelativeLink, 'LICENSE'),
+      findingAt(6, ReadmeProblem.RelativeLink, SPEC_FROM_A_PORT),
+    ])
   })
 
   it('reports a link to a page or an anchor that the built site does not have', () => {

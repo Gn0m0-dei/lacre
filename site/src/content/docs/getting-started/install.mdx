@@ -10,9 +10,9 @@ Status: pre-release. The format and the API are not published yet, so the ports 
 <Install />
 
 - **TypeScript**: the `lacre` package, ESM only, with no runtime dependencies. It is not on npm yet, so `npm install lacre` fails until it is published.
-- **Python**: there is no PyPI release yet, so pip installs the port from the repository.
-- **Go**: there is no tagged release yet, so `go get` adds the port from the `main` branch.
-- **.NET**: there is no NuGet package yet. Clone the repository and reference the library project from your own.
-- **Rust**: there is no crates.io release yet, and Cargo cannot take the port as a git dependency, because this repository's git objects use SHA-256 hashes. Clone the repository and depend on the port by its path. `base64` is only for the quick start, which reads the master key from base64url text.
-- **Java**: there is no Maven Central release yet. Build the port from a clone, install it into your local Maven repository and depend on it.
-- **PHP**: there is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository.
+- **Python**: the `lacre` package on PyPI.
+- **Go**: the module `github.com/Gn0m0-dei/lacre/ports/go`, released by the tags `ports/go/v<version>` of this repository.
+- **.NET**: the `Lacre` package on NuGet.
+- **Rust**: the `lacre` crate on crates.io. `base64` is only for the quick start, which reads the master key from base64url text.
+- **Java**: `io.github.gn0m0-dei:lacre` on Maven Central.
+- **PHP**: `gn0m0-dei/lacre` on Packagist, served from a read-only split repository that holds the port at its root.

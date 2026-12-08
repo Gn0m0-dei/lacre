@@ -11,16 +11,10 @@ Status: in this repository, not yet published.
 
 ## Install
 
-There is no NuGet package yet. Clone the repository and reference the library project from your own:
+Add the package from NuGet:
 
 ```sh
-git clone https://github.com/Gn0m0-dei/lacre
-```
-
-```xml
-<ItemGroup>
-  <ProjectReference Include="path/to/lacre/ports/dotnet/src/Lacre/Lacre.csproj" />
-</ItemGroup>
+dotnet add package Lacre
 ```
 
 ## Quick start

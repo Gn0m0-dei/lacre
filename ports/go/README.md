@@ -11,10 +11,10 @@ Status: in this repository, not yet published.
 
 ## Install
 
-There is no tagged release yet. Add the port from the repository's `main` branch:
+Add the module:
 
 ```sh
-go get github.com/Gn0m0-dei/lacre/ports/go@main
+go get github.com/Gn0m0-dei/lacre/ports/go
 ```
 
 Import the package under an explicit name, because the last element of its path, `go`, is not the package name:

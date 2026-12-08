@@ -59,17 +59,17 @@ const result = await decode(token, {
 
 ## Install
 
-The TypeScript package is not on npm yet, so `npm install lacre` fails until it is published, and the other languages install from this repository; each language's page has the details.
+The TypeScript package is not on npm yet, so `npm install lacre` fails until it is published; each language's page has the details.
 
-| Language                                                              | Install                                                                                                                                                                        |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `npm install lacre`                                                                                                                                                            |
-| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install "lacre @ git+https://github.com/Gn0m0-dei/lacre#subdirectory=ports/python"`                                                                                       |
-| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go@main`                                                                                                                              |
-| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `git clone https://github.com/Gn0m0-dei/lacre`, then add `<ProjectReference Include="path/to/lacre/ports/dotnet/src/Lacre/Lacre.csproj" />` to an `<ItemGroup>`                |
-| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `git clone https://github.com/Gn0m0-dei/lacre`, then add `lacre = { path = "path/to/lacre/ports/rust" }` to `[dependencies]`                                                   |
-| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `git clone https://github.com/Gn0m0-dei/lacre`<br>`cd lacre/ports/java`<br>`./mvnw -B install`, then add the dependency                                                        |
-| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | `git clone https://github.com/Gn0m0-dei/lacre`<br>`cd your-project`<br>`composer config repositories.lacre path ../lacre/ports/php`<br>`composer require gn0m0-dei/lacre:@dev` |
+| Language                                                              | Install                                                                                                    |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `npm install lacre`                                                                                        |
+| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install lacre`                                                                                        |
+| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go`                                                               |
+| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `dotnet add package Lacre`                                                                                 |
+| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `lacre = "0.1"` under `[dependencies]`                                                                     |
+| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `<groupId>io.github.gn0m0-dei</groupId>`<br>`<artifactId>lacre</artifactId>`<br>`<version>0.1.0</version>` |
+| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | `composer require gn0m0-dei/lacre`                                                                         |
 
 ## Documentation
 

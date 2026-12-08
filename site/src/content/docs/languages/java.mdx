@@ -16,11 +16,9 @@ The Java port issues and opens the same tokens as the TypeScript package, byte f
 
 ## Install
 
-There is no Maven Central release yet: nothing is published there. Build the port from the repository, install it into your local Maven repository, and depend on it:
+Add the dependency from Maven Central:
 
 <LanguageInstall language={Language.Java} />
-
-`./mvnw -B install` installs into `~/.m2/repository`, because the port's `.mvn/settings.xml` replaces your own settings for this build. If your own `settings.xml` sets another `localRepository`, pass `-Dmaven.repo.local=<that path>` to the install.
 
 In a modular application, add `requires io.github.gn0m0_dei.lacre;` to your `module-info.java`. Every public type is in the package `io.github.gn0m0_dei.lacre`, and the examples use them without the package name. The jar's manifest seals that package, so on the class path no other jar can declare classes in it. Code on the class path can still reach its package-private members through reflection with `setAccessible`.
 

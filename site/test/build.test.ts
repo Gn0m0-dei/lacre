@@ -80,6 +80,14 @@ const BUILT_ASSETS = new URL('_astro/', BUILT_SITE)
 
 const STYLESHEET = '.css'
 
+const HERO_SEAL = /class="hero"[^>]*>\s*<img[^>]*src="([^"]+\.svg)"/g
+
+const HERO_LANGUAGE = /<a class="hero-language" href="([^"]+)"/g
+
+const COVER_TYPEFACES = ['space-grotesk', 'jetbrains-mono']
+
+const WEB_FONT = '.woff2'
+
 const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
 
 const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
@@ -153,6 +161,34 @@ describe('the built site', () => {
     expect(logos).toHaveLength(1)
     expect(
       logos.every((logo) => existsSync(new URL(logo.slice(`${SITE.base}/`.length), BUILT_SITE))),
+    ).toBe(true)
+  })
+
+  it('opens the hero of the home page with the seal and the title, as the cover does', () => {
+    const page = builtPage(HOME_PAGE)
+    const images = captured(page, HERO_SEAL)
+
+    expect(captured(page, PAGE_TITLE)).toEqual([SITE.title])
+
+    expect(images).toHaveLength(1)
+    expect(
+      images.every((image) => existsSync(new URL(image.slice(`${SITE.base}/`.length), BUILT_SITE))),
+    ).toBe(true)
+  })
+
+  it('links the page of every language from the hero of the home page', () => {
+    expect(captured(builtPage(HOME_PAGE), HERO_LANGUAGE)).toEqual(
+      Object.values(Language).map((language) => `${SITE.base}/languages/${language}/`),
+    )
+  })
+
+  it('serves the typefaces of the cover from the site itself', () => {
+    const assets = readdirSync(BUILT_ASSETS)
+
+    expect(
+      COVER_TYPEFACES.every((typeface) =>
+        assets.some((file) => file.startsWith(typeface) && file.endsWith(WEB_FONT)),
+      ),
     ).toBe(true)
   })
 

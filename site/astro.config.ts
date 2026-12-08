@@ -10,7 +10,12 @@ export default defineConfig({
   base: SITE.base,
   integrations: [
     starlight({
-      customCss: ['./src/styles/theme.css'],
+      components: { Hero: './src/components/Hero.astro' },
+      customCss: [
+        '@fontsource-variable/space-grotesk',
+        '@fontsource-variable/jetbrains-mono',
+        './src/styles/theme.css',
+      ],
       description: SITE.description,
       editLink: { baseUrl: SITE.editBase },
       logo: { src: './src/assets/seal.svg' },

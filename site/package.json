@@ -4,6 +4,7 @@
   "description": "The documentation site of lacre.",
   "type": "module",
   "imports": {
+    "#assets/*": "./src/assets/*",
     "#components/*": "./src/components/*",
     "#config/*": "./src/config/*",
     "#helpers/*": "./src/helpers/*",
@@ -16,6 +17,8 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.2",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@fontsource-variable/space-grotesk": "5.3.1",
     "astro": "7.4.13"
   },
   "devDependencies": {

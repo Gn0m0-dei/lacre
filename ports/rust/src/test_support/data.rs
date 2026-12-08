@@ -775,9 +775,9 @@ pub(crate) const SPEC_SECTION_11_BYTES_CODEC_NAME: &str = "bytes";
 
 pub(crate) const SPEC_SECTION_11_VERSION: u32 = 1;
 
-pub(crate) const SPEC_SECTION_11_MIN_POSITIVE_VECTORS: usize = 12;
+pub(crate) const SPEC_SECTION_11_MIN_POSITIVE_VECTORS: usize = 14;
 
-pub(crate) const SPEC_SECTION_11_MIN_NEGATIVE_VECTORS: usize = 36;
+pub(crate) const SPEC_SECTION_11_MIN_NEGATIVE_VECTORS: usize = 37;
 
 pub(crate) const V1_VECTORS_NOW: u64 = 1_767_225_600;
 

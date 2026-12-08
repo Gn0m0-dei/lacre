@@ -223,3 +223,47 @@ jobs:
           test "$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p')" = "$MATRIX_JAVA"
           test "$("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *java\.specification\.version = //p')" = "$MATRIX_JAVA"
       - run: ./mvnw -B verify
+
+  php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.3'
+            format: false
+          - php: '8.5'
+            format: true
+    defaults:
+      run:
+        working-directory: ports/php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: openssl
+          coverage: none
+          tools: composer:2.11.3@sha256:04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec
+        env:
+          fail-fast: true
+      - name: Check for a stable 64-bit PHP build
+        run: |
+          php -r 'exit(PHP_INT_SIZE === 8 && PHP_EXTRA_VERSION === "" ? 0 : 1);'
+      - name: Check that the matrix PHP is the one that runs
+        env:
+          MATRIX_PHP: ${{ matrix.php }}
+        run: |
+          php --version
+          test "$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" = "$MATRIX_PHP"
+      - run: composer validate --strict
+      - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
+      - name: Remove the GitHub token that setup-php gave Composer
+        run: composer config --global --unset github-oauth.github.com
+      - if: matrix.format
+        run: vendor/bin/php-cs-fixer check --diff --using-cache=no
+      - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - run: vendor/bin/phpunit

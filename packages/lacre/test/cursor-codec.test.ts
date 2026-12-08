@@ -51,7 +51,7 @@ const authenticTokenOf = (mode: Mode, payloadHex: string) => {
   return referenceToken(input)
 }
 
-describe('an application codec: the pagination cursor of the README', () => {
+describe('an application codec: the pagination cursor of the documented example', () => {
   describe.each(modes)('in a %s token', (mode) => {
     it(`decodes to the cursor it was issued with, under the codec name "${pageEntry.entry.codec}" (${pageEntry.source})`, async () => {
       expect(await decode(await issue(mode), { ...pageDecoding, mode })).toEqual(pageEntry.entry)

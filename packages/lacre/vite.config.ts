@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite-plus'
 
 export default defineConfig({
@@ -10,6 +11,9 @@ export default defineConfig({
   },
   test: {
     include: ['test/**/*.test.ts'],
+    alias: [
+      { find: /^lacre$/, replacement: fileURLToPath(new URL('src/index.ts', import.meta.url)) },
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

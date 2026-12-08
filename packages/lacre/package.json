@@ -27,6 +27,7 @@
   "imports": {
     "#lacre/*": "./src/*",
     "#scripts/*": "./scripts/*",
+    "#snippets/*": "./snippets/*",
     "#test/*": "./test/*"
   },
   "exports": {

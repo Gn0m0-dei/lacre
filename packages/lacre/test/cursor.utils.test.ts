@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { cursorCodec } from './cursor.utils.js'
+import { cursorCodec } from '#snippets/codec.js'
 import { fromHex, toHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 
 const { codecId, value, knownAnswer, roundTrips, invalidCursors, invalidPayloads } = FIXTURES.cursor
 
-describe('the cursor codec of the README', () => {
+describe('the cursor codec of the documented example', () => {
   it(`has the first id of the application range (${codecId.source})`, () => {
     expect(cursorCodec.id).toBe(codecId.id)
   })

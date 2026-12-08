@@ -57,7 +57,9 @@ def encode_token(
         pad=pad,
         now=now,
     )
-    return _finish_encode(prepared, keys.resolve(prepared.key_id), nonce_source)
+    return _finish_encode(
+        prepared, _subkey(prepared, keys.resolve(prepared.key_id)), nonce_source
+    )
 
 
 def decode_token(
@@ -77,7 +79,9 @@ def decode_token(
         purpose=purpose,
         clock_tolerance=clock_tolerance,
     )
-    return _finish_decode(prepared, keys.resolve(prepared.key_id), now=now)
+    return _finish_decode(
+        prepared, _subkey(prepared, keys.resolve(prepared.key_id)), now=now
+    )
 
 
 async def aencode_token(
@@ -102,8 +106,9 @@ async def aencode_token(
         pad=pad,
         now=now,
     )
-    lookup = await keys.aresolve(prepared.key_id)
-    return _finish_encode(prepared, lookup, nonce_source)
+    return _finish_encode(
+        prepared, _subkey(prepared, await keys.aresolve(prepared.key_id)), nonce_source
+    )
 
 
 async def adecode_token(
@@ -123,8 +128,9 @@ async def adecode_token(
         purpose=purpose,
         clock_tolerance=clock_tolerance,
     )
-    lookup = await keys.aresolve(prepared.key_id)
-    return _finish_decode(prepared, lookup, now=now)
+    return _finish_decode(
+        prepared, _subkey(prepared, await keys.aresolve(prepared.key_id)), now=now
+    )
 
 
 def _prepare_encode(
@@ -161,12 +167,17 @@ def _prepare_encode(
     )
 
 
+def _subkey(
+    prepared: PreparedEncode | PreparedDecode[Value], lookup: KeyBytes | None
+) -> bytes:
+    return derive_subkey(master_key(lookup), prepared.wire_mode, prepared.purpose)
+
+
 def _finish_encode(
     prepared: PreparedEncode,
-    lookup: KeyBytes | None,
+    subkey: bytes,
     nonce_source: Callable[[], bytes],
 ) -> str:
-    subkey = derive_subkey(master_key(lookup), prepared.wire_mode, prepared.purpose)
     body = _protected(
         prepared.wire_mode, subkey, prepared.header, prepared.payload, nonce_source
     )
@@ -197,9 +208,8 @@ def _prepare_decode(
 
 
 def _finish_decode(
-    prepared: PreparedDecode[Value], lookup: KeyBytes | None, *, now: int
+    prepared: PreparedDecode[Value], subkey: bytes, *, now: int
 ) -> Decoded[Value]:
-    subkey = derive_subkey(master_key(lookup), prepared.wire_mode, prepared.purpose)
     header = prepared.header
     body = _opened(
         prepared.wire_mode,

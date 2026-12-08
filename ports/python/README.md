@@ -58,6 +58,8 @@ result = decode(
 
 `result.value` is `[5, 12, 87]`, `result.codec` is `"favorites"`, `result.key_id` is `1` and `result.expires_at` is `None`. A token opens only with the mode and purpose it was issued with: decoding it with another mode or purpose raises `TamperedError`.
 
+`Decoded` is a frozen dataclass, so its `repr`, which `str`, f-strings and `logging` use, prints `value`: in seal mode, the very data the token hides. Never log a decoded result, or anything that formats it.
+
 `Mode.SEAL` encrypts the payload with AES-256-GCM. `Mode.SIGN` authenticates it with HMAC-SHA256 and leaves it readable to anyone who decodes the base64url; a signed token carries no nonce, so it is 12 bytes shorter:
 
 ```python
@@ -297,6 +299,12 @@ Everything else means a bug or an outage, not a bad token, and is never a `Lacre
 | `TypeError`         | an argument of the wrong type: a `mode` that is not a `Mode`; a `purpose` or token that is not a `str`; `codecs` that is not a mapping; an `expires_in`, `clock_tolerance`, `pad` size, key id or codec id that is not an `int`, `bool` included; a `pad` that is text or bytes; a master key that is not `bytes`, `bytearray` or `memoryview`; ids for `ID_SET` that are not `int`s, or that are bytes; a codec whose `encode` returns something other than `bytes` |
 | `ValueError`        | an argument of the right type with a wrong value: a purpose that is empty, longer than 255 UTF-8 bytes or not encodable as UTF-8; an `expires_in` below 1 or past 32-bit time; a negative `clock_tolerance`; an empty `pad` or a size outside 1 to 65,536; a key id outside 0 to 255; a master key that is not 32 bytes; an active key id missing from the keys; a codec id outside 1 to 255; two allowed codecs that share an id; ids outside 0 to 2^53 - 1         |
 | any other exception | raised by your resolver or by a codec's `encode`, passed through unchanged                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## Keys and tokens in tracebacks
+
+A Python traceback keeps the local variables of every frame. An exception that decode raises after it resolves the key, `TamperedError`, `ExpiredError` and `UnknownCodecError` included, keeps lacre's frames, whose locals hold the subkey derived from the master key, which can issue tokens of that mode and purpose, the token's bytes and, in seal mode, the decrypted payload. In encode and decode, lacre's frames hold the master key itself only while they derive the subkey, so only an error raised there keeps it, such as the `TypeError` or `ValueError` for a resolved key of the wrong type or length; `keyring` raises the same errors from frames that hold the keys it was given. Your own frames can hold it too: a function that keeps the key in a local variable while it calls encode or decode, or module-level code that does, since a module's locals are its globals.
+
+Any tool that records local variables copies them: Sentry's Python SDK does so by default (`include_local_variables=True`), and so do `traceback.TracebackException(capture_locals=True)`, `pytest --showlocals` and rich's `show_locals`. Turn local-variable capture off in any error tracker that can receive a lacre exception, never format a lacre traceback with its locals, and keep tracebacks out of your responses.
 
 ## Running the tests
 

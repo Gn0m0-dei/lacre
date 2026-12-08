@@ -48,6 +48,7 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -149,6 +150,42 @@ final class AsyncTest {
 
     List<String> decodedOn() {
       return List.copyOf(decodedOn);
+    }
+  }
+
+  static final class CancellingIdSet implements Codec<Collection<Long>, List<Long>> {
+    private final AtomicReference<CompletableFuture<?>> result;
+    private final List<Boolean> cancels = new CopyOnWriteArrayList<>();
+    private final List<List<Long>> returned = new CopyOnWriteArrayList<>();
+
+    CancellingIdSet(AtomicReference<CompletableFuture<?>> result) {
+      this.result = result;
+    }
+
+    @Override
+    public int id() {
+      return SpecSection8.ID_SET_CODEC_ID;
+    }
+
+    @Override
+    public byte[] encode(Collection<Long> value) {
+      return Lacre.ID_SET.encode(value);
+    }
+
+    @Override
+    public List<Long> decode(byte[] payload) {
+      cancels.add(result.get().cancel(false));
+      List<Long> ids = Lacre.ID_SET.decode(payload);
+      returned.add(ids);
+      return ids;
+    }
+
+    List<Boolean> cancels() {
+      return List.copyOf(cancels);
+    }
+
+    List<List<Long>> returned() {
+      return List.copyOf(returned);
     }
   }
 
@@ -475,6 +512,53 @@ final class AsyncTest {
     assertDoesNotThrow(() -> outcome.arrive().accept(keys));
     assertTrue(result.isCancelled());
     assertInstanceOf(CancellationException.class, Futures.failureOf(result));
+  }
+
+  @Test
+  void aCancelDuringDecodeAsyncsCodecLetsItFinishButDeliversNothingPerSpecSection4() {
+    PendingAsyncKeyring keys = new PendingAsyncKeyring(PlanEnvelope.ACTIVE_KEY_ID);
+    AtomicReference<CompletableFuture<?>> pending = new AtomicReference<>();
+    CancellingIdSet codec = new CancellingIdSet(pending);
+    CompletableFuture<Decoded<List<Long>>> result =
+        Lacre.decodeAsync(
+            SpecSection10.SIGNED_TOKEN,
+            Map.of(SpecSection11.ID_SET, codec),
+            Mode.SIGN,
+            keys,
+            PURPOSE);
+    pending.set(result);
+    keys.completeAll(Optional.of(sectionTenKey()));
+    assertEquals(List.of(true), codec.cancels());
+    assertEquals(List.of(IDS), codec.returned());
+    assertTrue(result.isCancelled());
+    assertThrows(CancellationException.class, result::join);
+  }
+
+  @Test
+  void aCancelDuringEncodeTokenAsyncsNonceDrawLetsItFinishButDeliversNothingPerSpecSection4() {
+    PendingAsyncKeyring keys = new PendingAsyncKeyring(PlanEnvelope.ACTIVE_KEY_ID);
+    AtomicReference<CompletableFuture<?>> pending = new AtomicReference<>();
+    List<Boolean> cancels = new CopyOnWriteArrayList<>();
+    Supplier<byte[]> cancellingNonces =
+        () -> {
+          cancels.add(pending.get().cancel(false));
+          return SharedCases.hex(SpecSection10.SEAL_NONCE);
+        };
+    CompletableFuture<String> result =
+        Envelope.encodeTokenAsync(
+            IDS,
+            Lacre.ID_SET,
+            Mode.SEAL,
+            keys,
+            PURPOSE,
+            EncodeOptions.defaults(),
+            cancellingNonces,
+            PlanEnvelope.NOW);
+    pending.set(result);
+    keys.completeAll(Optional.of(sectionTenKey()));
+    assertEquals(List.of(true), cancels);
+    assertTrue(result.isCancelled());
+    assertThrows(CancellationException.class, result::join);
   }
 
   @ParameterizedTest(name = "{0}")

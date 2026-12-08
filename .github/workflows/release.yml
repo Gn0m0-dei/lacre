@@ -177,7 +177,7 @@ jobs:
     needs: [guard, checks]
     if: needs.guard.outputs.port == 'java'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     environment:
       name: maven-central
       url: https://central.sonatype.com/artifact/io.github.gn0m0-dei/lacre

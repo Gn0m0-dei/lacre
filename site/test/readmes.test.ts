@@ -45,7 +45,7 @@ const LINE_BREAKS = [
 const readmeFile = (language: Language) =>
   language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
 
-const NOT_YET_REWRITTEN: readonly Language[] = [Language.Rust, Language.Java, Language.Php]
+const NOT_YET_REWRITTEN: readonly Language[] = [Language.Java, Language.Php]
 
 const NOT_YET_MARKED: ReadonlySet<string> = new Set(NOT_YET_REWRITTEN.map(readmeFile))
 

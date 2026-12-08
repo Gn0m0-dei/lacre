@@ -49,6 +49,7 @@ import type {
   ReferenceVectorToken,
   RejectionShape,
   ResolutionCounter,
+  SymbolNamedCodecValues,
   TamperingCase,
   TokenAlteration,
   TokenAlterationCase,
@@ -230,6 +231,11 @@ const failingCodec: Codec<Uint8Array> = {
 }
 const bytesWithIdSetId: Codec<Uint8Array> = { ...bytes, id: idSetCodecId }
 const bytesWithApplicationId: Codec<Uint8Array> = { ...bytes, id: firstApplicationCodecId }
+const withSymbolNamedCodec = (enumerable: boolean) => () => {
+  const codecs: CodecRecord<SymbolNamedCodecValues> = { ids: idSet }
+  return Object.defineProperty(codecs, Symbol('raw'), { value: bytes, enumerable })
+}
+const notBase64Url: TokenAlteration = () => '!'
 const duplicateOnFirstRead = () => {
   const firstReads = [bytesWithIdSetId]
   const codecs: CodecRecord<DuplicateCodecValues> = {
@@ -1943,6 +1949,27 @@ export const FIXTURES = Object.freeze<Fixtures>({
         codecs: () => ({ first: idSet, second: bytes, third: bytes }),
       },
     ],
+    symbolNamedCodecs: [
+      {
+        label: 'the bytes codec under an enumerable symbol key',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: tokenKept,
+        codecs: withSymbolNamedCodec(true),
+      },
+      {
+        label: 'the bytes codec under a non-enumerable symbol key',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: tokenKept,
+        codecs: withSymbolNamedCodec(false),
+      },
+      {
+        label: 'a symbol key and a token that is not base64url',
+        source: VectorSource.PayloadCodecsSpec,
+        alter: notBase64Url,
+        codecs: withSymbolNamedCodec(true),
+      },
+    ],
+    codecNameMessage: 'lacre: codec names must be strings or numbers',
     namedDecoding: {
       codecs: { legacy: bytes, current: idSet },
       mode: Mode.Sign,

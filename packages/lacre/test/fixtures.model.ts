@@ -1007,6 +1007,23 @@ export interface DuplicateCodecValues {
 
 export type DuplicateCodecsFactory = () => CodecRecord<DuplicateCodecValues>
 
+export interface NumericNamedCodecValues {
+  readonly 7: readonly number[]
+}
+
+export interface SymbolNamedCodecValues {
+  readonly ids: readonly number[]
+}
+
+export type SymbolNamedCodecsFactory = () => CodecRecord<SymbolNamedCodecValues>
+
+export interface SymbolNamedCodecsCase {
+  readonly label: string
+  readonly source: VectorSource
+  readonly alter: TokenAlteration
+  readonly codecs: SymbolNamedCodecsFactory
+}
+
 export interface DuplicateCodecsCase {
   readonly label: string
   readonly source: VectorSource
@@ -1057,6 +1074,8 @@ export interface CodecsEnvelopeFixtures {
   readonly codecFailureTampering: TamperingCase
   readonly unknownVersions: readonly UnknownVersionCase[]
   readonly duplicateCodecs: readonly DuplicateCodecsCase[]
+  readonly symbolNamedCodecs: readonly SymbolNamedCodecsCase[]
+  readonly codecNameMessage: string
   readonly namedDecoding: DecodeOptions<NamedCodecValues>
   readonly namedEntry: NamedCodecKnownAnswer
   readonly inheritedProperties: readonly InheritedPropertyCase[]

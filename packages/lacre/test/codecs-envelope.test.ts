@@ -1,10 +1,17 @@
 import { Buffer } from 'node:buffer'
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
+import { bytes } from '#lacre/codecs/bytes.js'
+import { idSet } from '#lacre/codecs/id-set.js'
 import { decode, encodeToken } from '#lacre/envelope.js'
 import { TamperedError, UnknownCodecError, VersionError } from '#lacre/errors.js'
 import { Mode } from '#lacre/lacre.model.js'
 import { IssuedToken, VectorSource } from './fixtures.model.js'
-import type { DecodeAttempt, TamperingCase, TokenIssuer } from './fixtures.model.js'
+import type {
+  DecodeAttempt,
+  NumericNamedCodecValues,
+  TamperingCase,
+  TokenIssuer,
+} from './fixtures.model.js'
 import { fromHex } from './hex.utils.js'
 import { FIXTURES } from './lacre.fixtures.js'
 import { referencePaddedBytesToken } from './reference.utils.js'
@@ -28,6 +35,8 @@ const {
   codecFailureTampering,
   unknownVersions,
   duplicateCodecs,
+  symbolNamedCodecs,
+  codecNameMessage,
   namedDecoding,
   namedEntry,
   idReadCounter,
@@ -137,6 +146,55 @@ describe('codecs in the envelope', () => {
       expect(hexOfText(respelling.respell(token))).toBe(hexOfText(token))
     })
   })
+
+  it.each(modes)(
+    `decodes a %s token to the codec name "7", typed as that string, when idSet is allowed under the numeric key 7 (${VectorSource.PayloadCodecsSpec})`,
+    async (mode) => {
+      const result = await decode(await issueFavorites(mode), {
+        ...favoritesDecoding,
+        mode,
+        codecs: { 7: idSet },
+      })
+      expectTypeOf(result.codec).toEqualTypeOf<'7'>()
+      expect(result.codec).toBe('7')
+    },
+  )
+
+  it.each(modes)(
+    `decodes a %s token to the codec name "7", typed as that string, when the allowed codecs are declared with the numeric key 7 (${VectorSource.PayloadCodecsSpec})`,
+    async (mode) => {
+      const result = await decode<NumericNamedCodecValues>(await issueFavorites(mode), {
+        ...favoritesDecoding,
+        mode,
+        codecs: { 7: idSet },
+      })
+      expectTypeOf(result.codec).toEqualTypeOf<'7'>()
+      expect(result.codec).toBe('7')
+    },
+  )
+
+  it.each(modes)(
+    `decodes a %s token to the codec name "ids", typed as "7" or "ids", when bytes is allowed under 7 and idSet under ids (${VectorSource.PayloadCodecsSpec})`,
+    async (mode) => {
+      const result = await decode(await issueFavorites(mode), {
+        ...favoritesDecoding,
+        mode,
+        codecs: { 7: bytes, ids: idSet },
+      })
+      expectTypeOf(result.codec).toEqualTypeOf<'7' | 'ids'>()
+      expect(result.codec).toBe('ids')
+    },
+  )
+
+  it.each(symbolNamedCodecs)(
+    `rejects $label among the allowed codecs with a ${TypeError.name} before it reads the token or resolves the key ($source)`,
+    async ({ alter, codecs }) => {
+      const token = alter(await issueFavorites(favorites.mode))
+      await expect(
+        decode(token, { ...favoritesDecoding, codecs: codecs(), keys: keylessKeyring }),
+      ).rejects.toEqual(new TypeError(codecNameMessage))
+    },
+  )
 
   it.each(duplicateCodecs)(
     `rejects $label among the allowed codecs with a ${TypeError.name} before it reads the token or resolves the key ($source)`,

@@ -1,0 +1,16 @@
+---
+import { Code } from '@astrojs/starlight/components'
+import type { Language } from '#config/languages.model.ts'
+import { languageExampleFrom } from '#helpers/examples.ts'
+import { EXAMPLE_SOURCES } from '#helpers/sources.ts'
+
+interface Props {
+  readonly id: string
+  readonly language: Language
+}
+
+const { id, language } = Astro.props
+const { code, lang } = languageExampleFrom(EXAMPLE_SOURCES, language, id)
+---
+
+<Code code={code} lang={lang} />

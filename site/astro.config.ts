@@ -19,6 +19,16 @@ export default defineConfig({
       ],
       description: SITE.description,
       editLink: { baseUrl: SITE.editBase },
+      head: [
+        {
+          attrs: {
+            content: `${SITE.origin}${SITE.base}${SITE.socialImage.path}`,
+            property: 'og:image',
+          },
+          tag: 'meta',
+        },
+        { attrs: { content: SITE.socialImage.alt, property: 'og:image:alt' }, tag: 'meta' },
+      ],
       logo: { src: './src/assets/seal.svg' },
       sidebar: [
         { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },

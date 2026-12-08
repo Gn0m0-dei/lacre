@@ -1,0 +1,47 @@
+name: Use case
+description: Tell us about a job you use lacre for, or would like to, that the use cases page does not list.
+title: 'Use case: '
+labels: ['use case']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing how you use lacre. The [use cases page](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/) lists the jobs it does today, and [What lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) the jobs that need state of your own. Leave keys, tokens and personal data out of this issue: it is public.
+  - type: textarea
+    id: job
+    attributes:
+      label: The job
+      description: What does the link or the value do in your application, and who uses it?
+      placeholder: 'Example: a link in an email that lets a customer confirm a delivery slot without signing in.'
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you store today
+      description: How does your application do the job now, and what does that cost you?
+    validations:
+      required: false
+  - type: textarea
+    id: payload
+    attributes:
+      label: What the token carries
+      description: The ids or the value inside the token, and whether they must stay hidden.
+    validations:
+      required: true
+  - type: input
+    id: lifetime
+    attributes:
+      label: Lifetime
+      description: How long should the link keep working?
+      placeholder: 'Example: 48 hours'
+    validations:
+      required: false
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: The language or languages you use lacre from.
+      placeholder: 'Example: TypeScript and Go'
+    validations:
+      required: false

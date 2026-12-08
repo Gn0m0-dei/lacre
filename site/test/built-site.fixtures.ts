@@ -21,3 +21,12 @@ export const SPECIFICATION_PAGE = new URL('specification/index.html', BUILT_SITE
 export const VECTORS_PAGE = new URL('specification/vectors/index.html', BUILT_SITE)
 
 export const SPECIFICATION_SOURCE = new URL('../../SPEC.md', import.meta.url)
+
+export const USE_CASES_PATH = 'getting-started/use-cases/'
+
+export const USE_CASES_PAGE = new URL(`${USE_CASES_PATH}index.html`, BUILT_SITE)
+
+export const USE_CASE_FORM_SOURCE = new URL(
+  '../../.github/ISSUE_TEMPLATE/use-case.yml',
+  import.meta.url,
+)

@@ -206,6 +206,7 @@ final class Envelope
         WireMode $wireMode,
         #[\SensitiveParameter]
         string $subkey,
+        #[\SensitiveParameter]
         string $header,
         #[\SensitiveParameter]
         string $rest,
@@ -225,6 +226,7 @@ final class Envelope
     private static function verified(
         #[\SensitiveParameter]
         string $subkey,
+        #[\SensitiveParameter]
         string $header,
         #[\SensitiveParameter]
         string $rest,

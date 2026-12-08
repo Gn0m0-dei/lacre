@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lacre\Tests;
 
+use Lacre\Internal\Crypto;
 use Lacre\Internal\Envelope;
 use Lacre\Keyring;
 use Lacre\Mode;
@@ -28,8 +29,20 @@ final class TokenTraceTest extends TestCase
     private const string ANOTHER_PURPOSE = 'another purpose';
     private const string TRAILING_NEWLINE = "\n";
     private const int TAG_BYTES = Known::SPEC_SECTION5_TAG_BYTES;
+    private const int HEADER_BYTES = Known::SPEC_SECTION3_HEADER_BYTES;
+    private const int NONCE_BYTES = Known::SPEC_SECTION5_NONCE_BYTES;
+
+    /**
+     * Pads the payload of every genuine token, so a sealed token's ciphertext is too long to turn
+     * up by chance in the text of an unrelated frame argument.
+     */
+    private const int GENUINE_TOKEN_BUCKET = 32;
     private const string DECODE_FRAME = 'decodeToken';
     private const int TOKEN_POSITION = 1;
+    private const string OPENED_FRAME = 'opened';
+    private const int OPENED_HEADER_POSITION = 2;
+    private const string VERIFIED_FRAME = 'verified';
+    private const string OPEN_FRAME = 'open';
 
     /**
      * @return iterable<string, array{EntryPoint, Mode}>
@@ -63,7 +76,7 @@ final class TokenTraceTest extends TestCase
         $error = self::thrownByDecode($entryPoint, new KeyStoreDownKeyring(Known::SPEC_SECTION10_KEY_ID), ['mode' => $mode, 'token' => $token]);
 
         self::assertSame([\RuntimeException::class, Known::PLAN_7_6_KEY_STORE_UNREACHABLE], [$error::class, $error->getMessage()]);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
     }
 
     #[DataProvider('genuineTokens')]
@@ -78,7 +91,7 @@ final class TokenTraceTest extends TestCase
         );
 
         self::assertSame(\ValueError::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
     }
 
     #[DataProvider('genuineTokens')]
@@ -89,7 +102,7 @@ final class TokenTraceTest extends TestCase
         $error = self::thrownByDecode($entryPoint, Fixtures::sectionTenKeyring(), ['mode' => $mode, 'token' => $token, 'codecs' => []]);
 
         self::assertSame(UnknownCodecException::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
     }
 
     #[DataProvider('genuineTokens')]
@@ -100,7 +113,7 @@ final class TokenTraceTest extends TestCase
         $error = self::thrownByDecode($entryPoint, new FixedLookupKeyring(Known::SPEC_SECTION10_KEY_ID, null), ['mode' => $mode, 'token' => $token]);
 
         self::assertSame(UnknownKeyException::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
     }
 
     #[DataProvider('genuineTokensOfTheOtherMode')]
@@ -111,7 +124,7 @@ final class TokenTraceTest extends TestCase
         $error = self::thrownByDecode($entryPoint, Fixtures::sectionTenKeyring(), ['mode' => $presented, 'token' => $token]);
 
         self::assertSame(TamperedException::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $issued, $error);
     }
 
     #[DataProvider('genuineTokens')]
@@ -122,7 +135,23 @@ final class TokenTraceTest extends TestCase
         $error = self::thrownByDecode($entryPoint, Fixtures::sectionTenKeyring(), ['mode' => $mode, 'token' => $token, 'purpose' => self::ANOTHER_PURPOSE]);
 
         self::assertSame(TamperedException::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
+    }
+
+    #[DataProvider('genuineTokens')]
+    public function testAGenuineTokenPresentedForAnotherPurposeLeavesItsSlicesOutOfTheFramesThatCheckIt(EntryPoint $entryPoint, Mode $mode): void
+    {
+        $token = self::genuineToken($entryPoint, $mode);
+
+        $error = self::thrownByDecode($entryPoint, Fixtures::sectionTenKeyring(), ['mode' => $mode, 'token' => $token, 'purpose' => self::ANOTHER_PURPOSE]);
+
+        self::assertSame(TamperedException::class, $error::class);
+        [$checker, $check] = match ($mode) {
+            Mode::Sign => [Envelope::class, self::VERIFIED_FRAME],
+            Mode::Seal => [Crypto::class, self::OPEN_FRAME],
+        };
+        TraceProbe::assertArgumentHidden($error, Envelope::class, self::OPENED_FRAME, self::OPENED_HEADER_POSITION);
+        TraceProbe::assertArgumentsHidden($error, $checker, $check);
     }
 
     #[DataProvider('genuineTokens')]
@@ -137,12 +166,15 @@ final class TokenTraceTest extends TestCase
         );
 
         self::assertSame(TamperedException::class, $error::class);
-        self::assertTokenAbsent($token, $error);
+        self::assertTokenAbsent($token, $mode, $error);
     }
 
     private static function genuineToken(EntryPoint $entryPoint, Mode $mode): string
     {
-        $token = $entryPoint->callWith(Operation::Encode, Arguments::of(Operation::Encode, Fixtures::sectionTenKeyring(), ['mode' => $mode]));
+        $token = $entryPoint->callWith(
+            Operation::Encode,
+            Arguments::of(Operation::Encode, Fixtures::sectionTenKeyring(), ['mode' => $mode, 'pad' => self::GENUINE_TOKEN_BUCKET]),
+        );
         self::assertIsString($token);
 
         return $token;
@@ -163,15 +195,34 @@ final class TokenTraceTest extends TestCase
         );
     }
 
-    private static function assertTokenAbsent(#[\SensitiveParameter] string $token, \Throwable $error): void
+    private static function assertTokenAbsent(#[\SensitiveParameter] string $token, Mode $issued, \Throwable $error): void
     {
         $bytes = TokenBytes::of($token);
 
         TraceProbe::assertArgumentHidden($error, Envelope::class, self::DECODE_FRAME, self::TOKEN_POSITION);
-        self::assertSame([], TraceProbe::secretsIn($error, [
-            ...Fixtures::encodedForms($token),
-            ...Fixtures::encodedForms($bytes),
-            ...Fixtures::encodedForms(substr($bytes, -self::TAG_BYTES)),
-        ]));
+        self::assertSame([], TraceProbe::secretsIn($error, array_merge(
+            ...array_map(Fixtures::encodedForms(...), [$token, $bytes, ...self::slices($bytes, $issued)]),
+        )));
+    }
+
+    /**
+     * The header, the nonce, the ciphertext and the tag of a genuine token, which has no expiry.
+     *
+     * @return list<string>
+     */
+    private static function slices(#[\SensitiveParameter] string $bytes, Mode $issued): array
+    {
+        $header = substr($bytes, 0, self::HEADER_BYTES);
+        $tag = substr($bytes, -self::TAG_BYTES);
+
+        return match ($issued) {
+            Mode::Sign => [$header, $tag],
+            Mode::Seal => [
+                $header,
+                substr($bytes, self::HEADER_BYTES, self::NONCE_BYTES),
+                substr($bytes, self::HEADER_BYTES + self::NONCE_BYTES, -self::TAG_BYTES),
+                $tag,
+            ],
+        };
     }
 }

@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags: ['ports/*/v*']
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      port: ${{ steps.tag.outputs.port }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Read the port and the version from the tag, and check that the tagged commit is on main
+        id: tag
+        env:
+          RELEASE_BASE: origin/main
+        run: bash .github/scripts/release-tag.sh >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: guard
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      port: ${{ needs.guard.outputs.port }}
+
+  go-proxy:
+    needs: [guard, checks]
+    if: needs.guard.outputs.port == 'go'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Ask the Go module proxy for the new version
+        env:
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors "https://proxy.golang.org/github.com/!gn0m0-dei/lacre/ports/go/@v/v${VERSION}.info"

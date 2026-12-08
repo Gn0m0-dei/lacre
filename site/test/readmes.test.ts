@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
+import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
 import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
@@ -43,7 +44,49 @@ const LINE_BREAKS = [
 const readmeFile = (language: Language) =>
   language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
 
-const NOT_YET_MARKED: ReadonlySet<string> = new Set(Object.values(Language).map(readmeFile))
+const NOT_YET_MARKED: ReadonlySet<string> = new Set(
+  [Language.Python, Language.Go, Language.DotNet, Language.Rust, Language.Java, Language.Php].map(
+    readmeFile,
+  ),
+)
+
+const REASONS_SECTION = 'Why lacre'
+
+const ROOT_SECTIONS = [
+  REASONS_SECTION,
+  'Use cases',
+  'Quick start',
+  'Install',
+  'Documentation',
+  'License',
+]
+
+const SECTION_HEADING = /^## (.+)$/gm
+
+const SECTION_START = '\n## '
+
+const INFOGRAPHIC = '.github/assets/how-it-works.svg'
+
+const NO_DATABASE = /no database/i
+
+const TABLE_ROW = '|'
+
+const DETAIL_PAGES = [
+  'getting-started/use-cases/',
+  'guides/expiry/',
+  'guides/keys-and-rotation/',
+  'guides/constant-length/',
+  'guides/errors/',
+  'guides/writing-a-codec/',
+  'concepts/threat-model/',
+  'concepts/limits/',
+  'concepts/compared-with/',
+  'specification/',
+]
+
+const REPOSITORY_LINKS = ['](SPEC.md)', '](spec/vectors/v1.json)', '](LICENSE)']
+
+const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
 
 const languagePages: ReadonlyMap<string, string> = new Map(
   Object.values(Language).map((language) => [
@@ -86,6 +129,14 @@ const repositoryFindings = () => {
   assert.isTrue(existsSync(BUILT_SITE), BUILD_FIRST)
   const sources: ReadmeSources = { examples: EXAMPLE_SOURCES, install: INSTALL, site: builtSite() }
   return repositoryReadmes().flatMap((readme) => readmeFindings(readme, sources))
+}
+
+const rootReadmeText = () => readFileSync(new URL(ROOT_README, REPOSITORY_ROOT), TEXT_ENCODING)
+
+const sectionOf = (markdown: string, title: string) => {
+  const [, rest = ''] = markdown.split(`${SECTION_START}${title}`)
+  const [section = ''] = rest.split(SECTION_START)
+  return section
 }
 
 const isUnmarkedCode = ({ problem }: ReadmeFinding) => problem === ReadmeProblem.UnmarkedCode
@@ -237,5 +288,45 @@ describe('the READMEs of the repository', () => {
     )
 
     expect([...NOT_YET_MARKED].filter((file) => !unmarked.has(file))).toEqual([])
+  })
+})
+
+describe('the root README', () => {
+  it('holds only the sections the root README spec lists, in its order', () => {
+    expect([...rootReadmeText().matchAll(SECTION_HEADING)].map(([, title = '']) => title)).toEqual(
+      ROOT_SECTIONS,
+    )
+  })
+
+  it('shows the infographic with the alt text of the home page', () => {
+    expect(rootReadmeText()).toContain(`![${HOW_IT_WORKS_ALT}](${INFOGRAPHIC})`)
+  })
+
+  it('writes its reasons in text, no database among them', () => {
+    expect(sectionOf(rootReadmeText(), REASONS_SECTION)).toMatch(NO_DATABASE)
+  })
+
+  it('quotes the quick start example', () => {
+    expect(rootReadmeText()).toContain(`<!-- example: ${QUICK_START} -->`)
+  })
+
+  it('links the page of every language from a row of its install table', () => {
+    const rows = rootReadmeText()
+      .split(LF)
+      .filter((line) => line.startsWith(TABLE_ROW))
+
+    expect(
+      Object.values(Language).filter(
+        (language) => !rows.some((row) => row.includes(languagePage(language))),
+      ),
+    ).toEqual([])
+  })
+
+  it('links the site pages that hold the detail, SPEC.md, the vectors, the use case form and the license', () => {
+    const text = rootReadmeText()
+
+    expect(DETAIL_PAGES.filter((page) => !text.includes(`${SITE_ROOT}/${page}`))).toEqual([])
+    expect(REPOSITORY_LINKS.filter((link) => !text.includes(link))).toEqual([])
+    expect(text).toContain(USE_CASE_FORM)
   })
 })

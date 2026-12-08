@@ -110,6 +110,16 @@ const rootReadme = (lines: readonly string[], lineBreak: string): Readme => ({
   text: lines.join(lineBreak),
 })
 
+const PYTHON_README = readmeFile(Language.Python)
+
+const SPEC_FROM_A_PORT = '../../SPEC.md'
+
+const pythonReadme = (lines: readonly string[]): Readme => ({
+  file: PYTHON_README,
+  language: Language.Python,
+  text: lines.join(LF),
+})
+
 const findingAt = (line: number, problem: ReadmeProblem, subject: string): ReadmeFinding => ({
   file: ROOT_README,
   line,
@@ -256,6 +266,28 @@ describe('readmeFindings', () => {
         'go get github.com/Gn0m0-dei/lacre/ports/go@v1',
       ),
     ])
+  })
+
+  it('reports a link of a port README that leaves the port, which a registry page cannot follow', () => {
+    const readme = pythonReadme([
+      'The Python port of lacre.',
+      '',
+      `It follows [SPEC.md](${SPEC_FROM_A_PORT}) and runs [the vectors](${SITE.repository}/blob/main/spec/vectors/v1.json).`,
+    ])
+    const finding: ReadmeFinding = {
+      file: PYTHON_README,
+      line: 3,
+      problem: ReadmeProblem.RelativeLink,
+      subject: SPEC_FROM_A_PORT,
+    }
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([finding])
+  })
+
+  it('accepts a relative link in the root README, which only GitHub shows', () => {
+    const readme = rootReadme([`See [SPEC.md](${SPEC_FROM_A_PORT}).`], LF)
+
+    expect(readmeFindings(readme, fixtureSources)).toEqual([])
   })
 
   it('reports a link to a page or an anchor that the built site does not have', () => {

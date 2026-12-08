@@ -147,14 +147,25 @@ const linkFindings =
       .map((path) => `${README.sitePrefix}${path}`)
       .map(findingAt(readme, index + 1, ReadmeProblem.BrokenSiteLink))
 
+const isPortReadme = (readme: Readme) => readme.language !== Language.TypeScript
+
+const relativeLinkFindings =
+  (readme: Readme) =>
+  (text: string, index: number): readonly ReadmeFinding[] =>
+    captured(text, README.relativeLink).map(
+      findingAt(readme, index + 1, ReadmeProblem.RelativeLink),
+    )
+
 export const readmeFindings = (
   readme: Readme,
   sources: ReadmeSources,
 ): readonly ReadmeFinding[] => {
   const lines = readme.text.split(REGION.lineBreak)
+  const portLines = isPortReadme(readme) ? lines : []
   return [
     ...fencedBlocks(lines).flatMap(blockFindings(readme, sources, lines)),
     ...lines.flatMap(installFindings(readme, sources)),
     ...lines.flatMap(linkFindings(readme, sources)),
+    ...portLines.flatMap(relativeLinkFindings(readme)),
   ]
 }

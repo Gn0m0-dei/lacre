@@ -6,6 +6,7 @@ export const README = Object.freeze({
   languagePages: `${SITE.origin}${SITE.base}/languages/`,
   marker: /^\s*<!--\s*example:\s*(\S+)\s*-->\s*$/,
   plainFormats: ['', 'text'],
+  relativeLink: /\]\((\.\.\/[^\s)]*)/g,
   sitePrefix: `${SITE.origin}${SITE.base}`,
   tableRow: /^\s*\|/,
   urlEnd: /[\s)"'<>\]]/,

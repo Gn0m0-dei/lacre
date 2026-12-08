@@ -7,7 +7,7 @@ import LanguageExample from '#components/LanguageExample.astro'
 import LanguageInstall from '#components/LanguageInstall.astro'
 import { Language } from '#config/languages.model.ts'
 
-The .NET port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/dotnet`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/dotnet): in this repository, not yet published. Its API keeps the names of the TypeScript package in .NET's style, and every guide applies to it.
+The .NET port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/dotnet`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/dotnet) and is published at 0.x. Its API keeps the names of the TypeScript package in .NET's style, and every guide applies to it.
 
 ## Requirements
 
@@ -21,6 +21,8 @@ Add the package from NuGet:
 <LanguageInstall language={Language.DotNet} />
 
 Every public type is in the `Lacre` namespace, and the examples assume `using Lacre;` next to the `System` namespaces they use. `LacreToken` issues and opens tokens.
+
+The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
 
 ## API differences from TypeScript
 

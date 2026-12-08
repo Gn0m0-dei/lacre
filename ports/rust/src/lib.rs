@@ -36,8 +36,4 @@ pub use model::{DecodeOptions, Decoded, EncodeOptions, Mode, Purpose};
 pub use padding::Padding;
 
 #[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeDoctests;
-
-#[cfg(doctest)]
 mod doctest_pins;

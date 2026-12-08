@@ -7,7 +7,7 @@ import LanguageExample from '#components/LanguageExample.astro'
 import LanguageInstall from '#components/LanguageInstall.astro'
 import { Language } from '#config/languages.model.ts'
 
-The Python port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/python`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/python): in this repository, not yet published. Its API keeps the names of the TypeScript package in Python's casing, and every guide applies to it.
+The Python port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/python`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/python) and is published at 0.x. Its API keeps the names of the TypeScript package in Python's casing, and every guide applies to it.
 
 ## Requirements
 
@@ -19,6 +19,8 @@ The Python port issues and opens the same tokens as the TypeScript package, byte
 Install the package from PyPI:
 
 <LanguageInstall language={Language.Python} />
+
+The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
 
 ## API differences from TypeScript
 

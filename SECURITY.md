@@ -8,7 +8,7 @@ Say which implementation and version it affects, what an attacker controls and w
 
 ## Supported versions
 
-Security fixes go to the latest release of the TypeScript package on npm and to the `main` branch, from which the ports install. Older releases get no fixes.
+Security fixes go to the latest release of each package on its registry (the TypeScript package on npm; the ports on PyPI, the Go module proxy, NuGet, crates.io, Maven Central and Packagist) and to the `main` branch. Older releases get no fixes.
 
 ## Scope
 

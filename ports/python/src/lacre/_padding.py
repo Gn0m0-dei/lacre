@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from lacre._config import LACRE
-from lacre._errors import PaddingOverflowError, TamperedError
+from lacre._errors import PaddingOverflowError
 
 _RULES: Final = LACRE.padding
 _MESSAGES: Final = LACRE.programming_error_messages
@@ -27,10 +27,10 @@ def pad(payload: bytes, buckets: tuple[int, ...]) -> bytes:
     return payload + _MARKER + _FILL * (size - needed)
 
 
-def unpad(padded: bytes) -> bytes:
+def unpad(padded: bytes) -> bytes | None:
     content = padded.rstrip(_FILL)
     if not content.endswith(_MARKER):
-        raise TamperedError() from None
+        return None
     return content.removesuffix(_MARKER)
 
 

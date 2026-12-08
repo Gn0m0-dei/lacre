@@ -142,6 +142,12 @@ class AllowedCodec(Generic[Value]):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Opened(Generic[Value]):
+    allowed: AllowedCodec[Value]
+    payload: bytes
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PreparedEncode:
     wire_mode: WireMode
     purpose: bytes

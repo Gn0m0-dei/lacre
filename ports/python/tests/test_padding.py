@@ -5,12 +5,11 @@ from hypothesis import example, given, reject
 from hypothesis import strategies as st
 from patterns import exactly
 
-from lacre._errors import PaddingOverflowError, TamperedError
+from lacre._errors import PaddingOverflowError
 from lacre._padding import buckets, pad, unpad
 
 PAD_MESSAGE = "lacre: pad must be one or more whole byte sizes from 1 to 65536"
 OVERFLOW_MESSAGE = "lacre: payload larger than the largest padding bucket"
-TAMPERED_MESSAGE = "lacre: invalid token"
 MARKER_BYTE = 0x80
 MARKER = bytes.fromhex("80")
 MAX_BUCKET = 65_536
@@ -200,12 +199,8 @@ def test_unpad_returns_everything_before_the_last_non_zero_byte(
 
 
 @pytest.mark.parametrize("padded", TAMPERED_PADDINGS)
-def test_unpad_rejects_spec_section6_tampered_padding(padded: bytes) -> None:
-    with pytest.raises(TamperedError) as raised:
-        unpad(padded)
-    assert str(raised.value) == TAMPERED_MESSAGE
-    assert raised.value.__cause__ is None
-    assert raised.value.__context__ is None
+def test_unpad_returns_none_for_spec_section6_tampered_padding(padded: bytes) -> None:
+    assert unpad(padded) is None
 
 
 @given(payloads, bucket_lists)
@@ -254,9 +249,4 @@ def test_buckets_keep_exactly_the_given_sizes_in_order(sizes: list[int]) -> None
 def test_unpad_accepts_and_rejects_as_a_reference_unpadder_does(
     padded: bytes,
 ) -> None:
-    expected = _reference_unpad(padded)
-    if expected is None:
-        with pytest.raises(TamperedError):
-            unpad(padded)
-    else:
-        assert unpad(padded) == expected
+    assert unpad(padded) == _reference_unpad(padded)

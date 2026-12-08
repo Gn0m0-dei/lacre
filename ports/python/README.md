@@ -302,7 +302,13 @@ Everything else means a bug or an outage, not a bad token, and is never a `Lacre
 
 ## Keys and tokens in tracebacks
 
-A Python traceback keeps the local variables of every frame. An exception that decode raises after it resolves the key, `TamperedError`, `ExpiredError` and `UnknownCodecError` included, keeps lacre's frames, whose locals hold the subkey derived from the master key, which can issue tokens of that mode and purpose, the token's bytes and, in seal mode, the decrypted payload. In encode and decode, lacre's frames hold the master key itself only while they derive the subkey, so only an error raised there keeps it, such as the `TypeError` or `ValueError` for a resolved key of the wrong type or length; `keyring` raises the same errors from frames that hold the keys it was given. Your own frames can hold it too: a function that keeps the key in a local variable while it calls encode or decode, or module-level code that does, since a module's locals are its globals.
+A Python traceback keeps the local variables of every frame. lacre keeps the master key, and the subkey derived from it, which can issue tokens of that mode and purpose, out of the frames of every token error (`LacreError`) that encode or decode raises, and in seal mode it keeps the decrypted payload out of them too, except in the frames of a codec whose `decode` fails, the built-in codecs included. A traceback can still hold:
+
+- the token's bytes, in decode's frames;
+- the payload, decrypted in seal mode, in the frames of a codec whose `decode` fails, which are in the traceback of the `TamperedError`'s `__cause__`;
+- the master key, in the `TypeError` or `ValueError` that `keyring`, encode or decode raises for a key of the wrong type or length;
+- the master key or the subkey, in an exception that the `cryptography` library raises for its own reasons, which lacre lets through unchanged;
+- your own frames: a function that keeps the key in a local variable while it calls encode or decode, module-level code that does, since a module's locals are its globals, your resolver and your codecs.
 
 Any tool that records local variables copies them: Sentry's Python SDK does so by default (`include_local_variables=True`), and so do `traceback.TracebackException(capture_locals=True)`, `pytest --showlocals` and rich's `show_locals`. Turn local-variable capture off in any error tracker that can receive a lacre exception, never format a lacre traceback with its locals, and keep tracebacks out of your responses.
 

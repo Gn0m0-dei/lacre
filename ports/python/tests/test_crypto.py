@@ -13,7 +13,6 @@ from lacre._crypto import (
     subkey_info,
     tag_matches,
 )
-from lacre._errors import TamperedError
 from lacre._model import WireMode
 
 MASTER_KEY = bytes.fromhex(
@@ -250,15 +249,10 @@ def test_spec_section10_chain_from_master_key_to_sign_tag() -> None:
 
 
 @pytest.mark.parametrize(("subkey", "nonce", "sealed", "header"), TAMPERED_SEALS)
-def test_open_sealed_raises_a_bare_tampered_error(
+def test_open_sealed_returns_none_for_a_tampered_seal(
     subkey: bytes, nonce: bytes, sealed: bytes, header: bytes
 ) -> None:
-    with pytest.raises(TamperedError) as raised:
-        open_sealed(subkey, nonce, sealed, header)
-    assert str(raised.value) == "lacre: invalid token"
-    assert raised.value.__cause__ is None
-    assert raised.value.__context__ is None
-    assert raised.value.__suppress_context__
+    assert open_sealed(subkey, nonce, sealed, header) is None
 
 
 def test_new_nonce_draws_12_fresh_bytes_each_time() -> None:

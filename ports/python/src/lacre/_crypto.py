@@ -9,7 +9,6 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from lacre._config import LACRE
-from lacre._errors import TamperedError
 from lacre._model import WireMode
 
 _RULES: Final = LACRE.crypto
@@ -40,10 +39,12 @@ def seal(subkey: bytes, nonce: bytes, plaintext: bytes, header: bytes) -> bytes:
     return AESGCM(subkey).encrypt(nonce, plaintext, header)
 
 
-def open_sealed(subkey: bytes, nonce: bytes, sealed: bytes, header: bytes) -> bytes:
+def open_sealed(
+    subkey: bytes, nonce: bytes, sealed: bytes, header: bytes
+) -> bytes | None:
     with suppress(InvalidTag):
         return AESGCM(subkey).decrypt(nonce, sealed, header)
-    raise TamperedError() from None
+    return None
 
 
 def new_nonce() -> bytes:

@@ -1,8 +1,11 @@
 import { InstallFormat } from './install.model.ts'
 import type { InstallBlock } from './install.model.ts'
 import { Language } from './languages.model.ts'
+import { SITE } from './site.ts'
 
 const NEWLINE = '\n'
+
+const CLONE = `git clone ${SITE.repository}`
 
 const lines = (...text: readonly string[]) => text.join(NEWLINE)
 
@@ -31,5 +34,15 @@ export const INSTALL: Readonly<Record<Language, readonly InstallBlock[]>> = Obje
       format: InstallFormat.Xml,
     },
   ],
-  [Language.Php]: [{ code: 'composer require gn0m0-dei/lacre', format: InstallFormat.Shell }],
+  [Language.Php]: [
+    {
+      code: lines(
+        CLONE,
+        'cd your-project',
+        'composer config repositories.lacre path ../lacre/ports/php',
+        'composer require gn0m0-dei/lacre:@dev',
+      ),
+      format: InstallFormat.Shell,
+    },
+  ],
 })

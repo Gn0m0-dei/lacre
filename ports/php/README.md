@@ -2,7 +2,7 @@
 
 The PHP port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
 
-Status: published at 0.x; v1 is not frozen yet.
+Status: in this repository, not yet published.
 
 ## Requirements
 
@@ -12,13 +12,14 @@ Status: published at 0.x; v1 is not frozen yet.
 
 ## Install
 
-Require the package from Packagist:
+There is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository, and keep the clone where it is:
 
 ```sh
-composer require gn0m0-dei/lacre
+git clone https://github.com/Gn0m0-dei/lacre
+cd your-project
+composer config repositories.lacre path ../lacre/ports/php
+composer require gn0m0-dei/lacre:@dev
 ```
-
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
 
 ## Quick start
 

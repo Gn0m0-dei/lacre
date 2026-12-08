@@ -4,7 +4,7 @@
 
 lacre turns small values, above all sets of ids, into short, URL-safe tokens that travel in a link and must come back unchanged, with nothing stored on the server. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
 
-Status: v1 is not frozen yet. The ports are published at 0.x, and the TypeScript package is not on npm yet.
+Status: v1 is not frozen yet. The Python, Go, .NET, Rust and Java ports are published at 0.x; the PHP port and the TypeScript package are not published yet.
 
 ![How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state and its expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: shared favorites, a comparison, an unsubscribe link, a guest order, a download and a draft preview.](.github/assets/how-it-works.svg)
 
@@ -59,17 +59,17 @@ const result = await decode(token, {
 
 ## Install
 
-The TypeScript package is not on npm yet, so `npm install lacre` fails until it is published; each language's page has the details. The ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.
+The TypeScript package is not on npm yet, so `npm install lacre` fails until it is published, and the PHP port installs from this repository; each language's page has the details. The published ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.
 
-| Language                                                              | Install                                                                                                    |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `npm install lacre`                                                                                        |
-| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install lacre`                                                                                        |
-| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go`                                                               |
-| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `dotnet add package Lacre`                                                                                 |
-| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `lacre = "0.1"` under `[dependencies]`                                                                     |
-| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `<groupId>io.github.gn0m0-dei</groupId>`<br>`<artifactId>lacre</artifactId>`<br>`<version>0.1.0</version>` |
-| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | `composer require gn0m0-dei/lacre`                                                                         |
+| Language                                                              | Install                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `npm install lacre`                                                                                                                                                            |
+| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install lacre`                                                                                                                                                            |
+| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go`                                                                                                                                   |
+| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `dotnet add package Lacre`                                                                                                                                                     |
+| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `lacre = "0.1"` under `[dependencies]`                                                                                                                                         |
+| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `<groupId>io.github.gn0m0-dei</groupId>`<br>`<artifactId>lacre</artifactId>`<br>`<version>0.1.0</version>`                                                                     |
+| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | `git clone https://github.com/Gn0m0-dei/lacre`<br>`cd your-project`<br>`composer config repositories.lacre path ../lacre/ports/php`<br>`composer require gn0m0-dei/lacre:@dev` |
 
 ## Documentation
 

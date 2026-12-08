@@ -5,7 +5,7 @@ description: Install lacre in TypeScript, Python, Go, .NET, Rust, Java or PHP.
 
 import Install from '#components/Install.astro'
 
-Status: v1 is not frozen yet. The ports are published at 0.x on their registries, and the TypeScript package is not on npm yet:
+Status: v1 is not frozen yet. The Python, Go, .NET, Rust and Java ports are published at 0.x on their registries; the PHP port installs from this repository, and the TypeScript package is not on npm yet:
 
 <Install />
 
@@ -15,6 +15,6 @@ Status: v1 is not frozen yet. The ports are published at 0.x on their registries
 - **.NET**: the `Lacre` package on NuGet.
 - **Rust**: the `lacre` crate on crates.io. `base64` is only for the quick start, which reads the master key from base64url text.
 - **Java**: `io.github.gn0m0-dei:lacre` on Maven Central.
-- **PHP**: `gn0m0-dei/lacre` on Packagist, served from a read-only split repository that holds the port at its root.
+- **PHP**: there is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository.
 
-The ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.
+The published ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.

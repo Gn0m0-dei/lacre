@@ -58,17 +58,21 @@ test_release_tag() {
   expect_tag "$repo" ports/rust/v0.1.0 $'port=rust\nversion=0.1.0'
   expect_tag "$repo" ports/java/v0.1.0 $'port=java\nversion=0.1.0'
   expect_tag "$repo" ports/php/v0.1.0 $'port=php\nversion=0.1.0'
+  expect_tag "$repo" v1.0.0 $'port=typescript\nversion=1.0.0'
+  expect_tag "$repo" v0.10.2 $'port=typescript\nversion=0.10.2'
 
   local tag
   for tag in ports/node/v0.1.0 ports/python/0.1.0 ports/python/v0.1 ports/python/v01.0.0 \
     ports/python/v0.1.0-rc.1 ports/python/v0.1.0/extra ports/../v0.1.0 ports/python/../go/v0.1.0 \
-    v0.1.0 packages/lacre/v0.1.0; do
+    packages/lacre/v0.1.0 typescript/v1.0.0 ports/typescript/v1.0.0 v1.0 v01.0.0 v1.0.0-rc.1 vfoo \
+    v1.0.0/extra vv1.0.0 1.0.0; do
     expect_rejected "$repo" "$tag"
   done
 
   git -C "$repo" switch -q -c side
   commit_file "$repo" side.txt side
   expect_rejected "$repo" ports/python/v0.1.0
+  expect_rejected "$repo" v1.0.0
   git -C "$repo" switch -q main
 }
 

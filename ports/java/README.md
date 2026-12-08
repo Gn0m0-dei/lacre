@@ -2,7 +2,7 @@
 
 The Java port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
 
-Status: published at 0.x; v1 is not frozen yet.
+Status: published at 0.x; v1 is frozen.
 
 ## Requirements
 

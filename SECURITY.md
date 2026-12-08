@@ -8,7 +8,7 @@ Say which implementation and version it affects, what an attacker controls and w
 
 ## Supported versions
 
-Security fixes go to the latest release of each package on its registry: the TypeScript package on npm, and the ports on PyPI, the Go module proxy, NuGet, crates.io and Maven Central. A fix lands on the `main` branch and ships in a new release; older releases get no fixes. The PHP port is not published yet, so its fixes reach users through the `main` branch, from which it installs.
+Security fixes go to the latest release of each package on its registry: the TypeScript package `@gn0m0-dei/lacre` on npm, and the ports on PyPI, the Go module proxy, NuGet, crates.io and Maven Central. A fix lands on the `main` branch and ships in a new release; older releases get no fixes. The PHP port is not published yet, so its fixes reach users through the `main` branch, from which it installs.
 
 ## Scope
 

@@ -10,7 +10,7 @@ const CLONE = `git clone ${SITE.repository}`
 const lines = (...text: readonly string[]) => text.join(NEWLINE)
 
 export const INSTALL: Readonly<Record<Language, readonly InstallBlock[]>> = Object.freeze({
-  [Language.TypeScript]: [{ code: 'npm install lacre', format: InstallFormat.Shell }],
+  [Language.TypeScript]: [{ code: 'pnpm add @gn0m0-dei/lacre', format: InstallFormat.Shell }],
   [Language.Python]: [{ code: 'pip install lacre', format: InstallFormat.Shell }],
   [Language.Go]: [
     { code: 'go get github.com/Gn0m0-dei/lacre/ports/go', format: InstallFormat.Shell },

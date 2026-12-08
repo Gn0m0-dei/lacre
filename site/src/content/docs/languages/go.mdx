@@ -1,0 +1,94 @@
+---
+title: Go
+description: The Go port of lacre, where its API differs from TypeScript, contexts, key stores and FIPS mode.
+---
+
+import LanguageExample from '#components/LanguageExample.astro'
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The Go port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/go`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/go): in this repository, not yet published. Its API keeps the names of the TypeScript package in Go's style, and every guide applies to it.
+
+## Requirements
+
+- Go 1.26 or later.
+- No dependency outside the standard library, which provides HKDF-SHA256, HMAC-SHA256, AES-256-GCM, the constant-time tag comparison and the nonces.
+
+## Install
+
+There is no tagged release yet. Add the port from the repository's `main` branch:
+
+<LanguageInstall language={Language.Go} />
+
+Import the package under an explicit name, because the last element of its path, `go`, is not the package name:
+
+<LanguageExample id="go-import" language={Language.Go} />
+
+## API differences from TypeScript
+
+### Names and types
+
+- `Encode` and `Decode` take a `context.Context` first, and their options in an `EncodeOptions` or `DecodeOptions` struct: `Mode`, `Keys`, `Purpose`, `ExpiresIn`, `ClockTolerance` and `Pad`. They return an error instead of throwing one. The built-in codecs are `IDSet` and `Bytes`, and the modes `lacre.Seal` and `lacre.Sign`.
+- `Decode` takes the allowed codecs as a `map[string]lacre.Decoder[Out]` and returns a `Decoded` with `Value`, `Codec`, `KeyID` and `ExpiresAt`. `ExpiresAt` is a UTC `time.Time`, the zero `time.Time` for a token that never expires, and `Decode` accepts the token through the whole of that second.
+- `ExpiresIn` is a pointer to a positive whole number of seconds. A nil `ExpiresIn`, the default, issues a token that never expires; a pointer to zero is an `*ArgumentError`, not a way to ask for no expiry. `ClockTolerance` is a non-negative whole number of seconds, 0 by default.
+- `Pad` lists bucket sizes in bytes. A nil `Pad` means no padding, and a non-nil empty list is an `*ArgumentError`.
+- `KeyringFrom(active, keys)` builds a `*StaticKeyring`, a snapshot, and returns an `*ArgumentError` when a key is not 32 bytes, as with an unset variable, which decodes to no bytes. A `StaticKeyring` never prints or serializes its keys: `String` and every `fmt` verb show only the active key id, and two keyrings are equal only when they share one snapshot. Go offers no dependable way to erase memory that the garbage collector may have copied, so lacre never wipes keys.
+
+`Decoded` is a plain struct, so `fmt`'s `%v`, `%+v` and `%#v`, `log` and `slog` print its `Value`: in seal mode, the very data the token hides. Never log a decoded result, or anything that formats it.
+
+### Contexts and key stores
+
+There is no separate asynchronous API: `Encode` and `Decode` block until the keyring's `Resolve` returns. They pass their `ctx` to `Resolve` unchanged and never read it themselves, so honoring a deadline or a cancellation is the keyring's job; in a request handler, pass the request's context. The keyring that `KeyringFrom` builds never blocks and ignores `ctx`.
+
+To read keys from a live store, implement `Keyring`: an `ActiveKeyID` method and a `Resolve` method, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). `Resolve` returns the 32-byte master key, or a nil slice and no error for an unknown or revoked key id, which makes `Encode` and `Decode` return `ErrUnknownKey`. Only nil means no key: a non-nil slice of any other length, the empty slice included, is an `*ArgumentError`.
+
+When the store cannot be reached, return an error: lacre returns that same error value, so `==` and `errors.Is` both hold, and an outage is never reported as an unknown key. A `Resolve` that blocks should return when `ctx` is done, and its error, `ctx.Err()` included, reaches the caller as is. Never turn a cancelled lookup into nil and no error: lacre would then report `ErrUnknownKey`, a token error, for a request that was cancelled.
+
+### Codecs
+
+Every entry of the codecs map is a `Decoder[Out]` with the same `Out`, so to accept tokens of two codecs with different value types in one call, wrap each in an adapter to a common type, such as `any`, and switch on the type of the value, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. The embedded `Decoder` gives the adapter its `ID` method. A nil or empty map of codecs is valid: every token that gets as far as the codec check then returns `ErrUnknownCodec`.
+
+Any type with the `ID` and `Encode` methods of `Encoder[In]` and the `Decode` method of `Decoder[Out]` is a `Codec[In, Out]`, which serves `Encode` and `Decode` alike. A codec id of 0 is an `*ArgumentError`.
+
+- An error that the codec's `Encode` returns reaches the caller of `lacre.Encode` unchanged, and no token is issued.
+- The codec's `Decode` runs only after the token's tag has verified. When it returns an error, lacre's `Decode` returns an error that matches `ErrTampered`, has its message and unwraps to the codec's error, so `errors.Is` also matches whatever the codec returned: a codec that returns a lacre sentinel, such as `ErrExpired`, makes the error match both `ErrTampered` and that sentinel. Return errors of your own.
+
+### Errors
+
+The token errors are six sentinels, `ErrTampered`, `ErrExpired`, `ErrUnknownKey`, `ErrUnknownCodec`, `ErrVersion` and `ErrPaddingOverflow`, with the TypeScript messages. `errors.Is(err, lacre.ErrToken)` holds for each of them and for nothing else that lacre returns. Every failure except a codec's returns the sentinel itself, so `err == lacre.ErrTampered` holds and `errors.Unwrap(err)` is nil; the one cause ever attached is a codec's own error, after the tag has verified, so match token errors with `errors.Is`.
+
+Everything else means a bug or an outage, not a bad token, and never matches `ErrToken`. lacre checks its arguments, the mode first, before it reads the token or calls `Resolve`. A wrong type does not compile, so the only argument error is `*ArgumentError`, whose message names what it rejected; match it with `errors.As` or `errors.AsType`:
+
+| Error            | Returned for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `*ArgumentError` | a `Mode` other than `lacre.Sign` or `lacre.Seal`; a nil `Keys`, a nil codec on `Encode` or a nil entry among the codecs of `Decode`; a `Purpose` that is empty, longer than 255 bytes or not valid UTF-8; an `ExpiresIn` that points to zero, to a negative duration, to a fraction of a second or to an expiry past 32-bit time; a negative `ClockTolerance` or one with a fraction of a second; a non-nil empty `Pad` or a size outside 1 to 65,536; a codec id of 0, on `Encode` or among the codecs of `Decode`; two allowed codecs that share an id; an id above 2^53 - 1 for `IDSet`; a master key that is not 32 bytes, nil included, in `KeyringFrom`; a non-nil key that is not 32 bytes from `Resolve`; an active key id missing from the keys of `KeyringFrom` |
+| any other error  | returned by your keyring's `Resolve` or by a codec's `Encode`, passed through as the same value; the platform's AES-GCM error in seal mode under `GODEBUG=fips140=only`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+The zero values follow these rules:
+
+- `Mode`: the zero value is no mode, an `*ArgumentError`.
+- `Purpose`: the empty string is an `*ArgumentError`.
+- `ExpiresIn`: nil means a token that never expires; a pointer to zero is an `*ArgumentError`.
+- `ClockTolerance`: zero means no tolerance.
+- `Pad`: nil means no padding; a non-nil empty slice is an `*ArgumentError`.
+- the codecs of `Decode`: a nil or empty map is valid, and every token that gets as far as the codec check returns `ErrUnknownCodec`.
+- the key that `Resolve` returns: nil means no key, `ErrUnknownKey`; a non-nil empty slice is an `*ArgumentError`.
+
+A typed nil pointer inside `Keys` or a codec is not detected. A panic in your keyring or codec reaches the caller with its own value: lacre never recovers.
+
+## FIPS 140-3 mode
+
+`GODEBUG=fips140=only` is not supported. In that mode Go refuses AES-GCM with a nonce that the caller passes in, so every seal-mode `Encode` and `Decode` that reaches AES-GCM returns the platform's error unchanged, never as a token error. Sign mode uses only HKDF-SHA256 and HMAC-SHA256 and keeps working. `GODEBUG=fips140=on` does not refuse that use of AES-GCM, and both modes work under it.
+
+## Running the tests
+
+From `ports/go`, check that `go.mod` is tidy, check the formatting, run the vet and run the tests, which read the shared vectors from `../../spec/vectors/v1.json` and run every documented example:
+
+```sh
+go mod tidy -diff
+gofmt -l .
+go vet ./...
+go test -count=1 ./...
+```
+
+`go mod tidy -diff` and `gofmt -l .` print nothing when everything is in order. CI runs these commands on the latest patch of Go 1.26 and of Go 1.27, and checks that `go list -m all` prints only this module, since the port depends on nothing outside the standard library.

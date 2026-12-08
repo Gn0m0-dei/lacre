@@ -1,0 +1,58 @@
+---
+title: TypeScript
+description: The TypeScript package of lacre, the reference the other languages follow, its runtimes, its key stores and its tests.
+---
+
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The TypeScript package is the reference implementation: the guides show its API, and the page of every other language says where that language differs from it. It lives in [`packages/lacre`](https://github.com/Gn0m0-dei/lacre/tree/main/packages/lacre), and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json).
+
+## Requirements
+
+- ESM only, with no runtime dependencies.
+- Node.js 22.12 or later, Deno or Bun, the runtimes CI tests. lacre uses only Web Crypto and standard web globals; browsers and Workers provide both, but CI does not test them.
+
+## Install
+
+<LanguageInstall language={Language.TypeScript} />
+
+Status: pre-release. The format and the API are not published yet.
+
+## The API in short
+
+- `encode(value, options)` and `decode(token, options)` return a `Promise`, because Web Crypto is asynchronous. `encode` takes the `codec`, the `mode`, the `keys` and the `purpose`, and optionally `expiresIn` and `pad`; `decode` takes the allowed `codecs` by name, the `mode`, the `keys` and the `purpose`, and optionally `clockTolerance`. The built-in codecs are `idSet` and `bytes`, and the modes `Mode.Seal` and `Mode.Sign`.
+- `decode` resolves to the `value`, the `codec` that matched, the `keyId` and, for a token that expires, `expiresAt`, a `Date` at a whole second. A token issued without `expiresIn` never expires and its result has no `expiresAt`.
+- `expiresIn` and `clockTolerance` are whole seconds, not milliseconds.
+- `keyring({ active, keys })` builds a snapshot keyring: it copies the keys when it is built, and later changes to the object you passed or to the key bytes have no effect. It throws a `RangeError` when a key is not 32 bytes or the active key id is not among its keys.
+
+## Key stores
+
+A keyring is any object with an `activeKeyId` and a `resolve` function, so you can write a resolver over your own key store, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). `resolve` returns a `Promise` of `{ key }` with the 32-byte master key, or of `{}` for an unknown or revoked key, which makes `encode` and `decode` fail with `UnknownKeyError`.
+
+When the key service is unreachable, throw or reject instead: lacre lets that error through unchanged, so it is never reported as an unknown key. If your secret manager's SDK throws a not-found error for a missing key, map that error to `{}` in your resolver: otherwise it escapes as an error that is not a `LacreError`, and your application answers with a 500 instead of the generic answer it gives a bad token. lacre keeps no cache and calls `resolve` for every token it issues or opens; a cache in your resolver saves calls to the key service, but delays a revocation for as long as it keeps the key.
+
+## Errors
+
+Every failure caused by the token itself is a `LacreError`: `TamperedError`, `ExpiredError`, `UnknownKeyError`, `UnknownCodecError`, `VersionError` and `PaddingOverflowError`, each with a fixed message that [Errors](/lacre/guides/errors/) lists. The `LacreErrorName` enum lists these names and `LacreError`'s own, for a `switch` on `error.name`.
+
+Errors that are not a `LacreError` mean a bug or an outage, not a bad token, and should reach your error handling:
+
+- a `RangeError` for invalid options: a purpose that is not well-formed Unicode of 1 to 255 UTF-8 bytes, an invalid `expiresIn`, `clockTolerance` or `pad`, a codec passed to `encode` whose id is not an integer from 1 to 255, a key id that is not an integer from 0 to 255, a `keyring()` whose `active` id is not among its `keys`, or a master key that is not 32 bytes;
+- a `TypeError` when `mode` is neither `Mode.Sign` nor `Mode.Seal`, checked first on `encode` and `decode`, before the keyring is called;
+- a `TypeError` when two allowed codecs share an id, checked before `decode` reads the token;
+- a `TypeError` when a codec's `encode` returns something other than a `Uint8Array`;
+- any error your own keyring's `resolve` throws or rejects with, unchanged, so an unreachable key service is never reported as an unknown key.
+
+## Running the tests
+
+The repository is a [Vite+](https://viteplus.dev/guide/) monorepo, run with its `vp` command. From the repository root, install the dependencies against the lockfile, build every package, check the formatting, the lint and the types, and run the tests, which read the shared vectors from `spec/vectors/v1.json` and run every documented example:
+
+```sh
+vp install --frozen-lockfile
+vp run -r build
+vp check
+vp run -r test
+```
+
+CI runs these commands on Node.js 22, 24 and 26, then signs and seals a token with the built package and opens it again on Node.js, Deno and Bun, with `packages/lacre/scripts/smoke.mjs`.

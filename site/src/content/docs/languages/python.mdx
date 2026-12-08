@@ -1,0 +1,89 @@
+---
+title: Python
+description: The Python port of lacre, where its API differs from TypeScript, and what it keeps out of tracebacks.
+---
+
+import LanguageExample from '#components/LanguageExample.astro'
+import LanguageInstall from '#components/LanguageInstall.astro'
+import { Language } from '#config/languages.model.ts'
+
+The Python port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/python`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/python): in this repository, not yet published. Its API keeps the names of the TypeScript package in Python's casing, and every guide applies to it.
+
+## Requirements
+
+- Python 3.11 or later.
+- One dependency, [`cryptography`](https://cryptography.io) 50.0.0 or later, for HKDF-SHA256 and AES-256-GCM. HMAC-SHA256 and the constant-time tag comparison come from the standard library.
+
+## Install
+
+There is no PyPI release yet. Install the port from the repository:
+
+<LanguageInstall language={Language.Python} />
+
+## API differences from TypeScript
+
+### Names and types
+
+- Options are keyword arguments in snake case: `expires_in`, `clock_tolerance`, `pad`. The built-in codecs are `ID_SET` and `BYTES`, and the modes `Mode.SEAL` and `Mode.SIGN`.
+- `decode` returns a `Decoded` with `value`, `codec`, `key_id` and `expires_at`. `expires_at` is an aware UTC `datetime`, or `None` for a token that never expires.
+- `expires_in` and `clock_tolerance` are whole seconds, as `int`s.
+- `keyring(active=..., keys={...})` builds the snapshot keyring and raises `ValueError` when a key is not 32 bytes. Its `repr` shows only the active key id, and it cannot be pickled.
+
+`Decoded` is a frozen dataclass, so its `repr`, which `str`, f-strings and `logging` use, prints `value`: in seal mode, the very data the token hides. Never log a decoded result, or anything that formats it.
+
+### Async
+
+`encode` and `decode` are synchronous. `aencode` and `adecode` take the same arguments, issue the same tokens and raise the same errors; the only difference is that they await the key. The keyring that `keyring(...)` builds serves both:
+
+<LanguageExample id="python-async" language={Language.Python} />
+
+lacre never starts an event loop and never runs one variant through the other: the event loop belongs to the application.
+
+### Key stores
+
+A class with an `active_key_id` and a `resolve` method is a `Keyring`; one with an `aresolve` coroutine is an `AsyncKeyring`, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). The resolver returns the 32-byte master key as `bytes`, `bytearray` or `memoryview`, or `None`, which makes encode and decode raise `UnknownKeyError`. When the key store is unreachable, raise instead: lacre lets that exception through unchanged, `asyncio.CancelledError` included, so an outage is never reported as an unknown key.
+
+### Codecs
+
+Any object with an `id`, an `encode` method and a `decode` method is a codec. `Codec[ValueIn, ValueOut]` is a protocol over the type a codec encodes and the type it decodes. To accept tokens of two codecs with different value types in one call, annotate the mapping with the union of their decoded types, with `Never` as the first argument to say that the mapping is only used to decode, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. mypy needs the annotation; pyright infers it.
+
+An exception that a codec's `encode` raises reaches the caller of `encode`. A codec's `decode` runs only after the token's tag has verified; an exception it raises becomes a `TamperedError` whose `__cause__` is that exception.
+
+### Errors
+
+The token errors have the TypeScript names and messages, as subclasses of `LacreError`. Every `TamperedError` carries the same message and no detail; the one cause ever attached is a codec's own exception, after the tag has verified. Token errors can be pickled, notes included.
+
+Everything else means a bug or an outage, not a bad token, and is never a `LacreError`. lacre checks its arguments before it reads the token or calls the resolver:
+
+| Exception           | Raised for                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TypeError`         | an argument of the wrong type: a `mode` that is not a `Mode`; a `purpose` or token that is not a `str`; `codecs` that is not a mapping; an `expires_in`, `clock_tolerance`, `pad` size, key id or codec id that is not an `int`, `bool` included; a `pad` that is text or bytes; a master key that is not `bytes`, `bytearray` or `memoryview`; ids for `ID_SET` that are not `int`s, or that are bytes; a codec whose `encode` returns something other than `bytes` |
+| `ValueError`        | an argument of the right type with a wrong value: a purpose that is empty, longer than 255 UTF-8 bytes or not encodable as UTF-8; an `expires_in` below 1 or past 32-bit time; a negative `clock_tolerance`; an empty `pad` or a size outside 1 to 65,536; a key id outside 0 to 255; a master key that is not 32 bytes; an active key id missing from the keys; a codec id outside 1 to 255; two allowed codecs that share an id; ids outside 0 to 2^53 - 1         |
+| any other exception | raised by your resolver or by a codec's `encode`, passed through unchanged                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## Keys and tokens in tracebacks
+
+A Python traceback keeps the local variables of every frame. lacre keeps the master key, and the subkey derived from it, which can issue tokens of that mode and purpose, out of the frames of every token error (`LacreError`) that encode or decode raises, and in seal mode it keeps the decrypted payload out of them too, except in the frames of a codec whose `decode` fails, the built-in codecs included. A traceback can still hold:
+
+- the token's bytes, in decode's frames;
+- the payload, decrypted in seal mode, in the frames of a codec whose `decode` fails, which are in the traceback of the `TamperedError`'s `__cause__`;
+- the master key, in the `TypeError` or `ValueError` that `keyring`, encode or decode raises for a key of the wrong type or length;
+- the master key or the subkey, in an exception that the `cryptography` library raises for its own reasons, which lacre lets through unchanged;
+- your own frames: a function that keeps the key in a local variable while it calls encode or decode, module-level code that does, since a module's locals are its globals, your resolver and your codecs.
+
+Any tool that records local variables copies them: Sentry's Python SDK does so by default (`include_local_variables=True`), and so do `traceback.TracebackException(capture_locals=True)`, `pytest --showlocals` and rich's `show_locals`. Turn local-variable capture off in any error tracker that can receive a lacre exception, never format a lacre traceback with its locals, and keep tracebacks out of your responses.
+
+## Running the tests
+
+The port uses [uv](https://docs.astral.sh/uv/). From `ports/python`, install the dependencies, check the formatting and the lint, run both type checkers in strict mode and run the tests, which read the shared vectors from `../../spec/vectors/v1.json`:
+
+```sh
+uv sync
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy
+uv run pyright
+uv run pytest
+```
+
+CI checks that `uv.lock` is current and runs these commands with `--locked`: on Python 3.11 after re-locking with `lowest-direct`, and on Python 3.15 with the committed lock, resolved with `highest`. To run the `lowest-direct` job yourself, set `UV_RESOLUTION=lowest-direct` for every command; uv then rewrites `uv.lock`, so restore it afterwards with `git checkout uv.lock`.

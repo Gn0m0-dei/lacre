@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
+import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
 import { LANGUAGES } from '#config/languages.ts'
 import { Language } from '#config/languages.model.ts'
@@ -8,6 +9,7 @@ import { specificationPage } from '#helpers/specification.ts'
 import {
   ATTRIBUTE_END,
   BUILD_FIRST,
+  BUILT_SITE,
   builtPageAt,
   CODE_LANGUAGE_ATTRIBUTE,
   HOME_PAGE,
@@ -59,6 +61,8 @@ const SECTION_HEADING = /^#{2,3} /
 
 const LINE_BREAK = '\n'
 
+const INFOGRAPHIC_SOURCE = /src="([^"]*how-it-works[^"]*\.svg)"/g
+
 const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
 
 const captured = (text: string, pattern: RegExp) =>
@@ -97,6 +101,19 @@ const pageCodeLanguages = new Map([
 describe('the built site', () => {
   it('has a home page titled with the site title', () => {
     expect(builtPage(HOME_PAGE)).toMatch(new RegExp(`<title>[^<]*${SITE.title}`))
+  })
+
+  it('shows the how-it-works infographic on the home page, with its alt text', () => {
+    const page = builtPage(HOME_PAGE)
+    const sources = captured(page, INFOGRAPHIC_SOURCE)
+
+    expect(page).toContain(`alt="${HOW_IT_WORKS_ALT}"`)
+    expect(sources).toHaveLength(1)
+    expect(
+      sources.every((source) =>
+        existsSync(new URL(source.slice(`${SITE.base}/`.length), BUILT_SITE)),
+      ),
+    ).toBe(true)
   })
 
   it('shows the quick start and then the install commands on the home page, in seven languages', () => {

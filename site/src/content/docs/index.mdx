@@ -15,12 +15,15 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components'
+import { Image } from 'astro:assets'
+import howItWorks from '#repo/.github/assets/how-it-works.svg'
 import Example from '#components/Example.astro'
 import Install from '#components/Install.astro'
+import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 
 lacre turns small values, above all sets of ids, into short, URL-safe tokens that travel in a link and must come back unchanged, with nothing stored on the server. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
 
-{/* how-it-works.svg comes here in task 4.1 */}
+<Image src={howItWorks} alt={HOW_IT_WORKS_ALT} />
 
 ## Why lacre
 

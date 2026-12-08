@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,9 +17,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Random;
-import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.function.Executable;
@@ -1386,81 +1383,6 @@ final class SharedCases {
             new CodecIdCase("spec-section9.1-codec-id-minus-1", -1));
 
     private PlanPublicApi() {}
-  }
-
-  static final class PlanReadme {
-    static final long TIMEOUT_SECONDS = 10L;
-    static final Path README = Path.of("README.md");
-    static final Path SOURCE =
-        Path.of(
-            "src", "test", "java", "io", "github", "gn0m0_dei", "lacre", "ReadmeExamplesTest.java");
-    static final String JAVA = "java";
-    static final Set<String> FENCE_LANGUAGES = Set.of(JAVA, "sh", "xml");
-    static final int JAVA_BLOCKS = 11;
-    static final List<String> FENCE_MARKERS = List.of("```", "~~~");
-    static final String MASTER_KEY_VARIABLE = "LACRE_MASTER_KEY";
-    static final String MASTER_KEY_TEXT = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
-    static final String SHORT_MASTER_KEY_TEXT = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHg";
-    static final String SECOND_MASTER_KEY =
-        "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
-    static final int ACTIVE_KEY_ID = 1;
-    static final String NOT_SET = "LACRE_MASTER_KEY is not set";
-    static final String NOT_BASE64URL = "LACRE_MASTER_KEY is not base64url";
-    static final String NOT_32_BYTES = "LACRE_MASTER_KEY is not 32 bytes";
-    static final String MALFORMED_KEY_TEXT = "BDFGHIJNOPQUVWXZcfghjkmpqvwxz015789-BDFGHIJ";
-    static final String ILLEGAL_KEY_CHARACTERS = "+/*.";
-    static final int MIDDLE_POSITION = 21;
-    static final List<Integer> ILLEGAL_KEY_POSITIONS = List.of(0, MIDDLE_POSITION, 42);
-    static final String FAVORITES = "favorites";
-    static final String BOOKMARKS = "bookmarks";
-    static final int NONCE_BYTES = 12;
-    static final int PADDED_TOKEN_LENGTH = 132;
-    static final Duration SEVEN_DAYS = Duration.ofDays(7);
-    static final String KEY_STORE_UNREACHABLE = "key store unreachable";
-    static final String NOT_A_TOKEN = "not a token";
-    static final String LEGACY_FAVORITES = "5,12,87";
-    static final String LEGACY_SEPARATOR = ",";
-    static final String CURSOR = "cursor";
-    static final String CURSOR_PURPOSE = "next-page:orders";
-    static final int CURSOR_POSITION = 4200;
-    static final int CURSOR_CODEC_ID = 0x80;
-    static final int SHORT_CURSOR_LENGTH = 3;
-    static final int ROTATED_KEY_ID = 2;
-    static final int FOREIGN_KEY_ID = 9;
-    static final String XML = "xml";
-    static final String SH = "sh";
-    static final Path POM = Path.of("pom.xml");
-    static final Path WRAPPER_PROPERTIES = Path.of(".mvn", "wrapper", "maven-wrapper.properties");
-    static final Path MODULE_INFO = Path.of("src", "main", "java", "module-info.java");
-    static final Path CI_WORKFLOW = Path.of("..", "..", ".github", "workflows", "ci.yml");
-    static final Pattern POM_COORDINATES =
-        Pattern.compile(
-            "</modelVersion>\\s*<groupId>([^<]+)</groupId>\\s*<artifactId>([^<]+)</artifactId>"
-                + "\\s*<version>([^<]+)</version>");
-    static final Pattern POM_BCPROV_VERSION =
-        Pattern.compile("<artifactId>bcprov-jdk18on</artifactId>\\s*<version>([^<]+)</version>");
-    static final Pattern WRAPPER_MAVEN_VERSION =
-        Pattern.compile("distributionUrl=\\S*/apache-maven-([0-9.]+)-bin\\.zip");
-    static final Pattern MODULE_NAME = Pattern.compile("module\\s+([\\w.]+)\\s*\\{");
-    static final String DEPENDENCY_BLOCK =
-        "<dependency>\n  <groupId>%s</groupId>\n  <artifactId>%s</artifactId>\n"
-            + "  <version>%s</version>\n</dependency>";
-    static final String MODULE_STATEMENT = "one module, `%s`";
-    static final String REQUIRES_STATEMENT = "`requires %s;`";
-    static final String MAVEN_STATEMENT = "downloads Maven %s and checks its SHA-256";
-    static final String BCPROV_STATEMENT = "`bcprov-jdk18on` %s";
-    static final String INSTALL_COMMAND = "./mvnw -B install";
-    static final String VERIFY_COMMAND = "./mvnw -B verify";
-    static final String CI_VERIFY_STEP = "      - run: ./mvnw -B verify\n";
-    static final String TAB = "\t";
-    static final String CODE_INDENTATION = "    ";
-    static final Pattern LIST_ITEM = Pattern.compile(" {0,3}(?:[-*+]|\\d+[.)])[ \\t]");
-
-    private PlanReadme() {}
-
-    static byte[] second32ByteKey() {
-      return hex(SECOND_MASTER_KEY);
-    }
   }
 
   static final class PlanAsync {

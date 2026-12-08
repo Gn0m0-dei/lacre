@@ -729,43 +729,22 @@ internal static class TestData
 
     internal static class Readme
     {
-        internal const string ReadmeFileMetadata = "ReadmeFile";
-        internal const string ExamplesSourceMetadata = "ReadmeExamplesSource";
-        internal const int CSharpBlockCount = 12;
         internal const string MasterKeyVariable = "LACRE_MASTER_KEY";
         internal const string MasterKeyText = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
         internal const byte ActiveKeyId = 1;
         internal const byte RotatedActiveKeyId = 2;
         internal const string Purpose = "favorites";
-        internal const string OtherPurpose = "orders";
         internal const string FavoritesCodec = "favorites";
         internal const string LegacyCodec = "legacy";
         internal const string LegacyPayload = "5,12,87";
         internal const char LegacySeparator = ',';
         internal const long LifetimeSeconds = 604_800L;
-        internal const long CursorLifetimeSeconds = 3_600L;
-        internal const int SealedTokenLength = 51;
-        internal const int SignedTokenLength = 35;
-        internal const int PaddedTokenLength = 132;
-        internal const int LargestPayloadInTheFirstBucket = 63;
-        internal const string DecodedValueText = "Value = ";
         internal const string CursorCodec = "cursor";
-        internal const string CursorPurpose = "next-page:orders";
-        internal const byte CursorCodecId = 0x80;
         internal const uint CursorPosition = 4_200;
         internal const int UndefinedSortDirection = 2;
-        internal const int CursorTokenLength = 38;
-        internal const string CursorText = "Position = 4200";
         internal const string ValueParameter = "value";
         internal const string StoreOutage = "key store unreachable";
-        internal const string StoreCancellation = "key store lookup cancelled";
 
         internal static readonly IReadOnlyList<long> Ids = [5L, 12L, 87L];
-
-        internal static readonly IReadOnlyList<(string Name, string Payload)> UnreadableCursorPayloads =
-        [
-            ("readme-cursor-wrong-length", "00001068"),
-            ("readme-cursor-unknown-direction", "0000106802"),
-        ];
     }
 }

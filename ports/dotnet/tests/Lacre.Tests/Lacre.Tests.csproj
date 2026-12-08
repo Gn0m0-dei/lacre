@@ -11,7 +11,5 @@
   </ItemGroup>
   <ItemGroup>
     <AssemblyMetadata Include="VectorFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../spec/vectors/v1.json'))" />
-    <AssemblyMetadata Include="ReadmeFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../README.md'))" />
-    <AssemblyMetadata Include="ReadmeExamplesSource" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)ReadmeExamplesTests.cs'))" />
   </ItemGroup>
 </Project>

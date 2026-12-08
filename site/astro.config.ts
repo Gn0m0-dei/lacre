@@ -1,10 +1,8 @@
-import { fileURLToPath } from 'node:url'
 import starlight from '@astrojs/starlight'
 import { defineConfig } from 'astro/config'
 import { Language } from '#config/languages.model.ts'
+import { REPOSITORY_ALIAS } from '#config/repository.ts'
 import { SITE } from '#config/site.ts'
-
-const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 export default defineConfig({
   base: SITE.base,
@@ -54,5 +52,5 @@ export default defineConfig({
     }),
   ],
   site: SITE.origin,
-  vite: { resolve: { alias: { '#repo': REPOSITORY_ROOT } } },
+  vite: { resolve: { alias: REPOSITORY_ALIAS } },
 })

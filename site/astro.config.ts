@@ -1,0 +1,20 @@
+import { fileURLToPath } from 'node:url'
+import starlight from '@astrojs/starlight'
+import { defineConfig } from 'astro/config'
+import { SITE } from '#config/site.ts'
+
+const REPOSITORY_ROOT = fileURLToPath(new URL('..', import.meta.url))
+
+export default defineConfig({
+  base: SITE.base,
+  integrations: [
+    starlight({
+      description: SITE.description,
+      editLink: { baseUrl: SITE.editBase },
+      social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],
+      title: SITE.title,
+    }),
+  ],
+  site: SITE.origin,
+  vite: { resolve: { alias: { '#repo': REPOSITORY_ROOT } } },
+})

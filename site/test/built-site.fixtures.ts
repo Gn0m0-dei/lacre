@@ -15,3 +15,9 @@ export const TEXT_ENCODING = 'utf8'
 export const CODE_LANGUAGE_ATTRIBUTE = 'data-language="'
 
 export const ATTRIBUTE_END = '"'
+
+export const SPECIFICATION_PAGE = new URL('specification/index.html', BUILT_SITE)
+
+export const VECTORS_PAGE = new URL('specification/vectors/index.html', BUILT_SITE)
+
+export const SPECIFICATION_SOURCE = new URL('../../SPEC.md', import.meta.url)

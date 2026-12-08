@@ -1,0 +1,31 @@
+---
+title: Test vectors
+description: The shared test vectors of the lacre v1 format, and how each implementation runs them.
+---
+
+[`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json) is the executable form of the [specification](/lacre/specification/): every implementation, the TypeScript package included, must pass all of it, byte for byte. [Section 11](/lacre/specification/#11-test-vectors) defines its fields. It holds the published master keys, the positive vectors that an implementation must reproduce exactly, and the negative vectors that it must reject with the error kind each one names.
+
+Once v1 is released, the vectors never change and new cases are only added: a change to an existing vector requires a new format version.
+
+## Running the vectors
+
+An implementation runs the file like this:
+
+- Build the keyring from the published `keys` only.
+- Pin the clock to the vector's `now`, for encode and decode alike, and seal each positive seal vector with its `nonce`, through a non-public entry point: a caller never supplies a nonce.
+- Encode every positive vector's `input` with its `activeKeyId` active and its `expiresIn` and `pad`, to exactly its `token`, then decode that token, with only the vector's own `codec` allowed, back to its `input`.
+- Decode every negative vector's `token` with the listed `codecs` and its `clockTolerance`, with any published key active, and expect the error kind that `error` names.
+
+## Where each language runs them
+
+| Language   | Vector tests                                                                                                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | [`packages/lacre/test/vectors.test.ts`](https://github.com/Gn0m0-dei/lacre/blob/main/packages/lacre/test/vectors.test.ts)                                                                 |
+| Python     | [`ports/python/tests/test_vectors.py`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/python/tests/test_vectors.py)                                                                   |
+| Go         | [`ports/go/vectors_test.go`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/go/vectors_test.go)                                                                                       |
+| .NET       | [`ports/dotnet/tests/Lacre.Tests/VectorTests.cs`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/dotnet/tests/Lacre.Tests/VectorTests.cs)                                             |
+| Rust       | [`ports/rust/src/envelope/tests/vectors.rs`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/rust/src/envelope/tests/vectors.rs)                                                       |
+| Java       | [`ports/java/src/test/java/io/github/gn0m0_dei/lacre/VectorsTest.java`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/java/src/test/java/io/github/gn0m0_dei/lacre/VectorsTest.java) |
+| PHP        | [`ports/php/tests/VectorsTest.php`](https://github.com/Gn0m0-dei/lacre/blob/main/ports/php/tests/VectorsTest.php)                                                                         |
+
+A new implementation is built from the specification alone and checks itself against this file. The page of each [language](/lacre/languages/typescript/) says how to run its tests.

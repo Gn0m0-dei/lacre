@@ -4,6 +4,7 @@ import { INSTALL } from '#config/install.ts'
 import { LANGUAGES } from '#config/languages.ts'
 import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
+import { specificationPage } from '#helpers/specification.ts'
 import {
   ATTRIBUTE_END,
   BUILD_FIRST,
@@ -12,7 +13,10 @@ import {
   HOME_PAGE,
   INSTALL_PAGE,
   QUICK_START_PAGE,
+  SPECIFICATION_PAGE,
+  SPECIFICATION_SOURCE,
   TEXT_ENCODING,
+  VECTORS_PAGE,
 } from '#test/built-site.fixtures.ts'
 
 const builtPage = (page: URL) => {
@@ -45,6 +49,27 @@ const languagePage = (language: Language) => [
   SHELL,
 ]
 
+const PAGE_TITLE = /<h1[^>]*>([^<]*)</g
+
+const TABLE_OF_CONTENTS_ENTRY = /<span style="--depth: \d+;"[^>]*>([^<]*)</g
+
+const TABLE_OF_CONTENTS_TOP = 'Overview'
+
+const SECTION_HEADING = /^#{2,3} /
+
+const LINE_BREAK = '\n'
+
+const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
+
+const captured = (text: string, pattern: RegExp) =>
+  [...text.matchAll(pattern)].map(([, value = '']) => value)
+
+const sectionsOf = (markdown: string) =>
+  markdown
+    .split(LINE_BREAK)
+    .filter((line) => SECTION_HEADING.test(line))
+    .map((line) => line.replace(SECTION_HEADING, ''))
+
 const pageCodeLanguages = new Map([
   ['guides/sign-or-seal/', []],
   ['guides/purposes/', []],
@@ -65,6 +90,8 @@ const pageCodeLanguages = new Map([
   ['languages/rust/', languagePage(Language.Rust)],
   ['languages/java/', languagePage(Language.Java)],
   ['languages/php/', [...installFormatsOf(Language.Php), SHELL, SHELL]],
+  ['specification/', []],
+  ['specification/vectors/', []],
 ])
 
 describe('the built site', () => {
@@ -82,6 +109,20 @@ describe('the built site', () => {
 
   it('shows the key generation and then the quick start on the quick start page, in seven languages', () => {
     expect(codeLanguagesOf(QUICK_START_PAGE)).toEqual([...exampleLanguages, ...exampleLanguages])
+  })
+
+  it('renders SPEC.md under its own title, with each of its sections in the table of contents', () => {
+    const source = readFileSync(SPECIFICATION_SOURCE, TEXT_ENCODING)
+    const page = builtPage(SPECIFICATION_PAGE)
+
+    expect(captured(page, PAGE_TITLE)).toEqual([specificationPage(source).title])
+    expect(new Set(captured(page, TABLE_OF_CONTENTS_ENTRY))).toEqual(
+      new Set([TABLE_OF_CONTENTS_TOP, ...sectionsOf(source)]),
+    )
+  })
+
+  it('links the test vectors file of the repository from the vectors page', () => {
+    expect(builtPage(VECTORS_PAGE)).toContain(`href="${VECTORS_FILE}"`)
   })
 
   it.each([...pageCodeLanguages])(

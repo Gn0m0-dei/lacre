@@ -40,6 +40,7 @@ export default defineConfig({
           label: 'Languages',
           items: Object.values(Language).map((language) => `languages/${language}`),
         },
+        { label: 'Specification', items: ['specification', 'specification/vectors'] },
       ],
       social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],
       title: SITE.title,

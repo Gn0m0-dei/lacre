@@ -13,40 +13,68 @@ import (
 )
 
 func TestEncodeRejectsEverySpecSection91RowBeforeResolving(t *testing.T) {
-	for _, kind := range recordedKinds() {
-		for _, mode := range specSection5Modes {
-			for _, row := range encodeArgumentRows() {
-				t.Run(kind.name+"/"+mode.name+"/"+row.name, func(t *testing.T) {
-					keys, _ := kind.keys(t)
-					call := validEncodeCall(mode.mode, keys)
-					row.edit(&call)
-					got, err := call.run(t)
-					assertArgumentError(t, err, row.message)
-					if got != "" {
-						t.Errorf("encodeToken returned %q with its error, want no token", got)
+	for _, path := range encodePaths {
+		for _, kind := range recordedKinds() {
+			for _, mode := range specSection5Modes {
+				for _, row := range encodeArgumentRows() {
+					if row.atAFixedNow && path.readsTheClock {
+						continue
 					}
-					assertKeyringCalls(t, keys, row.activeReads, nil)
-				})
+					t.Run(path.name+"/"+kind.name+"/"+mode.name+"/"+row.name, func(t *testing.T) {
+						keys, _ := kind.keys(t)
+						call := validEncodeCall(mode.mode, keys)
+						row.edit(&call)
+						got, err := path.run(call, t)
+						assertArgumentError(t, err, row.message)
+						if got != "" {
+							t.Errorf("%s returned %q with its error, want no token", path.name, got)
+						}
+						assertKeyringCalls(t, keys, row.activeReads, nil)
+					})
+				}
 			}
 		}
 	}
 }
 
+func TestOnlyTheExpiresInRowsAtAFixedNowSkipThePublicEncode(t *testing.T) {
+	var skipped []string
+	for _, row := range encodeArgumentRows() {
+		if row.atAFixedNow {
+			skipped = append(skipped, row.name)
+		}
+	}
+	if want := []string{"spec-section91-expires-at-2-pow-32", "plan-3.5-expires-before-the-epoch"}; !slices.Equal(skipped, want) {
+		t.Errorf("rows that skip the public Encode = %v, want %v", skipped, want)
+	}
+	var clockReaders []string
+	for _, path := range encodePaths {
+		if path.readsTheClock {
+			clockReaders = append(clockReaders, path.name)
+		}
+	}
+	if want := []string{"public-encode"}; !slices.Equal(clockReaders, want) {
+		t.Errorf("encode paths that read the clock = %v, want %v", clockReaders, want)
+	}
+}
+
 func TestDecodeRejectsEverySpecSection91RowBeforeStep1(t *testing.T) {
-	for _, kind := range recordedKinds() {
-		for _, mode := range specSection5Modes {
-			for _, row := range decodeOptionRows() {
-				t.Run(kind.name+"/"+mode.name+"/"+row.name, func(t *testing.T) {
-					keys, events := kind.keys(t)
-					call := validDecodeCall(mode.mode, keys)
-					row.edit(&call)
-					got, err := call.run(t)
-					assertArgumentError(t, err, row.message)
-					assertNoDecoded(t, got)
-					if len(*events) != 0 {
-						t.Errorf("keyring calls = %v, want none", *events)
-					}
-				})
+	for _, path := range decodePaths {
+		for _, kind := range recordedKinds() {
+			for _, mode := range specSection5Modes {
+				for _, row := range decodeOptionRows() {
+					t.Run(path.name+"/"+kind.name+"/"+mode.name+"/"+row.name, func(t *testing.T) {
+						keys, events := kind.keys(t)
+						call := validDecodeCall(mode.mode, keys)
+						row.edit(&call)
+						got, err := path.run(call, t)
+						assertArgumentError(t, err, row.message)
+						assertNoDecoded(t, got)
+						if len(*events) != 0 {
+							t.Errorf("keyring calls = %v, want none", *events)
+						}
+					})
+				}
 			}
 		}
 	}
@@ -54,18 +82,22 @@ func TestDecodeRejectsEverySpecSection91RowBeforeStep1(t *testing.T) {
 
 func TestNilKeysIsAnArgumentErrorBeforeStep1(t *testing.T) {
 	for _, mode := range specSection5Modes {
-		t.Run("go-ruling5-encode/"+mode.name, func(t *testing.T) {
-			got, err := validEncodeCall(mode.mode, nil).run(t)
-			assertArgumentError(t, err, goRuling5NilKeysMessage)
-			if got != "" {
-				t.Errorf("encodeToken returned %q with its error, want no token", got)
-			}
-		})
-		t.Run("go-ruling5-decode/"+mode.name, func(t *testing.T) {
-			got, err := validDecodeCall(mode.mode, nil).run(t)
-			assertArgumentError(t, err, goRuling5NilKeysMessage)
-			assertNoDecoded(t, got)
-		})
+		for _, path := range encodePaths {
+			t.Run("go-ruling5-encode/"+path.name+"/"+mode.name, func(t *testing.T) {
+				got, err := path.run(validEncodeCall(mode.mode, nil), t)
+				assertArgumentError(t, err, goRuling5NilKeysMessage)
+				if got != "" {
+					t.Errorf("%s returned %q with its error, want no token", path.name, got)
+				}
+			})
+		}
+		for _, path := range decodePaths {
+			t.Run("go-ruling5-decode/"+path.name+"/"+mode.name, func(t *testing.T) {
+				got, err := path.run(validDecodeCall(mode.mode, nil), t)
+				assertArgumentError(t, err, goRuling5NilKeysMessage)
+				assertNoDecoded(t, got)
+			})
+		}
 	}
 }
 

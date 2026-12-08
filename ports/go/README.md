@@ -73,6 +73,8 @@ if err != nil {
 
 `result.Value` is `[5 12 87]`, `result.Codec` is `"favorites"`, `result.KeyID` is `1` and `result.ExpiresAt` is the zero `time.Time`. A token opens only with the mode and purpose it was issued with: decoding it with another mode or purpose returns `ErrTampered`.
 
+`Decoded` is a plain struct, so `fmt`'s `%v`, `%+v` and `%#v`, `log` and `slog` print its `Value`: in seal mode, the very data the token hides. Never log a decoded result, or anything that formats it.
+
 `lacre.Seal` encrypts the payload with AES-256-GCM. `lacre.Sign` authenticates it with HMAC-SHA256 and leaves it readable to anyone who decodes the base64url; a signed token carries no nonce, so it is 12 bytes shorter. With the master key of section 10 of [SPEC.md](../../SPEC.md), this token is `EAEBBQZKp6PvRlyP5K7Iun_oTLuMdA`, issued in place of the seal call:
 
 ```go

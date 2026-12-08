@@ -585,8 +585,8 @@ const (
 
 const (
 	specSection11FileVersion       = 1
-	v1PositiveVectorMinimum        = 12
-	v1NegativeVectorMinimum        = 36
+	v1PositiveVectorMinimum        = 14
+	v1NegativeVectorMinimum        = 37
 	specSection11ModeSign          = "sign"
 	specSection11ModeSeal          = "seal"
 	specSection11CodecIDSet        = "idSet"
@@ -803,12 +803,18 @@ type expiryCase struct {
 	expiresAt int64
 }
 
-var specSection91ExpiresInRejections = []expiryCase{
-	{"go-ruling4-pointer-to-zero", v1VectorsNow, 0, 0},
-	{"spec-section91-minus-one-second", v1VectorsNow, -time.Second, 0},
-	{"spec-section91-1500-milliseconds", v1VectorsNow, plan35FractionalExpiresIn, 0},
+var specSection91ExpiresInRejections = []struct {
+	name      string
+	expiresIn time.Duration
+}{
+	{"go-ruling4-pointer-to-zero", 0},
+	{"spec-section91-minus-one-second", -time.Second},
+	{"spec-section91-1500-milliseconds", plan35FractionalExpiresIn},
+	{"go-largest-whole-second-duration", goLargestWholeSecondDuration},
+}
+
+var specSection91ExpiresInRejectionsAtAFixedNow = []expiryCase{
 	{"spec-section91-expires-at-2-pow-32", v1VectorsNow, time.Duration(specSection3FirstExpiresAtPast-v1VectorsNow) * time.Second, 0},
-	{"go-largest-whole-second-duration", v1VectorsNow, goLargestWholeSecondDuration, 0},
 	{"plan-3.5-expires-before-the-epoch", plan35BeforeTheEpochNow, time.Second, 0},
 }
 

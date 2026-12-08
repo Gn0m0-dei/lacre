@@ -548,37 +548,49 @@ func (c encodeCall) run(t *testing.T) (string, error) {
 	return encodeToken(t.Context(), c.ids, c.codec, c.opts, specNonce(t), c.now)
 }
 
+func (c encodeCall) runPublic(t *testing.T) (string, error) {
+	t.Helper()
+	return Encode(t.Context(), c.ids, c.codec, c.opts)
+}
+
 type encodeArgumentRow struct {
 	name        string
 	edit        func(call *encodeCall)
 	message     string
 	activeReads int
+	atAFixedNow bool
 }
 
 func encodeArgumentRows() []encodeArgumentRow {
 	var rows []encodeArgumentRow
 	for _, c := range specSection91ModeRejections {
-		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Mode = c.mode }, goRuling8ModeMessage, 0})
+		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Mode = c.mode }, goRuling8ModeMessage, 0, false})
 	}
-	rows = append(rows, encodeArgumentRow{"go-ruling5-nil-codec", func(call *encodeCall) { call.codec = nil }, goRuling5NilCodecMessage, 0})
+	rows = append(rows, encodeArgumentRow{"go-ruling5-nil-codec", func(call *encodeCall) { call.codec = nil }, goRuling5NilCodecMessage, 0, false})
 	for _, c := range specSection91PurposeRejections {
-		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Purpose = c.text }, typescriptPurposeMessage, 0})
+		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Purpose = c.text }, typescriptPurposeMessage, 0, false})
 	}
 	for _, c := range specSection91ExpiresInRejections {
 		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) {
 			expiresIn := c.expiresIn
 			call.opts.ExpiresIn = &expiresIn
+		}, goRuling8ExpiresInMessage, 0, false})
+	}
+	for _, c := range specSection91ExpiresInRejectionsAtAFixedNow {
+		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) {
+			expiresIn := c.expiresIn
+			call.opts.ExpiresIn = &expiresIn
 			call.now = c.now
-		}, goRuling8ExpiresInMessage, 0})
+		}, goRuling8ExpiresInMessage, 0, true})
 	}
 	for _, c := range specSection6PadRejections {
-		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Pad = slices.Clone(c.pad) }, typescriptPadMessage, 0})
+		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.opts.Pad = slices.Clone(c.pad) }, typescriptPadMessage, 0, false})
 	}
 	rows = append(rows, encodeArgumentRow{"spec-section91-codec-id-0", func(call *encodeCall) {
 		call.codec = failingCodec{id: specSection8ReservedCodecID, err: errors.New(plan35EncodeFailure)}
-	}, typescriptCodecIDMessage, 0})
+	}, typescriptCodecIDMessage, 0, false})
 	for _, c := range idSetArgumentRejectionCases {
-		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.ids = slices.Clone(c.ids) }, typescriptIDsMessage, 1})
+		rows = append(rows, encodeArgumentRow{c.name, func(call *encodeCall) { call.ids = slices.Clone(c.ids) }, typescriptIDsMessage, 1, false})
 	}
 	return rows
 }
@@ -600,6 +612,27 @@ func validDecodeCall(mode Mode, keys Keyring) decodeCall {
 func (c decodeCall) run(t *testing.T) (Decoded[[]uint64], error) {
 	t.Helper()
 	return decodeToken(t.Context(), c.token, c.codecs, c.opts, v1VectorsNow)
+}
+
+func (c decodeCall) runPublic(t *testing.T) (Decoded[[]uint64], error) {
+	t.Helper()
+	return Decode(t.Context(), c.token, c.codecs, c.opts)
+}
+
+type callPath[Call, Result any] struct {
+	name          string
+	run           func(call Call, t *testing.T) (Result, error)
+	readsTheClock bool
+}
+
+var encodePaths = []callPath[encodeCall, string]{
+	{"encode-token", encodeCall.run, false},
+	{"public-encode", encodeCall.runPublic, true},
+}
+
+var decodePaths = []callPath[decodeCall, Decoded[[]uint64]]{
+	{"decode-token", decodeCall.run, false},
+	{"public-decode", decodeCall.runPublic, true},
 }
 
 type decodeOptionRow struct {

@@ -64,6 +64,7 @@ func newAEAD(subkey []byte) (cipher.AEAD, error) {
 
 func newNonce() []byte {
 	nonce := make([]byte, nonceLength)
+	// Since Go 1.24 rand.Read never returns an error: it crashes the program instead (go.mod requires 1.26).
 	rand.Read(nonce)
 	return nonce
 }

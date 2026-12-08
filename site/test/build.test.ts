@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
+import { DOCS_LINK } from '#config/header.ts'
 import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
 import { LANGUAGES } from '#config/languages.ts'
@@ -93,6 +94,20 @@ const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
 const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
 
 const LIMITS_PAGE = `${SITE.base}/concepts/limits/`
+
+const GET_STARTED = /<a class="sl-link-button[^"]*primary" href="([^"]+)"/g
+
+const HEADER_DOCS_LINK = new RegExp(
+  `<a class="docs-link" href="([^"]+)"[^>]*>${DOCS_LINK.label}<`,
+  'g',
+)
+
+const HEADER_PAGES = [
+  HOME_PAGE,
+  QUICK_START_PAGE,
+  builtPageAt('guides/expiry/'),
+  SPECIFICATION_PAGE,
+]
 
 const captured = (text: string, pattern: RegExp) =>
   [...text.matchAll(pattern)].map(([, value = '']) => value)
@@ -225,6 +240,14 @@ describe('the built site', () => {
     expect(new Set(captured(page, TABLE_OF_CONTENTS_ENTRY))).toEqual(
       new Set([TABLE_OF_CONTENTS_TOP, ...sectionsOf(source)]),
     )
+  })
+
+  it('links the docs from the header, on the home page and the docs pages, to the page of Get started', () => {
+    const [getStarted = ''] = captured(builtPage(HOME_PAGE), GET_STARTED)
+
+    expect(
+      HEADER_PAGES.map((page) => new Set(captured(builtPage(page), HEADER_DOCS_LINK))),
+    ).toEqual(HEADER_PAGES.map(() => new Set([getStarted])))
   })
 
   it('links the use cases page from the home page', () => {

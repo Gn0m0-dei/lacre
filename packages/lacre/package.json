@@ -1,6 +1,6 @@
 {
   "name": "@gn0m0-dei/lacre",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Tamper-proof, compact links with no database: sign or seal small payloads such as id sets into URL-safe tokens with HMAC-SHA256 or AES-256-GCM.",
   "keywords": [
     "aes-gcm",

@@ -1,4 +1,4 @@
-![lacre: tamper-proof, compact links with no database](.github/assets/cover.svg)
+![lacre: tamper-proof, compact links with no database, in TypeScript, Python, Go, .NET, Rust, Java and PHP](.github/assets/cover.svg)
 
 # lacre · Tamper-proof, compact links with no database.
 

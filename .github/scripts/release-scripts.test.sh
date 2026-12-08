@@ -70,7 +70,60 @@ test_release_tag() {
   git -C "$repo" switch -q main
 }
 
+php_split() {
+  local source="$1" remote="$2" version="$3"
+  (cd "$source" && GITHUB_REPOSITORY=Gn0m0-dei/lacre bash "$scripts/php-split.sh" "$remote" "$version")
+}
+
+expect_split_matches() {
+  local source="$1" remote="$2" ref="$3" expected actual
+  expected="$(git -C "$source" ls-tree -r --name-only HEAD:ports/php)"
+  actual="$(git -C "$remote" ls-tree -r --name-only "$ref")"
+  if [[ "$actual" != "$expected" ]]; then
+    fail "$ref of the split holds '$actual', expected '$expected'"
+  fi
+}
+
+expect_equal() {
+  local what="$1" actual="$2" expected="$3"
+  if [[ "$actual" != "$expected" ]]; then
+    fail "$what is '$actual', expected '$expected'"
+  fi
+}
+
+test_php_split() {
+  local source="$work/monorepo" remote="$work/lacre-php.git"
+  git init -q --object-format=sha256 -b main "$source"
+  commit_file "$source" ports/php/composer.json '{"name": "gn0m0-dei/lacre"}'
+  commit_file "$source" ports/php/src/Old.php old
+  commit_file "$source" ports/go/go.mod 'module example.com/go'
+  git init -q --bare --object-format=sha1 -b main "$remote"
+
+  if ! php_split "$source" "$remote" 0.1.0 >/dev/null 2>&1; then
+    fail "php-split.sh failed on the first release into an empty split"
+    return
+  fi
+  expect_equal "the split's object format" "$(git -C "$remote" rev-parse --show-object-format)" sha1
+  expect_equal "the split's commit count after 0.1.0" "$(git -C "$remote" rev-list --count main)" 1
+  expect_equal "the commit of v0.1.0" "$(git -C "$remote" rev-parse 'v0.1.0^{commit}')" "$(git -C "$remote" rev-parse main)"
+  expect_equal "the message of v0.1.0" "$(git -C "$remote" log -1 --format=%s v0.1.0)" \
+    "Release v0.1.0 from Gn0m0-dei/lacre@$(git -C "$source" rev-parse HEAD)"
+  expect_split_matches "$source" "$remote" v0.1.0
+
+  git -C "$source" rm -q ports/php/src/Old.php
+  commit_file "$source" ports/php/src/New.php new
+
+  if ! php_split "$source" "$remote" 0.1.1 >/dev/null 2>&1; then
+    fail "php-split.sh failed on a release into a split that already holds one"
+    return
+  fi
+  expect_equal "the split's commit count after 0.1.1" "$(git -C "$remote" rev-list --count main)" 2
+  expect_equal "the parent of v0.1.1" "$(git -C "$remote" rev-parse 'v0.1.1^{commit}^')" "$(git -C "$remote" rev-parse 'v0.1.0^{commit}')"
+  expect_split_matches "$source" "$remote" v0.1.1
+}
+
 test_release_tag
+test_php_split
 
 if ((failures)); then
   echo "$failures release script check(s) failed" >&2

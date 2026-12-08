@@ -9,6 +9,8 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
 
+readonly BOT='github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+
 failures=0
 
 fail() {
@@ -72,7 +74,11 @@ test_release_tag() {
 
 php_split() {
   local source="$1" remote="$2" version="$3"
-  (cd "$source" && GITHUB_REPOSITORY=Gn0m0-dei/lacre bash "$scripts/php-split.sh" "$remote" "$version")
+  (
+    cd "$source"
+    unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+    GITHUB_REPOSITORY=Gn0m0-dei/lacre bash "$scripts/php-split.sh" "$remote" "$version"
+  )
 }
 
 expect_split_matches() {
@@ -108,6 +114,8 @@ test_php_split() {
   expect_equal "the commit of v0.1.0" "$(git -C "$remote" rev-parse 'v0.1.0^{commit}')" "$(git -C "$remote" rev-parse main)"
   expect_equal "the message of v0.1.0" "$(git -C "$remote" log -1 --format=%s v0.1.0)" \
     "Release v0.1.0 from Gn0m0-dei/lacre@$(git -C "$source" rev-parse HEAD)"
+  expect_equal "the author and committer of v0.1.0" "$(git -C "$remote" log -1 --format='%an <%ae> %cn <%ce>' v0.1.0)" \
+    "$BOT $BOT"
   expect_split_matches "$source" "$remote" v0.1.0
 
   git -C "$source" rm -q ports/php/src/Old.php

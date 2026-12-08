@@ -372,7 +372,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cryptography", specifier = ">=48.0.1" }]
+requires-dist = [{ name = "cryptography", specifier = ">=50.0.0" }]
 
 [package.metadata.requires-dev]
 dev = [

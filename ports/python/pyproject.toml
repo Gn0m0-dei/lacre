@@ -5,7 +5,7 @@ description = "Python port of the lacre v1 token format: signed or sealed, compa
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["cryptography>=48.0.1"]
+dependencies = ["cryptography>=50.0.0"]
 
 [dependency-groups]
 dev = [

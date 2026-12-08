@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
+// #region go-import
 import lacre "github.com/Gn0m0-dei/lacre/ports/go"
+
+// #endregion
 
 const (
 	masterKeyVariable       = "LACRE_MASTER_KEY"
@@ -39,6 +42,7 @@ func TestMain(m *testing.M) {
 }
 
 func ExampleEncode() {
+	// #region quick-start
 	masterKey, err := base64.RawURLEncoding.DecodeString(os.Getenv("LACRE_MASTER_KEY"))
 	if err != nil {
 		log.Fatal(err)
@@ -68,6 +72,7 @@ func ExampleEncode() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// #endregion
 	fmt.Println(result.Value, result.Codec, result.KeyID, result.ExpiresAt.IsZero())
 
 	lifetime := 7 * 24 * time.Hour
@@ -134,6 +139,7 @@ func ExampleEncode_sign() {
 	// [5 12 87]
 }
 
+// #region codecs
 type anyDecoder[V any] struct{ lacre.Decoder[V] }
 
 func (d anyDecoder[V]) Decode(payload []byte) (any, error) {
@@ -161,6 +167,8 @@ func favoritesFrom(ctx context.Context, keys lacre.Keyring, token string) ([]uin
 	}
 	return nil, fmt.Errorf("favorites: unexpected value of type %T", result.Value)
 }
+
+// #endregion
 
 func parseLegacyFavorites(payload []byte) ([]uint64, error) {
 	var ids []uint64
@@ -208,6 +216,7 @@ func ExampleDecode() {
 	// [3 4]
 }
 
+// #region reissue
 func currentToken(ctx context.Context, keys lacre.Keyring, token string) (string, error) {
 	favorites := map[string]lacre.Decoder[[]uint64]{"favorites": lacre.IDSet}
 	result, err := lacre.Decode(ctx, token, favorites, lacre.DecodeOptions{
@@ -229,6 +238,8 @@ func currentToken(ctx context.Context, keys lacre.Keyring, token string) (string
 		ExpiresIn: &lifetime,
 	})
 }
+
+// #endregion
 
 func ExampleKeyringFrom() {
 	masterKey1, err := base64.RawURLEncoding.DecodeString(os.Getenv("LACRE_MASTER_KEY"))
@@ -254,10 +265,12 @@ func ExampleKeyringFrom() {
 		log.Fatal(err)
 	}
 
+	// #region rotation
 	keys, err := lacre.KeyringFrom(2, map[uint8][]byte{1: masterKey1, 2: masterKey2})
 	if err != nil {
 		log.Fatal(err)
 	}
+	// #endregion
 
 	migrated, err := currentToken(ctx, keys, token)
 	if err != nil {
@@ -298,6 +311,7 @@ func loadMasterKey(ctx context.Context, keyID uint8) ([]byte, error) {
 	return nil, errKeyNotFound
 }
 
+// #region resolver
 type storeKeyring struct{}
 
 func (storeKeyring) ActiveKeyID() uint8 { return 2 }
@@ -309,6 +323,8 @@ func (storeKeyring) Resolve(ctx context.Context, keyID uint8) ([]byte, error) {
 	}
 	return key, err
 }
+
+// #endregion
 
 func ExampleKeyring() {
 	ctx := context.Background()
@@ -359,6 +375,7 @@ func ExampleKeyring() {
 	// true false
 }
 
+// #region codec
 type sortDirection uint8
 
 const (
@@ -400,6 +417,8 @@ func (cursorCodec) Decode(payload []byte) (cursor, error) {
 	return cursor{position: binary.BigEndian.Uint32(payload), direction: direction}, nil
 }
 
+// #endregion
+
 func ExampleCodec() {
 	masterKey, err := base64.RawURLEncoding.DecodeString(os.Getenv("LACRE_MASTER_KEY"))
 	if err != nil {
@@ -412,6 +431,7 @@ func ExampleCodec() {
 
 	ctx := context.Background()
 
+	// #region codec
 	token, err := lacre.Encode(ctx, cursor{position: 4200, direction: descending}, cursorCodec{}, lacre.EncodeOptions{
 		Mode:    lacre.Sign,
 		Keys:    keys,
@@ -429,10 +449,12 @@ func ExampleCodec() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// #endregion
 	fmt.Println(len(token), result.Codec, result.Value)
 	// Output: 32 cursor {4200 1}
 }
 
+// #region errors
 func openFavorites(keys lacre.Keyring) http.Handler {
 	favorites := map[string]lacre.Decoder[[]uint64]{"favorites": lacre.IDSet}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -455,6 +477,8 @@ func openFavorites(keys lacre.Keyring) http.Handler {
 		}
 	})
 }
+
+// #endregion
 
 func Example_errors() {
 	masterKey, err := base64.RawURLEncoding.DecodeString(os.Getenv("LACRE_MASTER_KEY"))

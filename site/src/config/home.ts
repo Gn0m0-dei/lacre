@@ -1,0 +1,2 @@
+export const HOW_IT_WORKS_ALT =
+  'How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the ids and their expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored.'

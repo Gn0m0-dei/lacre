@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
 import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
@@ -72,6 +72,14 @@ const SCRIPT_TAG = '<script'
 
 const REDUCED_MOTION = '@media (prefers-reduced-motion:reduce)'
 
+const SITE_LOGO = /class="site-title[^"]*"[^>]*>\s*<img[^>]*src="([^"]+\.svg)"/g
+
+const BRAND_GROUND = '#121418'
+
+const BUILT_ASSETS = new URL('_astro/', BUILT_SITE)
+
+const STYLESHEET = '.css'
+
 const VECTORS_FILE = `${SITE.repository}/blob/main/spec/vectors/v1.json`
 
 const USE_CASE_FORM = `${SITE.repository}/issues/new?template=use-case.yml`
@@ -137,6 +145,28 @@ describe('the built site', () => {
     expect(captured(image, SVG_TITLE)).toEqual([HOW_IT_WORKS_ALT])
     expect(image).not.toContain(SCRIPT_TAG)
     expect(image).toContain(REDUCED_MOTION)
+  })
+
+  it('shows the seal as the logo, next to the title', () => {
+    const logos = captured(builtPage(HOME_PAGE), SITE_LOGO)
+
+    expect(logos).toHaveLength(1)
+    expect(
+      logos.every((logo) => existsSync(new URL(logo.slice(`${SITE.base}/`.length), BUILT_SITE))),
+    ).toBe(true)
+  })
+
+  it('paints the dark theme on the ground color of the infographic', () => {
+    const [source = ''] = captured(builtPage(HOME_PAGE), INFOGRAPHIC_SOURCE)
+    const image = builtPage(new URL(source.slice(`${SITE.base}/`.length), BUILT_SITE))
+    const stylesheets = readdirSync(BUILT_ASSETS)
+      .filter((file) => file.endsWith(STYLESHEET))
+      .map((file) => builtPage(new URL(file, BUILT_ASSETS)))
+
+    expect(image).toContain(`fill="${BRAND_GROUND}"`)
+    expect(
+      stylesheets.some((stylesheet) => stylesheet.includes(`--sl-color-black:${BRAND_GROUND}`)),
+    ).toBe(true)
   })
 
   it('shows the quick start and then the install commands on the home page, in seven languages', () => {

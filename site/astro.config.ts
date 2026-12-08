@@ -10,8 +10,10 @@ export default defineConfig({
   base: SITE.base,
   integrations: [
     starlight({
+      customCss: ['./src/styles/theme.css'],
       description: SITE.description,
       editLink: { baseUrl: SITE.editBase },
+      logo: { src: './src/assets/seal.svg' },
       sidebar: [
         { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
         {

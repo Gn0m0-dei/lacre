@@ -37,7 +37,9 @@ const PLAIN_TEXT = 'text'
 const examplesTimes = (count: number) =>
   Array.from({ length: count }, () => exampleLanguages).flat()
 
-const guideCodeLanguages = new Map([
+const SHELL = 'sh'
+
+const pageCodeLanguages = new Map([
   ['guides/sign-or-seal/', []],
   ['guides/purposes/', []],
   ['guides/expiry/', [...exampleLanguages, PLAIN_TEXT]],
@@ -46,6 +48,10 @@ const guideCodeLanguages = new Map([
   ['guides/constant-length/', exampleLanguages],
   ['guides/codecs/', exampleLanguages],
   ['guides/writing-a-codec/', exampleLanguages],
+  ['concepts/how-it-works/', [SHELL]],
+  ['concepts/threat-model/', []],
+  ['concepts/limits/', []],
+  ['concepts/compared-with/', []],
 ])
 
 describe('the built site', () => {
@@ -65,8 +71,8 @@ describe('the built site', () => {
     expect(codeLanguagesOf(QUICK_START_PAGE)).toEqual([...exampleLanguages, ...exampleLanguages])
   })
 
-  it.each([...guideCodeLanguages])(
-    'shows the examples of %s in seven languages',
+  it.each([...pageCodeLanguages])(
+    'shows the code blocks of %s, examples in seven languages',
     (path, languages) => {
       expect(codeLanguagesOf(builtPageAt(path))).toEqual(languages)
     },

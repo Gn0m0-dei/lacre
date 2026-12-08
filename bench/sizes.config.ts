@@ -5,10 +5,10 @@ export const SIZES = Object.freeze({
   bitsPerTokenCharacter: 6,
   listSeparator: ',',
   datasetHeader: 'Ids',
-  readme: Object.freeze({
-    url: new URL('../README.md', import.meta.url),
+  page: Object.freeze({
+    url: new URL('../site/src/content/docs/concepts/how-it-works.md', import.meta.url),
     startMarker: '<!-- sizes:start -->',
     endMarker: '<!-- sizes:end -->',
-    missingMarkers: 'bench: README.md has no sizes markers',
+    missingMarkers: 'bench: how-it-works.md has no sizes markers',
   }),
 })

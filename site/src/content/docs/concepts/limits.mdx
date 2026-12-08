@@ -1,0 +1,6 @@
+---
+title: What lacre cannot do
+description: Single use, per-link revocation and authorization need state that your application keeps.
+---
+
+lacre keeps no state, so it cannot revoke one link or make a link work only once, as a password reset link, a coupon redeemed once or a single-use invitation need. It proves that your application issued a token, that nobody changed it and that it has not expired, and nothing more. Single use and per-link revocation need state that your application keeps: for example a random id in the payload that you record when the link is used and refuse after that, or a version number per user that you store and increase to revoke every link issued to that user before. Revoking a key is no substitute, because it revokes every token issued under that key. A valid token does not authorize anything either: still check that the ids exist and that the current user may see them.

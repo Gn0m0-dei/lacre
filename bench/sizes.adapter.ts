@@ -5,10 +5,10 @@ import lzString from 'lz-string'
 import Sqids from 'sqids'
 import { SIZES } from './sizes.config.js'
 
-export const readReadme = () => readFileSync(SIZES.readme.url, SIZES.textEncoding)
+export const readSizesPage = () => readFileSync(SIZES.page.url, SIZES.textEncoding)
 
-export const writeReadme = (text: string) => {
-  writeFileSync(SIZES.readme.url, text)
+export const writeSizesPage = (text: string) => {
+  writeFileSync(SIZES.page.url, text)
 }
 
 export const utf8Bytes = (text: string) => Buffer.from(text, SIZES.textEncoding)

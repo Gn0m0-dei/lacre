@@ -6,7 +6,7 @@ from lacre._base64url import decode as decode_base64url
 from lacre._base64url import encode as encode_base64url
 from lacre._config import LACRE
 from lacre._crypto import derive_subkey, open_sealed, seal, sign_tag, tag_matches
-from lacre._errors import ExpiredError, TamperedError, UnknownCodecError
+from lacre._errors import ExpiredError, LacreError, TamperedError, UnknownCodecError
 from lacre._header import pack, parse
 from lacre._keyring import checked_key_id, master_key
 from lacre._model import (
@@ -18,6 +18,7 @@ from lacre._model import (
     KeyBytes,
     Keyring,
     Mode,
+    Opened,
     PreparedDecode,
     PreparedEncode,
     Value,
@@ -29,6 +30,7 @@ from lacre._padding import pad as pad_payload
 _RULES: Final = LACRE.envelope
 _CRYPTO: Final = LACRE.crypto
 _MESSAGES: Final = LACRE.programming_error_messages
+_NO_NONCE: Final = b""
 _WIRE_MODES: Final[Mapping[Mode, WireMode]] = {
     Mode.SIGN: WireMode.SIGN,
     Mode.SEAL: WireMode.SEAL,
@@ -58,7 +60,9 @@ def encode_token(
         now=now,
     )
     return _finish_encode(
-        prepared, _subkey(prepared, keys.resolve(prepared.key_id)), nonce_source
+        prepared,
+        _subkey(prepared, keys.resolve(prepared.key_id)),
+        _nonce(prepared.wire_mode, nonce_source),
     )
 
 
@@ -79,8 +83,9 @@ def decode_token(
         purpose=purpose,
         clock_tolerance=clock_tolerance,
     )
-    return _finish_decode(
-        prepared, _subkey(prepared, keys.resolve(prepared.key_id)), now=now
+    return _decoded(
+        prepared.header,
+        _opened(prepared, _subkey(prepared, keys.resolve(prepared.key_id)), now=now),
     )
 
 
@@ -107,7 +112,9 @@ async def aencode_token(
         now=now,
     )
     return _finish_encode(
-        prepared, _subkey(prepared, await keys.aresolve(prepared.key_id)), nonce_source
+        prepared,
+        _subkey(prepared, await keys.aresolve(prepared.key_id)),
+        _nonce(prepared.wire_mode, nonce_source),
     )
 
 
@@ -128,8 +135,11 @@ async def adecode_token(
         purpose=purpose,
         clock_tolerance=clock_tolerance,
     )
-    return _finish_decode(
-        prepared, _subkey(prepared, await keys.aresolve(prepared.key_id)), now=now
+    return _decoded(
+        prepared.header,
+        _opened(
+            prepared, _subkey(prepared, await keys.aresolve(prepared.key_id)), now=now
+        ),
     )
 
 
@@ -173,13 +183,17 @@ def _subkey(
     return derive_subkey(master_key(lookup), prepared.wire_mode, prepared.purpose)
 
 
-def _finish_encode(
-    prepared: PreparedEncode,
-    subkey: bytes,
-    nonce_source: Callable[[], bytes],
-) -> str:
+def _nonce(wire_mode: WireMode, nonce_source: Callable[[], bytes]) -> bytes:
+    match wire_mode:
+        case WireMode.SIGN:
+            return _NO_NONCE
+        case WireMode.SEAL:
+            return nonce_source()
+
+
+def _finish_encode(prepared: PreparedEncode, subkey: bytes, nonce: bytes) -> str:
     body = _protected(
-        prepared.wire_mode, subkey, prepared.header, prepared.payload, nonce_source
+        prepared.wire_mode, subkey, prepared.header, prepared.payload, nonce
     )
     return encode_base64url(prepared.header + body)
 
@@ -207,25 +221,44 @@ def _prepare_decode(
     )
 
 
-def _finish_decode(
+def _opened(
     prepared: PreparedDecode[Value], subkey: bytes, *, now: int
-) -> Decoded[Value]:
+) -> Opened[Value] | type[LacreError]:
     header = prepared.header
-    body = _opened(
+    body = _authenticated(
         prepared.wire_mode,
         subkey,
         prepared.data[: header.length],
         prepared.data[header.length :],
     )
-    if header.expires_at is not None:
-        _check_not_expired(header.expires_at, now, prepared.clock_tolerance)
+    if body is None:
+        return TamperedError
+    if header.expires_at is not None and _expired(
+        header.expires_at, now, prepared.clock_tolerance
+    ):
+        return ExpiredError
     allowed = prepared.allowed.get(header.codec_id)
     if allowed is None:
-        raise UnknownCodecError() from None
+        return UnknownCodecError
     payload = unpad(body) if header.padded else body
+    if payload is None:
+        return TamperedError
+    return Opened(allowed=allowed, payload=payload)
+
+
+def _decoded(
+    header: Header, opened: Opened[Value] | type[LacreError]
+) -> Decoded[Value]:
+    if not isinstance(opened, Opened):
+        raise opened() from None
+    try:
+        value = opened.allowed.codec.decode(opened.payload)
+    except Exception as error:
+        del opened
+        raise TamperedError() from error
     return Decoded(
-        codec=allowed.name,
-        value=_codec_value(allowed.codec, payload),
+        codec=opened.allowed.name,
+        value=value,
         key_id=header.key_id,
         expires_at=_expiry_datetime(header.expires_at),
     )
@@ -236,38 +269,31 @@ def _protected(
     subkey: bytes,
     header: bytes,
     payload: bytes,
-    nonce_source: Callable[[], bytes],
+    nonce: bytes,
 ) -> bytes:
     match wire_mode:
         case WireMode.SIGN:
             return payload + sign_tag(subkey, header + payload)
         case WireMode.SEAL:
-            nonce = nonce_source()
             return nonce + seal(subkey, nonce, payload, header)
 
 
-def _opened(wire_mode: WireMode, subkey: bytes, header: bytes, rest: bytes) -> bytes:
+def _authenticated(
+    wire_mode: WireMode, subkey: bytes, header: bytes, rest: bytes
+) -> bytes | None:
     match wire_mode:
         case WireMode.SIGN:
             body = rest[: -_CRYPTO.tag_length]
-            if not tag_matches(subkey, header + body, rest[-_CRYPTO.tag_length :]):
-                raise TamperedError() from None
-            return body
+            if tag_matches(subkey, header + body, rest[-_CRYPTO.tag_length :]):
+                return body
+            return None
         case WireMode.SEAL:
             nonce = rest[: _CRYPTO.nonce_length]
             return open_sealed(subkey, nonce, rest[_CRYPTO.nonce_length :], header)
 
 
-def _check_not_expired(expires_at: int, now: int, clock_tolerance: int) -> None:
-    if now > expires_at + clock_tolerance:
-        raise ExpiredError() from None
-
-
-def _codec_value(codec: Codec[Never, Value], payload: bytes) -> Value:
-    try:
-        return codec.decode(payload)
-    except Exception as error:
-        raise TamperedError() from error
+def _expired(expires_at: int, now: int, clock_tolerance: int) -> bool:
+    return now > expires_at + clock_tolerance
 
 
 def _expiry_datetime(expires_at: int | None) -> datetime | None:

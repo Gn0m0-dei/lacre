@@ -69,7 +69,7 @@ fn changed_last_character(token: &str) -> String {
     changed
 }
 
-fn legacy_favorites(bytes: &[u8]) -> Result<lacre::IdSet, Box<dyn Error>> {
+fn parse_legacy_favorites(bytes: &[u8]) -> Result<lacre::IdSet, Box<dyn Error>> {
     let ids = std::str::from_utf8(bytes)?
         .split(',')
         .map(str::parse)
@@ -261,8 +261,8 @@ fn rotation_makes_key_2_active_and_still_opens_a_key_1_token() -> TestResult {
     let keys = StaticKeyring::new(
         2,
         BTreeMap::from([
-            (1, MasterKey::from(key_bytes_1)),
-            (2, MasterKey::from(key_bytes_2)),
+            (1, MasterKey::try_from(key_bytes_1.as_slice())?),
+            (2, MasterKey::try_from(key_bytes_2.as_slice())?),
         ]),
     )?;
     // #endregion
@@ -394,40 +394,6 @@ fn reissue_moves_a_key_1_token_to_key_2_and_keeps_a_key_2_token() -> TestResult 
     Ok(())
 }
 
-fn read_favorites(
-    keys: &lacre::StaticKeyring,
-    token: &str,
-) -> Result<(String, lacre::IdSet), Box<dyn Error>> {
-    // #region codecs
-    use lacre::{AllowedCodec, BYTES, DecodeOptions, ID_SET, IdSet, Mode, Purpose, decode};
-
-    enum Favorites {
-        Ids(IdSet),
-        Legacy(Vec<u8>),
-    }
-
-    let purpose = Purpose::new("favorites")?;
-    let codecs = [
-        AllowedCodec::new("favorites", &ID_SET).map(Favorites::Ids),
-        AllowedCodec::new("legacy", &BYTES).map(Favorites::Legacy),
-    ];
-    let result = decode(
-        token,
-        &codecs,
-        Mode::Seal,
-        keys,
-        &purpose,
-        &DecodeOptions::default(),
-    )?;
-    let favorites = match result.value {
-        Favorites::Ids(ids) => ids,
-        Favorites::Legacy(bytes) => legacy_favorites(&bytes)?,
-    };
-    // #endregion
-
-    Ok((result.codec, favorites))
-}
-
 #[test]
 fn codecs_names_the_codec_that_opened_the_token_and_reads_legacy_bytes_as_ids() -> TestResult {
     let keys = keyring(1)?;
@@ -440,8 +406,39 @@ fn codecs_names_the_codec_that_opened_the_token_and_reads_legacy_bytes_as_ids() 
         &lacre::EncodeOptions::default(),
     )?;
 
-    let (current_codec, current) = read_favorites(&keys, &sealed_favorites(&keys)?)?;
-    let (legacy_codec, legacy) = read_favorites(&keys, &legacy_token)?;
+    let read_favorites = |token: String| -> Result<(String, lacre::IdSet), Box<dyn Error>> {
+        // #region codecs
+        use lacre::{AllowedCodec, BYTES, DecodeOptions, ID_SET, IdSet, Mode, Purpose, decode};
+
+        enum Favorites {
+            Ids(IdSet),
+            Legacy(Vec<u8>),
+        }
+
+        let purpose = Purpose::new("favorites")?;
+        let codecs = [
+            AllowedCodec::new("favorites", &ID_SET).map(Favorites::Ids),
+            AllowedCodec::new("legacy", &BYTES).map(Favorites::Legacy),
+        ];
+        let result = decode(
+            &token,
+            &codecs,
+            Mode::Seal,
+            &keys,
+            &purpose,
+            &DecodeOptions::default(),
+        )?;
+        let favorites = match result.value {
+            Favorites::Ids(ids) => ids,
+            Favorites::Legacy(bytes) => parse_legacy_favorites(&bytes)?,
+        };
+        // #endregion
+
+        Ok((result.codec, favorites))
+    };
+
+    let (current_codec, current) = read_favorites(sealed_favorites(&keys)?)?;
+    let (legacy_codec, legacy) = read_favorites(legacy_token)?;
 
     assert_eq!(current_codec, "favorites");
     assert_eq!(current.as_slice(), FAVORITE_IDS);

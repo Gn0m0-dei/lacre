@@ -11,21 +11,13 @@ Status: in this repository, not yet published.
 
 ## Install
 
-There is no Maven Central release yet: nothing is published there. Build the port from the repository and install it into your local Maven repository:
-
-```sh
-git clone https://github.com/Gn0m0-dei/lacre
-cd lacre/ports/java
-./mvnw -B install
-```
-
-Then depend on it:
+Add the dependency from Maven Central:
 
 ```xml
 <dependency>
   <groupId>io.github.gn0m0-dei</groupId>
   <artifactId>lacre</artifactId>
-  <version>0.0.0</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

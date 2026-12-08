@@ -16,11 +16,11 @@ The PHP port issues and opens the same tokens as the TypeScript package, byte fo
 
 ## Install
 
-There is no Packagist release yet. Packagist and Composer's `vcs` repositories both need `composer.json` at the root of a repository, and this repository keeps the port in `ports/php`; a read-only split repository with the port at its root comes with the first published release. Until then, clone the repository next to your project's directory and add the port to your project as a path repository:
+Require the package from Packagist:
 
 <LanguageInstall language={Language.Php} />
 
-Composer reads the clone's branch for the version, such as `dev-main`, which `@dev` accepts, and symlinks the port's directory, `ports/php` of the clone, into `vendor/`, so keep the clone where it is. Every public class is in the `Lacre` namespace, as in `use Lacre\Lacre;`.
+Packagist reads a package from the root of a repository, so it serves this one from a read-only split repository, `Gn0m0-dei/lacre-php`, which holds `ports/php` at its root and gets one commit per release. Issues and changes go to the main repository. Every public class is in the `Lacre` namespace, as in `use Lacre\Lacre;`.
 
 ## API differences from TypeScript
 

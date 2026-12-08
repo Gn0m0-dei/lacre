@@ -11,10 +11,10 @@ Status: in this repository, not yet published.
 
 ## Install
 
-There is no PyPI release yet. Install the port from the repository:
+Install the package from PyPI:
 
 ```sh
-pip install "lacre @ git+https://github.com/Gn0m0-dei/lacre#subdirectory=ports/python"
+pip install lacre
 ```
 
 ## Quick start

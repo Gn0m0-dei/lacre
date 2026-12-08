@@ -18,15 +18,11 @@ lacre ships no async runtime and depends on no `serde` and no `zeroize`.
 
 ## Install
 
-There is no crates.io release yet, and Cargo cannot take the port as a git dependency, because this repository's git objects use SHA-256 hashes. Clone the repository and depend on the port by its path:
-
-```sh
-git clone https://github.com/Gn0m0-dei/lacre
-```
+Add the crate from crates.io to `Cargo.toml`:
 
 ```toml
 [dependencies]
-lacre = { path = "path/to/lacre/ports/rust" }
+lacre = "0.1"
 base64 = "0.23.1"
 ```
 

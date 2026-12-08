@@ -12,13 +12,10 @@ Status: in this repository, not yet published.
 
 ## Install
 
-There is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository, and keep the clone where it is:
+Require the package from Packagist:
 
 ```sh
-git clone https://github.com/Gn0m0-dei/lacre
-cd your-project
-composer config repositories.lacre path ../lacre/ports/php
-composer require gn0m0-dei/lacre:@dev
+composer require gn0m0-dei/lacre
 ```
 
 ## Quick start

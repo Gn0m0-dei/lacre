@@ -16,11 +16,9 @@ The .NET port issues and opens the same tokens as the TypeScript package, byte f
 
 ## Install
 
-There is no NuGet package yet. Clone the repository and reference the library project from your own:
+Add the package from NuGet:
 
 <LanguageInstall language={Language.DotNet} />
-
-This repository's git objects use SHA-256 hashes, so a repository that uses SHA-1 hashes, as most do, cannot record it cleanly as a Git submodule: Git truncates the recorded commit and shows the submodule as modified from then on.
 
 Every public type is in the `Lacre` namespace, and the examples assume `using Lacre;` next to the `System` namespaces they use. `LacreToken` issues and opens tokens.
 

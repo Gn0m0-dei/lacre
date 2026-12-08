@@ -125,10 +125,9 @@ jobs:
         run: test "$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')" = "$VERSION"
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
-        if: vars.CRATES_IO_BOOTSTRAP != 'true'
-      - name: Publish, with the bootstrap token only while trusted publishing cannot be configured
+      - name: Publish with the token from trusted publishing
         env:
-          CARGO_REGISTRY_TOKEN: ${{ vars.CRATES_IO_BOOTSTRAP == 'true' && secrets.CRATES_IO_BOOTSTRAP_TOKEN || steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --locked
 
   nuget:

@@ -23,7 +23,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 empty_parameter_set_mark = "fail_at_collect"
@@ -31,10 +31,10 @@ empty_parameter_set_mark = "fail_at_collect"
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["src", "tests"]
+files = ["src", "tests", "snippets"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "snippets"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
 

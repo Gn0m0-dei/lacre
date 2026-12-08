@@ -1,11 +1,50 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
+import { INSTALL } from '#config/install.ts'
+import { LANGUAGES } from '#config/languages.ts'
+import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
-import { BUILD_FIRST, HOME_PAGE, TEXT_ENCODING } from '#test/built-site.fixtures.ts'
+import {
+  ATTRIBUTE_END,
+  BUILD_FIRST,
+  CODE_LANGUAGE_ATTRIBUTE,
+  HOME_PAGE,
+  INSTALL_PAGE,
+  QUICK_START_PAGE,
+  TEXT_ENCODING,
+} from '#test/built-site.fixtures.ts'
+
+const builtPage = (page: URL) => {
+  assert.isTrue(existsSync(page), BUILD_FIRST)
+  return readFileSync(page, TEXT_ENCODING)
+}
+
+const codeLanguagesOf = (page: URL) =>
+  builtPage(page)
+    .split(CODE_LANGUAGE_ATTRIBUTE)
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf(ATTRIBUTE_END)))
+
+const exampleLanguages = Object.values(Language).map((language) => LANGUAGES[language].lang)
+
+const installFormats = Object.values(Language).flatMap((language) =>
+  INSTALL[language].map(({ format }) => format),
+)
 
 describe('the built site', () => {
   it('has a home page titled with the site title', () => {
-    assert.isTrue(existsSync(HOME_PAGE), BUILD_FIRST)
-    expect(readFileSync(HOME_PAGE, TEXT_ENCODING)).toMatch(new RegExp(`<title>[^<]*${SITE.title}`))
+    expect(builtPage(HOME_PAGE)).toMatch(new RegExp(`<title>[^<]*${SITE.title}`))
+  })
+
+  it('shows the quick start and then the install commands on the home page, in seven languages', () => {
+    expect(codeLanguagesOf(HOME_PAGE)).toEqual([...exampleLanguages, ...installFormats])
+  })
+
+  it('shows the install commands of the seven languages on the install page', () => {
+    expect(codeLanguagesOf(INSTALL_PAGE)).toEqual(installFormats)
+  })
+
+  it('shows the key generation and then the quick start on the quick start page, in seven languages', () => {
+    expect(codeLanguagesOf(QUICK_START_PAGE)).toEqual([...exampleLanguages, ...exampleLanguages])
   })
 })

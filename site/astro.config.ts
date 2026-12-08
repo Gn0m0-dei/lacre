@@ -11,6 +11,9 @@ export default defineConfig({
     starlight({
       description: SITE.description,
       editLink: { baseUrl: SITE.editBase },
+      sidebar: [
+        { label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
+      ],
       social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],
       title: SITE.title,
     }),

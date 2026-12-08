@@ -1,0 +1,18 @@
+---
+title: Install
+description: Install lacre in TypeScript, Python, Go, .NET, Rust, Java or PHP.
+---
+
+import Install from '#components/Install.astro'
+
+Status: pre-release. The format and the API are not published yet, so the ports install from this repository:
+
+<Install />
+
+- **TypeScript**: the `lacre` package, ESM only, with no runtime dependencies.
+- **Python**: there is no PyPI release yet, so pip installs the port from the repository.
+- **Go**: there is no tagged release yet, so `go get` adds the port from the `main` branch.
+- **.NET**: there is no NuGet package yet. Clone the repository and reference the library project from your own.
+- **Rust**: there is no crates.io release yet, and Cargo cannot take the port as a git dependency, because this repository's git objects use SHA-256 hashes. Clone the repository and depend on the port by its path. `base64` is only for the quick start, which reads the master key from base64url text.
+- **Java**: there is no Maven Central release yet. Build the port from a clone, install it into your local Maven repository and depend on it.
+- **PHP**: there is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository.

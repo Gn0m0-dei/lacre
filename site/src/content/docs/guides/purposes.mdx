@@ -1,0 +1,20 @@
+---
+title: Purposes
+description: Bind each token to the one use it was issued for.
+---
+
+Every `encode` and `decode` takes a purpose: a short text that names what the token is for, such as `'favorites'` or `'next-page:orders'`. A token opens only with the purpose it was issued with. Decoding it with another purpose fails with `TamperedError`, as a changed byte does.
+
+The purpose is never in the token. lacre derives one subkey per master key, mode and purpose with HKDF-SHA256, with the purpose in the derivation's info, so one master key serves every purpose and both modes, and one key never serves both HMAC and AES.
+
+## One purpose per use
+
+A token opens wherever `decode` is called with its mode and purpose. If every listing of your application uses the purpose `'next-page'`, a cursor issued for one list replays on any other: give each listing its own purpose, as [Writing a codec](/lacre/guides/writing-a-codec/) does with `'next-page:orders'`.
+
+Seal mode's per-key limit counts per purpose too: rotate the active key before it seals about 2^32 tokens for any one purpose, across all your instances. See [Keys and rotation](/lacre/guides/keys-and-rotation/#the-seal-limit).
+
+## What a purpose may be
+
+A purpose is well-formed Unicode of 1 to 255 bytes in UTF-8: bytes, not characters. Anything else is an argument error on `encode` and on `decode`, a `RangeError` in TypeScript, not a token error.
+
+lacre never normalizes a purpose: it encodes it to UTF-8 as is and compares it byte for byte, so two purposes that look the same but are written with different code points, such as the NFC and NFD forms of one word, are different purposes.

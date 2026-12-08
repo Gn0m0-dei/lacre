@@ -1,0 +1,54 @@
+---
+title: Keys and rotation
+description: Keep master keys in a store, rotate them, migrate old tokens and revoke a leaked key.
+---
+
+import Example from '#components/Example.astro'
+
+Generate every master key as in the [Quick start](/lacre/getting-started/quick-start/) and keep it in a secret manager or a KMS. With a KMS, use envelope encryption: store each master key encrypted under a KMS key, and decrypt it in your application at startup or in your resolver.
+
+## A keyring over your key store
+
+A keyring is an active key id and a `resolve` function, so you can write one over your own key store. Each example below reads the keys through a store of yours, with key 2 active. It answers an unknown or revoked key id with nothing, turning the store's not-found error into nothing where the store has one, and lets every other failure of the store through. The PHP one reads one base64url file per key id from a directory, such as a mounted secrets volume, so removing a file revokes its key:
+
+<Example id="resolver" />
+
+`resolve` returns the 32-byte master key, or nothing for an unknown or revoked key id, `{}` in TypeScript, which makes `encode` and `decode` fail with `UnknownKeyError`. When the key service is unreachable, throw or reject instead: lacre lets that error through unchanged, so it is never reported as an unknown key. If your secret manager's SDK throws a not-found error for a missing key, map that error to nothing in your resolver: otherwise it escapes as an error that is not a `LacreError`, and your application answers with a 500 instead of the generic answer it gives a bad token. A key that is not 32 bytes, or an active key id outside 0 to 255, is an argument error; [Errors](/lacre/guides/errors/) lists them.
+
+On `decode`, `resolve` receives the key id the token carries before the token is authenticated, so a forged token can name any id from 0 to 255. Keep `resolve` cheap: every token that passes the structural checks reaches it before its tag is checked, so a flood of forged tokens is a flood of calls to it. lacre keeps no cache and calls `resolve` for every token it issues or opens; a cache in your resolver saves calls to the key service, but delays a revocation for as long as it keeps the key.
+
+The keyring helper, `keyring()` in TypeScript, is a snapshot: it copies the keys when it is built, and later changes to the object you passed or to the key bytes have no effect. Revoking a key means building a new keyring without it. To revoke a key at once, without a redeploy, write a resolver over a live store and remove the key there.
+
+## Key states
+
+A key is in one of three states:
+
+- **Active**: the `activeKeyId`. `encode` always issues tokens under it and writes its id into the token.
+- **Retired**: it still resolves but is not active. It opens the tokens issued under it, and `decode` reports its id as `result.keyId`.
+- **Revoked**: it no longer resolves, so its tokens fail with `UnknownKeyError`.
+
+## Rotating
+
+To rotate, give a new key a new id, make it active and keep the old key as retired:
+
+<Example id="rotation" />
+
+Keep a retired key while tokens issued under it can still be opened: [Expiry](/lacre/guides/expiry/#expiry-bounds-the-keyring) gives that time and the number of live keys it adds up to. An instance that does not have the new key yet fails on the tokens issued under it; to avoid that, stage the next key on every instance that decodes before you make it active, and count one more live key.
+
+## Migrating old tokens
+
+Migrate old tokens lazily, as they come back: when `result.keyId` is not the active key id, issue the value again under the active key and hand the new token to the client.
+
+<Example id="reissue" />
+
+Re-issuing with a fresh lifetime extends the link's life each time it is migrated: a sliding expiry. Leave `expiresIn` out and the re-issued token never expires, which keeps the key it is issued under live forever.
+
+## A leaked key
+
+If a key leaks, revoke it: build the keyring without it, or remove it from the live store your resolver reads. If it was the active key, make another key active in the same step: the keyring helper throws an argument error when the active key is not among its keys, and removing the active key from a live store while `activeKeyId` stays the same makes every `encode` fail with `UnknownKeyError`.
+
+Retiring a leaked key is not enough. While a leaked key is still in a keyring, anyone who holds it can forge tokens that decode. Revoking it stops that, but anyone who holds the key and knows the purpose can still read every token already sealed under it, so treat those ids as disclosed.
+
+## The seal limit
+
+Seal mode draws a random 96-bit nonce for every token, and AES-GCM with random 96-bit nonces must stay below about 2^32 messages per key. lacre derives one sealing key per master key and purpose, so rotate the active key before it seals about 2^32 tokens for any one purpose across all your instances: every process that holds the key spends from the same budget. Sign mode uses no nonce, so this limit does not apply to it.

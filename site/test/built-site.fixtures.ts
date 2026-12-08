@@ -6,6 +6,8 @@ export const INSTALL_PAGE = new URL('getting-started/install/index.html', BUILT_
 
 export const QUICK_START_PAGE = new URL('getting-started/quick-start/index.html', BUILT_SITE)
 
+export const builtPageAt = (path: string) => new URL(`${path}index.html`, BUILT_SITE)
+
 export const BUILD_FIRST = 'site/dist is missing: run vp run -r build first'
 
 export const TEXT_ENCODING = 'utf8'

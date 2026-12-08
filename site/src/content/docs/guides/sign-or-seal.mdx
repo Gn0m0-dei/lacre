@@ -1,0 +1,29 @@
+---
+title: Sign or seal
+description: What sign mode and seal mode protect, and what each one costs.
+---
+
+Every token is issued in one of two modes, and it opens only with the mode it was issued with: decoding it with the other mode fails. The names on these pages are the TypeScript package's; every port keeps them in its own language's style.
+
+- **Sign**, `Mode.Sign`, authenticates the payload with HMAC-SHA256 and leaves it readable: anyone who decodes the base64url reads the ids. A signed token carries the first 16 bytes of the HMAC-SHA256 tag, and no nonce.
+- **Seal**, `Mode.Seal`, encrypts the payload with AES-256-GCM, so nobody without the key can read it. A sealed token carries a 16-byte AES-GCM tag and a 12-byte random nonce.
+
+Both modes protect the token's integrity. Both tags cover the header, so a changed bit anywhere in the token, a token cut short or a token with a byte appended fails with a `LacreError`. The key that signs or seals a token is derived from the master key for one mode and one [purpose](/lacre/guides/purposes/), so a token issued for one mode does not open for the other.
+
+## What each mode costs
+
+Authentication costs a fixed overhead: 19 bytes of header and tag in a signed token, and 31 in a sealed one, which adds the nonce. For a handful of ids that overhead dominates the token's length; with many ids, both modes stay short because the `idSet` codec packs them as varint gaps. With the same options, the length of a sealed token depends only on its payload.
+
+## What stays readable
+
+In both modes the header stays readable: the version, the mode, the key id, the codec id, whether the token is padded, and its expiry when it has one. The purpose is never in the token.
+
+In sign mode the payload is in the token in the clear. Without padding, a larger payload makes a longer token in both modes; padding hides the length in seal mode only, since in sign mode the payload is readable anyway. See [Constant length](/lacre/guides/constant-length/).
+
+## Choosing a mode
+
+URLs leak. They end up in browser histories, bookmarks, server and proxy logs, analytics, messaging apps that preview links and, depending on the referrer policy, the `Referer` header of the next request. Anyone who reads a signed token there reads its ids, so use seal mode when the ids are sensitive. Sealing does not stop anyone who copies a link from using it, so keep the lifetime of a link that grants something short: see [Expiry](/lacre/guides/expiry/).
+
+Seal mode draws a random 96-bit nonce for every token, and AES-GCM with random 96-bit nonces must stay below about 2^32 messages per key, so rotate the active key before it seals about 2^32 tokens for any one purpose: see [Keys and rotation](/lacre/guides/keys-and-rotation/#the-seal-limit). Sign mode uses no nonce, so this limit does not apply to it.
+
+Both modes are symmetric: the key that checks a token is the key that issues it, so every server that can decode tokens can also issue them. lacre has no public-key mode in which a server verifies without being able to forge.

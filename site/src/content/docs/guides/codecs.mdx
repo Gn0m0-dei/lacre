@@ -1,0 +1,25 @@
+---
+title: Codecs
+description: The built-in idSet and bytes codecs, and decoding with several codecs.
+---
+
+import Example from '#components/Example.astro'
+
+A codec turns one kind of value into the payload bytes of a token and back. Its one-byte id is stored in the token's authenticated header, and `decode` uses it to pick, among the codecs you allow, the one that reads the payload. lacre ships two codecs:
+
+- `idSet` carries a set of integer ids from 0 to 2^53 - 1. It sorts them, drops duplicates and packs them as varint gaps, and `decode` returns them sorted.
+- `bytes` carries any bytes unchanged, the empty string of bytes included.
+
+In TypeScript, the value `decode` returns for `bytes` is typed `Uint8Array`, which TypeScript reads as `Uint8Array<ArrayBufferLike>`, so APIs typed for bytes backed by an `ArrayBuffer`, such as `crypto.subtle.digest`, `new Blob([...])` and `new Response(...)`, reject it in a type check. Pass them `Uint8Array.from(result.value)`, a copy that TypeScript types `Uint8Array<ArrayBuffer>`.
+
+## Several codecs in one decode
+
+`decode` picks the codec by the id in the token, among the codecs you allow, and `result.codec` names the entry that matched. Here `parseLegacyFavorites` is a function of yours that turns the bytes of an old token, which held the ids as comma-separated text, into a list of ids:
+
+<Example id="codecs" />
+
+Two allowed codecs may not share an id: `decode` fails with an argument error before it reads the token. A genuine token whose codec is not among the codecs you allowed fails with `UnknownCodecError`.
+
+## Small values only
+
+lacre is for small values that a codec packs into a few bytes. Wrapping JSON in the `bytes` codec works, but the token then spells out every key, quote and digit, so it grows fast with every field; JWT, PASETO or Branca already cover arbitrary JSON. For your own kind of value, [write a codec](/lacre/guides/writing-a-codec/).

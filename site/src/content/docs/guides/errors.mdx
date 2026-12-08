@@ -1,0 +1,53 @@
+---
+title: Errors
+description: The six kinds of token error, the order decode checks them in, and how to answer them.
+---
+
+import Example from '#components/Example.astro'
+
+Every failure caused by the token itself is a `LacreError`, and each kind is its own subclass with a fixed message:
+
+- `TamperedError`, `lacre: invalid token`: the text is not canonical base64url, the mode is not the one you asked for, the token is too short, the tag does not verify (a changed byte, another purpose or another key), the padding is invalid, or the codec could not read the payload.
+- `ExpiredError`, `lacre: token expired`: the token is past its expiry plus `clockTolerance`.
+- `UnknownKeyError`, `lacre: unknown key`: the keyring returned no key for the token's key id, or for the active key id on `encode`.
+- `UnknownCodecError`, `lacre: codec not allowed`: the token is genuine, but its codec is not among the codecs you allowed.
+- `VersionError`, `lacre: unsupported token version`: the token is not a version 1 token.
+- `PaddingOverflowError`, `lacre: payload larger than the largest padding bucket`: on `encode` only, the payload and its marker byte do not fit in the largest bucket.
+
+In TypeScript, the `LacreErrorName` enum lists these names and `LacreError`'s own, for a `switch` on `error.name`.
+
+## The order of the checks
+
+`decode` checks a token in this order and stops at the first failure:
+
+1. canonical base64url: `TamperedError`
+2. version: `VersionError`
+3. mode, and a length long enough for that mode: `TamperedError`
+4. key id: `UnknownKeyError`
+5. tag: `TamperedError`
+6. expiry: `ExpiredError`
+7. codec id: `UnknownCodecError`
+8. padding, when the token is padded: `TamperedError`
+9. codec decode: `TamperedError`
+
+The expiry, the codec id and the payload are acted on only after the tag is verified, and the header is authenticated too, so a changed codec id or expiry fails at step 5, not at step 6 or 7. Every `TamperedError` carries the same message, whichever check failed, so the error tells an attacker nothing about how close a forgery came.
+
+## Answering a bad token
+
+Answer every `LacreError` with the same generic answer, such as a 404, and let everything else through:
+
+<Example id="errors" />
+
+Catch the `LacreError` base class only, never a base class of every error: a resolver's outage would then show as an invalid link.
+
+## Errors that are not about the token
+
+Errors that are not a `LacreError` mean a bug or an outage, not a bad token, and should reach your error handling. In TypeScript they are:
+
+- a `RangeError` for invalid options: a purpose that is not well-formed Unicode of 1 to 255 UTF-8 bytes, an invalid `expiresIn`, `clockTolerance` or `pad`, a codec passed to `encode` whose id is not an integer from 1 to 255, a key id that is not an integer from 0 to 255, a `keyring()` whose `active` id is not among its `keys`, or a master key that is not 32 bytes;
+- a `TypeError` when `mode` is neither `Mode.Sign` nor `Mode.Seal`, checked first on `encode` and `decode`, before the keyring is called;
+- a `TypeError` when two allowed codecs share an id, checked before `decode` reads the token;
+- a `TypeError` when a codec's `encode` returns something other than a `Uint8Array`;
+- any error your own keyring's `resolve` throws or rejects with, unchanged, so an unreachable key service is never reported as an unknown key.
+
+Every port raises its own argument errors for the same cases, and lets a resolver's error through unchanged.

@@ -731,8 +731,6 @@ final class Known
     ];
     public const array PLAN_7_6_HASH_EQUALS_SITES = [['file' => 'Crypto.php', 'method' => 'tagMatches', 'name' => 'hash_equals']];
     public const string REVIEW_7_6_PLATFORM_REQUIREMENT = '/^(php|php-64bit|ext-[a-z0-9_-]+)$/';
-    public const string PLAN_7_7_MASTER_KEY_BASE64URL = '4OHi4-Tl5ufo6err7O3u7_Dx8vP09fb3-Pn6-_z9_v8';
-    public const string PLAN_7_7_MASTER_KEY_HEX = 'e0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff';
     public const string LESSON_76_NOT_BASE64URL_KEY_TEXT = 'not*a*base64url*master*key*text!';
     public const string LESSON_76_31_BYTE_KEY_TEXT = 'ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pg';
     public const string REVIEW_7_7_POSITIONS_0_1_2_PAYLOAD = '000000';

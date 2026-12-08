@@ -45,13 +45,7 @@ const LINE_BREAKS = [
 const readmeFile = (language: Language) =>
   language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
 
-const NOT_YET_REWRITTEN: readonly Language[] = [Language.Php]
-
-const NOT_YET_MARKED: ReadonlySet<string> = new Set(NOT_YET_REWRITTEN.map(readmeFile))
-
-const REWRITTEN_PORTS = Object.values(Language).filter(
-  (language) => language !== Language.TypeScript && !NOT_YET_REWRITTEN.includes(language),
-)
+const PORTS = Object.values(Language).filter((language) => language !== Language.TypeScript)
 
 const PORT_SECTIONS = ['Requirements', 'Install', 'Quick start', 'Documentation']
 
@@ -151,11 +145,6 @@ const sectionOf = (markdown: string, title: string) => {
   const [section = ''] = rest.split(SECTION_START)
   return section
 }
-
-const isUnmarkedCode = ({ problem }: ReadmeFinding) => problem === ReadmeProblem.UnmarkedCode
-
-const isExempt = (finding: ReadmeFinding) =>
-  isUnmarkedCode(finding) && NOT_YET_MARKED.has(finding.file)
 
 describe('readmeFindings', () => {
   it.each(LINE_BREAKS)(
@@ -290,17 +279,7 @@ describe('readmeFindings', () => {
 
 describe('the READMEs of the repository', () => {
   it('quote their examples, install lines and site pages as the sources hold them', () => {
-    expect(repositoryFindings().filter((finding) => !isExempt(finding))).toEqual([])
-  })
-
-  it('exempt from markers only the READMEs that still show unmarked code', () => {
-    const unmarked = new Set(
-      repositoryFindings()
-        .filter(isUnmarkedCode)
-        .map(({ file }) => file),
-    )
-
-    expect([...NOT_YET_MARKED].filter((file) => !unmarked.has(file))).toEqual([])
+    expect(repositoryFindings()).toEqual([])
   })
 })
 
@@ -342,7 +321,7 @@ describe('the root README', () => {
   })
 })
 
-describe.each(REWRITTEN_PORTS)('the README of the %s port', (language) => {
+describe.each(PORTS)('the README of the %s port', (language) => {
   it('holds only the sections the port README spec lists, in its order', () => {
     expect(sectionsOf(readmeText(language))).toEqual(PORT_SECTIONS)
   })

@@ -8,7 +8,10 @@ export default defineConfig({
   base: SITE.base,
   integrations: [
     starlight({
-      components: { Hero: './src/components/Hero.astro' },
+      components: {
+        Hero: './src/components/Hero.astro',
+        SocialIcons: './src/components/SocialIcons.astro',
+      },
       customCss: [
         '@fontsource-variable/space-grotesk',
         '@fontsource-variable/jetbrains-mono',

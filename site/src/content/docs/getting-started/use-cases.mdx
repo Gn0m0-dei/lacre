@@ -28,7 +28,9 @@ lacre seals the ids into the link itself: the `idSet` codec packs them as varint
 
 ## Comparisons
 
-A link to a side-by-side comparison of products, plans or listings. The ids are public, since every product page shows them, so sign mode is enough: it leaves the ids readable and makes a token 12 bytes shorter than seal mode. The products `[311, 4021, 4188]`, signed with a lifetime, make a 39-character token. Nobody can edit the link to compare other products, or thousands of them, without breaking the tag.
+A link to a side-by-side comparison of products, plans or listings. The usual way stores the comparison in a table and puts the row's random id in the link, or puts the product ids in the query string, where anyone can change them.
+
+lacre signs the ids into the link itself. They are public, since every product page shows them, so sign mode is enough: it leaves the ids readable and makes a token 12 bytes shorter than seal mode. The products `[311, 4021, 4188]`, signed with a lifetime, make a 39-character token. Nobody can edit the link to compare other products, or thousands of them, without breaking the tag.
 
 ## Unsubscribe links
 

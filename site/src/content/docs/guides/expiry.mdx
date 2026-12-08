@@ -5,7 +5,7 @@ description: Give a token a lifetime, checked when it comes back.
 
 import Example from '#components/Example.astro'
 
-Pass `expiresIn`, a lifetime in seconds, to give a token an expiry. It is stored in the authenticated header, so it cannot be changed without breaking the token:
+Pass `expiresIn`, a lifetime in seconds, to give a token an expiry. It is stored in the authenticated header, so it cannot be changed without breaking the token. This example uses the `keys` of the [Quick start](/lacre/getting-started/quick-start/), and in Go its `ctx`:
 
 <Example id="expiry" />
 

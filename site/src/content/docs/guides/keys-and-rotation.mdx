@@ -31,7 +31,7 @@ A key is in one of three states:
 
 ## Rotating
 
-To rotate, give a new key a new id, make it active and keep the old key as retired:
+To rotate, give a new key a new id, make it active and keep the old key as retired. Each of the two master keys is loaded as in the [Quick start](/lacre/getting-started/quick-start/):
 
 <Example id="rotation" />
 
@@ -39,7 +39,7 @@ Keep a retired key while tokens issued under it can still be opened: [Expiry](/l
 
 ## Migrating old tokens
 
-Migrate old tokens lazily, as they come back: when `result.keyId` is not the active key id, issue the value again under the active key and hand the new token to the client.
+Migrate old tokens lazily, as they come back: when `result.keyId` is not the active key id, issue the value again under the active key and hand the new token to the client. This example uses the `keys` of [Rotating](/lacre/guides/keys-and-rotation/#rotating):
 
 <Example id="reissue" />
 

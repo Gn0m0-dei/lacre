@@ -14,7 +14,7 @@ In TypeScript, the value `decode` returns for `bytes` is typed `Uint8Array`, whi
 
 ## Several codecs in one decode
 
-`decode` picks the codec by the id in the token, among the codecs you allow, and `result.codec` names the entry that matched. Here `parseLegacyFavorites` is a function of yours that turns the bytes of an old token, which held the ids as comma-separated text, into a list of ids:
+`decode` picks the codec by the id in the token, among the codecs you allow, and `result.codec` names the entry that matched. Here `parseLegacyFavorites` is a function of yours that turns the bytes of an old token, which held the ids as comma-separated text, into a list of ids. `token` is the token that came back in the link, and `keys` are those of the [Quick start](/lacre/getting-started/quick-start/):
 
 <Example id="codecs" />
 

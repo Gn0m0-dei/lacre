@@ -263,6 +263,8 @@ jobs:
       - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
       - name: Remove the GitHub token that setup-php gave Composer
         run: composer config --global --unset github-oauth.github.com
+      - name: Check that Composer has no GitHub token in its environment
+        run: test -z "${COMPOSER_AUTH:-}"
       - if: matrix.format
         run: vendor/bin/php-cs-fixer check --diff --using-cache=no
       - run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress

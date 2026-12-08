@@ -46,7 +46,6 @@ const readmeFile = (language: Language) =>
   language === Language.TypeScript ? ROOT_README : `ports/${language}/README.md`
 
 const NOT_YET_REWRITTEN: readonly Language[] = [
-  Language.Go,
   Language.DotNet,
   Language.Rust,
   Language.Java,

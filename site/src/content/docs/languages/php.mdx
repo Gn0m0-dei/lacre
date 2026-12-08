@@ -6,7 +6,7 @@ description: The PHP port of lacre, where its API differs from TypeScript, key s
 import LanguageInstall from '#components/LanguageInstall.astro'
 import { Language } from '#config/languages.model.ts'
 
-The PHP port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/php`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/php) and is published at 0.x. Its API keeps the names of the TypeScript package in PHP's style, and every guide applies to it.
+The PHP port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/php`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/php): in this repository, not yet published. Its API keeps the names of the TypeScript package in PHP's style, and every guide applies to it.
 
 ## Requirements
 
@@ -16,13 +16,11 @@ The PHP port issues and opens the same tokens as the TypeScript package, byte fo
 
 ## Install
 
-Require the package from Packagist:
+There is no Packagist release yet. Packagist and Composer's `vcs` repositories both need `composer.json` at the root of a repository, and this repository keeps the port in `ports/php`; a read-only split repository with the port at its root comes with the first published release. Until then, clone the repository next to your project's directory and add the port to your project as a path repository:
 
 <LanguageInstall language={Language.Php} />
 
-Packagist reads a package from the root of a repository, so it serves this one from a read-only split repository, `Gn0m0-dei/lacre-php`, which holds `ports/php` at its root and gets one commit per release. Issues and changes go to the main repository. Every public class is in the `Lacre` namespace, as in `use Lacre\Lacre;`.
-
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
+Composer reads the clone's branch for the version, such as `dev-main`, which `@dev` accepts, and symlinks the port's directory, `ports/php` of the clone, into `vendor/`, so keep the clone where it is. Every public class is in the `Lacre` namespace, as in `use Lacre\Lacre;`.
 
 ## API differences from TypeScript
 

@@ -50,7 +50,7 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: ${{ matrix.node }}
-          cache: true
+          cache: false
           run-install: false
       - run: vp install --frozen-lockfile
       - run: vp run -r build
@@ -70,14 +70,35 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           node-version: '24'
-          cache: true
+          cache: false
           run-install: false
       - run: vp install --frozen-lockfile
-      - run: vp run -r build
+      - name: Pack the package as the release does, which builds it
+        working-directory: packages/lacre
+        run: vp pm pack --pack-destination "$RUNNER_TEMP/pack"
+      - name: Create an empty project with the smoke test, on the repository's package manager
+        run: |
+          mkdir "$RUNNER_TEMP/consumer"
+          jq '{name: "consumer", private: true, packageManager}' package.json > "$RUNNER_TEMP/consumer/package.json"
+          cp packages/lacre/scripts/smoke.mjs "$RUNNER_TEMP/consumer/"
+      - name: Install the tarball into the empty project
+        working-directory: ${{ runner.temp }}/consumer
+        run: vp add "$RUNNER_TEMP"/pack/*.tgz
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-      - run: deno run packages/lacre/scripts/smoke.mjs
+        with:
+          deno-version: '2.9.8'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun packages/lacre/scripts/smoke.mjs
+        with:
+          bun-version: '1.4.5'
+      - name: Run the smoke test against the installed tarball on Node.js
+        working-directory: ${{ runner.temp }}/consumer
+        run: node smoke.mjs
+      - name: Run the smoke test against the installed tarball on Deno
+        working-directory: ${{ runner.temp }}/consumer
+        run: deno run smoke.mjs
+      - name: Run the smoke test against the installed tarball on Bun
+        working-directory: ${{ runner.temp }}/consumer
+        run: bun smoke.mjs
 
   python:
     if: ${{ !inputs.port || inputs.port == 'python' }}

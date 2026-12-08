@@ -230,4 +230,4 @@ A positive vector MUST encode to exactly `token` with a keyring of every key in 
 
 ## 12. Versioning
 
-This page specifies version 1, the value of byte 0 bits 7-4; decoders MUST reject every other version with **version**. Only this specification assigns the reserved modes and the built-in codec ids, `01` to `7f`. Once v1 is released, vectors never change and new cases are only added; changing an existing vector requires a new format version.
+This page specifies version 1, the value of byte 0 bits 7-4; decoders MUST reject every other version with **version**. Only this specification assigns the reserved modes and the built-in codec ids, `01` to `7f`. v1 is frozen as of `@gn0m0-dei/lacre` 1.0.0: its vectors never change and new cases are only added; changing an existing vector requires a new format version.

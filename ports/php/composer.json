@@ -3,6 +3,19 @@
   "description": "PHP port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens.",
   "license": "MIT",
   "type": "library",
+  "keywords": [
+    "token",
+    "signed",
+    "encrypted",
+    "url-safe",
+    "tamper-proof"
+  ],
+  "homepage": "https://gn0m0-dei.github.io/lacre/",
+  "support": {
+    "issues": "https://github.com/Gn0m0-dei/lacre/issues",
+    "source": "https://github.com/Gn0m0-dei/lacre/tree/main/ports/php",
+    "docs": "https://gn0m0-dei.github.io/lacre/languages/php/"
+  },
   "require": {
     "php": "^8.3",
     "php-64bit": "*",

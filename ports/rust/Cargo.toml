@@ -1,13 +1,17 @@
 [package]
 name = "lacre"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Rust port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens."
 license = "MIT"
 repository = "https://github.com/Gn0m0-dei/lacre"
+homepage = "https://gn0m0-dei.github.io/lacre/"
+documentation = "https://docs.rs/lacre"
 readme = "README.md"
-publish = false
+keywords = ["token", "signed", "encrypted", "url-safe", "tamper-proof"]
+categories = ["cryptography", "encoding", "web-programming"]
+include = ["/src", "/README.md", "/LICENSE"]
 
 [dependencies]
 hkdf = "0.13.0"

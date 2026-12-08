@@ -130,3 +130,45 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ vars.CRATES_IO_BOOTSTRAP == 'true' && secrets.CRATES_IO_BOOTSTRAP_TOKEN || steps.auth.outputs.token }}
         run: cargo publish --locked
+
+  nuget:
+    needs: [guard, checks]
+    if: needs.guard.outputs.port == 'dotnet'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Lacre
+    permissions:
+      contents: read
+      id-token: write # to exchange for a short-lived NuGet API key through trusted publishing
+    defaults:
+      run:
+        working-directory: ports/dotnet
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: ports/dotnet/global.json
+          cache: false
+          skip-lts-prepass: true
+      - run: dotnet restore --locked-mode
+      - name: Check that Lacre.csproj declares the tag's version
+        env:
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: test "$(dotnet msbuild src/Lacre/Lacre.csproj -getProperty:Version)" = "$VERSION"
+      - name: Pack, naming the tagged commit in the package's repository metadata
+        run: dotnet pack src/Lacre/Lacre.csproj --no-restore -c Release -p:RepositoryCommit="$GITHUB_SHA" -o "$RUNNER_TEMP/nupkg"
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push the package, and with it the symbol package next to it
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$RUNNER_TEMP/nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

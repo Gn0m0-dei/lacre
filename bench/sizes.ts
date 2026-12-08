@@ -6,11 +6,11 @@ import { sampleIds } from './sample.utils.js'
 import {
   compressToUriComponent,
   gzip,
-  readReadme,
+  readSizesPage,
   sqidsId,
   toBase64Url,
   utf8Bytes,
-  writeReadme,
+  writeSizesPage,
 } from './sizes.adapter.js'
 import { SIZES } from './sizes.config.js'
 import { type DatasetSizes, SizeColumn, type Sizes } from './sizes.model.js'
@@ -64,18 +64,18 @@ const sizeColumn = (sizeKey: SizeColumn) => {
 const sizeTable = (rows: readonly DatasetSizes[]) =>
   formatTable([datasetColumn(), ...Object.values(SizeColumn).map(sizeColumn)], rows)
 
-const withSizeTable = (readme: string, sizeTableText: string) => {
-  const { startMarker, endMarker, missingMarkers } = SIZES.readme
-  const start = readme.indexOf(startMarker)
-  const end = readme.indexOf(endMarker)
+const withSizeTable = (page: string, sizeTableText: string) => {
+  const { startMarker, endMarker, missingMarkers } = SIZES.page
+  const start = page.indexOf(startMarker)
+  const end = page.indexOf(endMarker)
   const hasMarkers = start !== -1 && end > start
   if (!hasMarkers) {
     throw new Error(missingMarkers)
   }
-  return [readme.slice(0, start + startMarker.length), sizeTableText, readme.slice(end)].join(
+  return [page.slice(0, start + startMarker.length), sizeTableText, page.slice(end)].join(
     BENCH.paragraphBreak,
   )
 }
 
 const rows = await Promise.all(BENCH.datasets.map(measureDataset))
-writeReadme(withSizeTable(readReadme(), sizeTable(rows)))
+writeSizesPage(withSizeTable(readSizesPage(), sizeTable(rows)))

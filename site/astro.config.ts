@@ -26,6 +26,15 @@ export default defineConfig({
             'guides/writing-a-codec',
           ],
         },
+        {
+          label: 'Concepts',
+          items: [
+            'concepts/how-it-works',
+            'concepts/threat-model',
+            'concepts/limits',
+            'concepts/compared-with',
+          ],
+        },
       ],
       social: [{ href: SITE.repository, icon: 'github', label: 'GitHub' }],
       title: SITE.title,

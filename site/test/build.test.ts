@@ -56,6 +56,7 @@ const languagePage = (language: Language) => [
 ]
 
 const PAGE_TITLE = /<h1[^>]*>([^<]*)</g
+const DOCUMENT_TITLE = /<title>([^<]*)<\/title>/g
 
 const TABLE_OF_CONTENTS_ENTRY = /<span style="--depth: \d+;"[^>]*>([^<]*)</g
 
@@ -144,8 +145,10 @@ const pageCodeLanguages = new Map([
 ])
 
 describe('the built site', () => {
-  it('has a home page titled with the site title', () => {
-    expect(builtPage(HOME_PAGE)).toMatch(new RegExp(`<title>[^<]*${SITE.title}`))
+  it('titles the home page with the site title once, before what lacre does', () => {
+    const [title = ''] = captured(builtPage(HOME_PAGE), DOCUMENT_TITLE)
+
+    expect(title).toMatch(new RegExp(`^${SITE.title}: [^|]+$`))
   })
 
   it('shows the how-it-works infographic on the home page, with its alt text', () => {

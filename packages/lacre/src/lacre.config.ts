@@ -1,4 +1,32 @@
-import { Mode, WireMode } from './lacre.model.js'
+import { Mode, type SubkeyUse, WireMode } from './lacre.model.js'
+
+const CRYPTO = Object.freeze({
+  hash: 'SHA-256',
+  hkdf: 'HKDF',
+  hmac: 'HMAC',
+  aesGcm: 'AES-GCM',
+  keyFormat: 'raw',
+  usage: Object.freeze({
+    deriveKey: 'deriveKey',
+    sign: 'sign',
+    encrypt: 'encrypt',
+    decrypt: 'decrypt',
+  }),
+  subkeyBits: 256,
+  gcmTagBits: 128,
+  infoPrefix: 'lacre-v1',
+  infoSeparator: 0x00,
+})
+
+const SIGN_SUBKEY: SubkeyUse = Object.freeze({
+  algorithm: { name: CRYPTO.hmac, hash: CRYPTO.hash, length: CRYPTO.subkeyBits },
+  usages: [CRYPTO.usage.sign],
+})
+
+const SEAL_SUBKEY: SubkeyUse = Object.freeze({
+  algorithm: { name: CRYPTO.aesGcm, length: CRYPTO.subkeyBits },
+  usages: [CRYPTO.usage.encrypt, CRYPTO.usage.decrypt],
+})
 
 export const LACRE = Object.freeze({
   errorMessages: Object.freeze({
@@ -51,26 +79,10 @@ export const LACRE = Object.freeze({
     modeMask: 0b11,
   }),
   modes: Object.freeze({
-    [Mode.Sign]: Object.freeze({ wireMode: WireMode.Sign, nonceLength: 0 }),
-    [Mode.Seal]: Object.freeze({ wireMode: WireMode.Seal, nonceLength: 12 }),
+    [Mode.Sign]: Object.freeze({ wireMode: WireMode.Sign, nonceLength: 0, subkey: SIGN_SUBKEY }),
+    [Mode.Seal]: Object.freeze({ wireMode: WireMode.Seal, nonceLength: 12, subkey: SEAL_SUBKEY }),
   }),
-  crypto: Object.freeze({
-    hash: 'SHA-256',
-    hkdf: 'HKDF',
-    hmac: 'HMAC',
-    aesGcm: 'AES-GCM',
-    keyFormat: 'raw',
-    usage: Object.freeze({
-      deriveKey: 'deriveKey',
-      sign: 'sign',
-      encrypt: 'encrypt',
-      decrypt: 'decrypt',
-    }),
-    subkeyBits: 256,
-    gcmTagBits: 128,
-    infoPrefix: 'lacre-v1',
-    infoSeparator: 0x00,
-  }),
+  crypto: CRYPTO,
   envelope: Object.freeze({
     millisecondsPerSecond: 1000,
     defaultClockTolerance: 0,

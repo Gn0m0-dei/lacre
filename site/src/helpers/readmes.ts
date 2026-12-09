@@ -149,15 +149,21 @@ const linkFindings =
 
 const isPortReadme = (readme: Readme) => readme.language !== Language.TypeScript
 
-const relativeLinkPattern = (readme: Readme) =>
-  isPortReadme(readme) ? README.relativeLink : README.rootRelativeLink
+const linkTargetsOf = (text: string) =>
+  README.linkTargets.flatMap((pattern) => captured(text, pattern))
+
+const isRelative = (target: string) => !README.absoluteOrAnchor.test(target)
+
+const leavesPort = (target: string) => target.startsWith(README.parentPath)
+
+const isUnfollowable = (readme: Readme) => (isPortReadme(readme) ? leavesPort : isRelative)
 
 const relativeLinkFindings =
   (readme: Readme) =>
   (text: string, index: number): readonly ReadmeFinding[] =>
-    captured(text, relativeLinkPattern(readme)).map(
-      findingAt(readme, index + 1, ReadmeProblem.RelativeLink),
-    )
+    linkTargetsOf(text)
+      .filter(isUnfollowable(readme))
+      .map(findingAt(readme, index + 1, ReadmeProblem.RelativeLink))
 
 export const readmeFindings = (
   readme: Readme,

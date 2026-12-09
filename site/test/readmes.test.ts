@@ -279,15 +279,17 @@ describe('readmeFindings', () => {
       'The Python port of lacre.',
       '',
       `It follows [SPEC.md](${SPEC_FROM_A_PORT}) and runs [the vectors](${SITE.repository}/blob/main/spec/vectors/v1.json).`,
+      `<a href="${SPEC_FROM_A_PORT}">SPEC.md</a>`,
+      `[spec]: ${SPEC_FROM_A_PORT}`,
     ])
-    const finding: ReadmeFinding = {
+    const findings: readonly ReadmeFinding[] = [3, 4, 5].map((line) => ({
       file: PYTHON_README,
-      line: 3,
+      line,
       problem: ReadmeProblem.RelativeLink,
       subject: SPEC_FROM_A_PORT,
-    }
+    }))
 
-    expect(readmeFindings(readme, fixtureSources)).toEqual([finding])
+    expect(readmeFindings(readme, fixtureSources)).toEqual(findings)
   })
 
   it('accepts a link of a port README that stays in the port', () => {
@@ -305,6 +307,11 @@ describe('readmeFindings', () => {
         `[Install](#install), [the repository](${SITE.repository}) and [SPEC.md](${REPOSITORY_FILES}SPEC.md).`,
         `![How lacre works](${INFOGRAPHIC})`,
         `See [SPEC.md](${SPEC_FROM_A_PORT}).`,
+        '<img src="docs/cover.svg" alt="lacre"> and <a href=\'CONTRIBUTING.md\'>the guide</a>',
+        `<img src="${INFOGRAPHIC}" alt="How lacre works"> and <a href="${SITE.repository}">the repository</a>`,
+        '[spec]: SPEC.md',
+        `[repository]: ${SITE.repository}`,
+        '[mail]: mailto:security@example.invalid',
       ],
       LF,
     )
@@ -315,6 +322,9 @@ describe('readmeFindings', () => {
       findingAt(2, ReadmeProblem.RelativeLink, 'spec/vectors/v1.json'),
       findingAt(3, ReadmeProblem.RelativeLink, 'LICENSE'),
       findingAt(6, ReadmeProblem.RelativeLink, SPEC_FROM_A_PORT),
+      findingAt(7, ReadmeProblem.RelativeLink, 'docs/cover.svg'),
+      findingAt(7, ReadmeProblem.RelativeLink, 'CONTRIBUTING.md'),
+      findingAt(9, ReadmeProblem.RelativeLink, 'SPEC.md'),
     ])
   })
 

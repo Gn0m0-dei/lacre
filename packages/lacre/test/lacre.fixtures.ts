@@ -1997,6 +1997,12 @@ export const FIXTURES = Object.freeze<Fixtures>({
         name: 'flag',
         inherited: { value: null },
       },
+      {
+        label: 'a codec with the bytes id 0x02 under a symbol key',
+        source: VectorSource.PayloadCodecsSpec,
+        name: Symbol('inherited'),
+        inherited: { value: injectedCodec },
+      },
     ],
     idReadCounter: countingIdReads,
     idReads: { source: VectorSource.V1CorePlan, perCall: 1 },

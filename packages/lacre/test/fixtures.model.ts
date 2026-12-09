@@ -1051,7 +1051,7 @@ export interface NamedCodecKnownAnswer {
 export interface InheritedPropertyCase {
   readonly label: string
   readonly source: VectorSource
-  readonly name: string
+  readonly name: PropertyKey
   readonly inherited: PropertyDescriptor
 }
 

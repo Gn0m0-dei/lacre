@@ -344,9 +344,12 @@ describe('envelope', () => {
     'draws nonces of $drawnLengths bytes from the platform for one $mode token ($source)',
     async ({ mode, drawnLengths }) => {
       const getRandomValues = vi.spyOn(crypto, 'getRandomValues')
-      await encode(ids, { ...favorites, mode })
-      expect(getRandomValues.mock.calls.map(([array]) => array.byteLength)).toEqual(drawnLengths)
-      getRandomValues.mockRestore()
+      try {
+        await encode(ids, { ...favorites, mode })
+        expect(getRandomValues.mock.calls.map(([array]) => array.byteLength)).toEqual(drawnLengths)
+      } finally {
+        getRandomValues.mockRestore()
+      }
     },
   )
 

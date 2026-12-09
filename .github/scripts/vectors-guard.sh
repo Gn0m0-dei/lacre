@@ -30,7 +30,7 @@ if ! git show "$tag:$vectors" | jq -e --slurpfile current "$vectors" '
     and ($released.keys | to_entries | all(.key as $id | .value == $now.keys[$id]))
     and $now.positive[0:($released.positive | length)] == $released.positive
     and $now.negative[0:($released.negative | length)] == $released.negative
-' >/dev/null 2>&1; then
+' >/dev/null; then
   echo "vectors-guard: $vectors changes or removes vectors released in $tag; add new vectors after the released ones" >&2
   exit 1
 fi

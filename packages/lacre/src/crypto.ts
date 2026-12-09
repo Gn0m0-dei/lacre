@@ -2,7 +2,7 @@ import { concatBytes } from './concat-bytes.js'
 import { TamperedError } from './errors.js'
 import { wireMode } from './format.js'
 import { LACRE } from './lacre.config.js'
-import { Mode, type SubkeyUse } from './lacre.model.js'
+import { Mode } from './lacre.model.js'
 import { ownBytes } from './own-bytes.js'
 
 const textEncoder = new TextEncoder()
@@ -16,21 +16,6 @@ const gcmParams = (nonce: Uint8Array, additionalData: Uint8Array) => {
   }
   return params
 }
-
-const SUBKEY_USES: Readonly<Record<Mode, SubkeyUse>> = Object.freeze({
-  [Mode.Sign]: Object.freeze({
-    algorithm: {
-      name: LACRE.crypto.hmac,
-      hash: LACRE.crypto.hash,
-      length: LACRE.crypto.subkeyBits,
-    },
-    usages: [LACRE.crypto.usage.sign],
-  }),
-  [Mode.Seal]: Object.freeze({
-    algorithm: { name: LACRE.crypto.aesGcm, length: LACRE.crypto.subkeyBits },
-    usages: [LACRE.crypto.usage.encrypt, LACRE.crypto.usage.decrypt],
-  }),
-})
 
 export const subkeyInfo = (mode: Mode, purpose: Uint8Array) =>
   concatBytes(
@@ -46,7 +31,7 @@ export const deriveSubkey = async (masterKey: Uint8Array, mode: Mode, info: Uint
     salt: new Uint8Array(),
     info: ownBytes(info),
   }
-  const { algorithm, usages } = SUBKEY_USES[mode]
+  const { algorithm, usages } = LACRE.modes[mode].subkey
   const baseKey = await crypto.subtle.importKey(
     LACRE.crypto.keyFormat,
     ownBytes(masterKey),

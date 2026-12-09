@@ -1148,14 +1148,10 @@ export const FIXTURES = Object.freeze<Fixtures>({
       {
         source: VectorSource.V1PublicationDesign,
         mode: Mode.Sign,
-        algorithm: 'HMAC',
-        usages: ['sign'],
       },
       {
         source: VectorSource.V1PublicationDesign,
         mode: Mode.Seal,
-        algorithm: 'AES-GCM',
-        usages: ['decrypt', 'encrypt'],
       },
     ],
     nonceDraws: 64,
@@ -1176,8 +1172,10 @@ export const FIXTURES = Object.freeze<Fixtures>({
       purposeFiller: 'a',
       bitsPerByte,
       maxByte: 0xff,
-      webCryptoHmac: { name: 'HMAC', hash: 'SHA-256' },
-      webCryptoAesGcm: 'AES-GCM',
+      webCryptoKeys: {
+        [Mode.Sign]: { algorithm: { name: 'HMAC', hash: 'SHA-256' }, usages: ['sign'] },
+        [Mode.Seal]: { algorithm: { name: 'AES-GCM' }, usages: ['decrypt', 'encrypt'] },
+      },
       rawKeyFormat: 'raw',
     },
     maxPropertyDataBytes: maxPropertyBytes,

@@ -99,23 +99,16 @@ const referenceSealBytes = (
 const referenceSeal = ({ key, nonce, plaintext, additionalData }: GcmInput) =>
   referenceSealBytes(key.content, nonce.content, plaintext.content, additionalData.content)
 
-const hmacKeyOf = (key: Uint8Array) =>
-  crypto.subtle.importKey(
-    reference.rawKeyFormat,
-    Uint8Array.from(key),
-    reference.webCryptoHmac,
-    false,
-    ['sign'],
-  )
+const referenceKeyOf = (mode: Mode, key: Uint8Array) => {
+  const { algorithm, usages } = reference.webCryptoKeys[mode]
+  return crypto.subtle.importKey(reference.rawKeyFormat, Uint8Array.from(key), algorithm, false, [
+    ...usages,
+  ])
+}
 
-const aesKeyOf = (key: Uint8Array) =>
-  crypto.subtle.importKey(
-    reference.rawKeyFormat,
-    Uint8Array.from(key),
-    reference.webCryptoAesGcm,
-    false,
-    ['encrypt', 'decrypt'],
-  )
+const hmacKeyOf = (key: Uint8Array) => referenceKeyOf(Mode.Sign, key)
+
+const aesKeyOf = (key: Uint8Array) => referenceKeyOf(Mode.Seal, key)
 
 const FINGERPRINTS: Readonly<Record<Mode, SubkeyFingerprint>> = {
   [Mode.Sign]: (subkey) => hmacTag(subkey, subkeyProbe.data),
@@ -354,12 +347,13 @@ describe('crypto', () => {
   )
 
   it.each(subkeyUseCases)(
-    'derives the $mode subkey as a non-extractable $algorithm key for $usages only ($source)',
-    async ({ mode, algorithm, usages }) => {
+    'derives the $mode subkey as a non-extractable key with the algorithm and the usages of the reference key only ($source)',
+    async ({ mode }) => {
+      const { algorithm, usages } = reference.webCryptoKeys[mode]
       const info = subkeyInfo(mode, encodeText(FIXTURES.purpose))
       const subkey = await deriveSubkey(FIXTURES.keys.masterKey1, mode, info)
       expect(subkey.extractable).toBe(false)
-      expect(subkey.algorithm.name).toBe(algorithm)
+      expect(subkey.algorithm.name).toBe(algorithm.name)
       expect(subkey.usages.toSorted()).toEqual(usages)
       await expect(crypto.subtle.exportKey(reference.rawKeyFormat, subkey)).rejects.toThrow(
         DOMException,

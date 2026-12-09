@@ -395,7 +395,10 @@ export interface SubkeyProbe {
 export interface SubkeyUseCase {
   readonly source: VectorSource
   readonly mode: Mode
-  readonly algorithm: string
+}
+
+export interface WebCryptoKeyUse {
+  readonly algorithm: HmacImportParams | Algorithm
   readonly usages: readonly KeyUsage[]
 }
 
@@ -482,8 +485,7 @@ export interface CryptoReference {
   readonly purposeFiller: string
   readonly bitsPerByte: number
   readonly maxByte: number
-  readonly webCryptoHmac: HmacImportParams
-  readonly webCryptoAesGcm: string
+  readonly webCryptoKeys: Readonly<Record<Mode, WebCryptoKeyUse>>
   readonly rawKeyFormat: 'raw'
 }
 

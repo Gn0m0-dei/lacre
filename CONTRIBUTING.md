@@ -36,6 +36,6 @@ vp run -r test
 [`spec/vectors/v1.json`](spec/vectors/v1.json) is the contract every implementation passes byte for byte, and v1 is frozen:
 
 - Never change, reorder or remove an existing vector or key. Changing an existing vector requires a new format version, through a change to [SPEC.md](SPEC.md) first.
-- A new case goes after the existing ones. Add it at the end of `vectorCases` in `packages/lacre/test/lacre.fixtures.ts`, regenerate the file with `vp run --filter ./packages/lacre vectors`, and check that `git diff spec/vectors/v1.json` shows additions only.
+- A new case goes after the existing ones. Add it at the end of `vectorCases.positive` or `vectorCases.negative` in `packages/lacre/test/lacre.fixtures.ts`, regenerate the file with `vp run --filter ./packages/lacre vectors`, and check that `git diff spec/vectors/v1.json` shows additions only.
 - CI's vector guard compares the file with the newest release tag and fails on anything but additions.
 - Expected values in tests come from a source other than the code under test, such as an RFC test case, `node:crypto` or Python, and each test names its source.

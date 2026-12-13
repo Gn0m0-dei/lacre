@@ -64,16 +64,9 @@ jobs:
         env:
           VERSION: ${{ needs.guard.outputs.version }}
         run: test "$(jq -r .version package.json)" = "$VERSION"
-      - name: Build and publish with provenance, through trusted publishing or the bootstrap token
+      - name: Build and publish with provenance through trusted publishing
         working-directory: packages/lacre
-        env:
-          NODE_AUTH_TOKEN: ${{ vars.NPM_BOOTSTRAP == 'true' && secrets.NPM_BOOTSTRAP_TOKEN || '' }}
-        run: |
-          if [[ -n "$NODE_AUTH_TOKEN" ]]; then
-            printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$RUNNER_TEMP/npm-auth"
-            export PNPM_CONFIG_NPMRC_AUTH_FILE="$RUNNER_TEMP/npm-auth"
-          fi
-          vp pm publish --provenance --access public --no-git-checks
+        run: vp pm publish --provenance --access public --no-git-checks
 
   go-proxy:
     needs: [guard, checks]

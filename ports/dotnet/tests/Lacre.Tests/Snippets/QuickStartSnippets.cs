@@ -1,36 +1,36 @@
 // #region quick-start
 using System;
-using System.Buffers.Text;
 using System.Collections.Generic;
-using Lacre;
+using Gn0m0Dei;
 // #endregion
-using Lacre.Tests.Shared;
+using Gn0m0Dei.Tests.Shared;
 using Xunit;
 
-namespace Lacre.Tests.Snippets;
+namespace Gn0m0Dei.Tests.Snippets;
 
 public sealed class QuickStartSnippets
 {
-    public QuickStartSnippets() =>
-        Environment.SetEnvironmentVariable(TestData.Readme.MasterKeyVariable, TestData.Readme.MasterKeyText);
-
     [Fact]
-    public void QuickStartLoadsTheMasterKeyAndOpensTheFavoriteIdsAgain()
+    public void QuickStartReadsThePassphraseSealsTheFiltersAndOpensThemAgain()
     {
+        Environment.SetEnvironmentVariable("LACRE_PASSPHRASE", Samples.Passphrase);
+
         // #region quick-start
-        var masterKey = Base64Url.DecodeFromChars(Environment.GetEnvironmentVariable("LACRE_MASTER_KEY"));
-        var keys = new StaticKeyring(1, new Dictionary<byte, byte[]> { [1] = masterKey });
+        var lacre = new Lacre(Environment.GetEnvironmentVariable("LACRE_PASSPHRASE"));
 
-        var favorites = new Dictionary<string, IDecoder<IReadOnlyList<long>>> { ["favorites"] = Codecs.IdSet };
+        var token = lacre.Seal(new Dictionary<string, object?>
+        {
+            ["status"] = new List<string> { "active", "pending" },
+            ["minPrice"] = 20,
+            ["search"] = "lamp",
+            ["page"] = 3,
+        });
 
-        var token = LacreToken.Encode<IReadOnlyList<long>>([5, 12, 87], Codecs.IdSet, Mode.Seal, keys, "favorites");
-
-        var result = LacreToken.Decode(token, favorites, Mode.Seal, keys, "favorites");
+        var filters = lacre.Open(token).Value;
+        var page = filters.GetProperty("page").GetInt32();
         // #endregion
 
-        Assert.Equal(TestData.Readme.Ids, result.Value);
-        Assert.Equal(TestData.Readme.FavoritesCodec, result.Codec);
-        Assert.Equal(TestData.Readme.ActiveKeyId, result.KeyId);
-        Assert.Null(result.ExpiresAt);
+        Samples.AssertJson("""{"status":["active","pending"],"minPrice":20,"search":"lamp","page":3}""", filters);
+        Assert.Equal(3, page);
     }
 }

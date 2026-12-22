@@ -1,48 +1,62 @@
 # lacre for .NET
 
-The .NET port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
-
-Status: published at 0.x; v1 is frozen.
+lacre encrypts any value with one passphrase into a token, a short text that is safe in a URL, and opens it again. It needs no database. Tokens made with the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/) and the other ports open here, and the other way round: all of them pass the same [test vectors](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v2.json).
 
 ## Requirements
 
-- .NET 10 or later. The library targets `net10.0`, so the project that references it needs the .NET 10 SDK or a later one.
-- No package outside the base class library, which provides HKDF-SHA256, HMAC-SHA256, AES-256-GCM, the constant-time tag comparison and the nonces.
+- .NET 10 or later, and no other package.
 
 ## Install
-
-Add the package from NuGet:
 
 ```sh
 dotnet add package Lacre
 ```
 
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
+The port is at 0.x. Its tokens follow the v2 format and pass the same test vectors as the other languages, but its API may change in a minor release before 1.0. Tokens of version 1 do not open.
 
 ## Quick start
 
-At startup, load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Generate a passphrase once:
+
+<!-- example: generate-passphrase -->
+
+```csharp
+using System;
+using System.Buffers.Text;
+using System.Security.Cryptography;
+
+Console.WriteLine(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
+```
+
+Keep what it prints with the other secrets of your application, here in the environment variable `LACRE_PASSPHRASE`. Then seal a value, put the token in a link, and open it when the link comes back:
 
 <!-- example: quick-start -->
 
 ```csharp
 using System;
-using System.Buffers.Text;
 using System.Collections.Generic;
-using Lacre;
+using Gn0m0Dei;
 
-var masterKey = Base64Url.DecodeFromChars(Environment.GetEnvironmentVariable("LACRE_MASTER_KEY"));
-var keys = new StaticKeyring(1, new Dictionary<byte, byte[]> { [1] = masterKey });
+var lacre = new Lacre(Environment.GetEnvironmentVariable("LACRE_PASSPHRASE"));
 
-var favorites = new Dictionary<string, IDecoder<IReadOnlyList<long>>> { ["favorites"] = Codecs.IdSet };
+var token = lacre.Seal(new Dictionary<string, object?>
+{
+    ["status"] = new List<string> { "active", "pending" },
+    ["minPrice"] = 20,
+    ["search"] = "lamp",
+    ["page"] = 3,
+});
 
-var token = LacreToken.Encode<IReadOnlyList<long>>([5, 12, 87], Codecs.IdSet, Mode.Seal, keys, "favorites");
-
-var result = LacreToken.Decode(token, favorites, Mode.Seal, keys, "favorites");
+var filters = lacre.Open(token).Value;
+var page = filters.GetProperty("page").GetInt32();
 ```
 
-The result holds the ids, `[5, 12, 87]`. A valid token only proves that your application issued it: before using the ids, still check that they exist and that the current user may see them. The [quick start](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/) shows how to generate the key.
+Make one `Lacre` when your application starts, and use it for every token: making it is slow on purpose.
+
+A token that opens proves that your application made it, and not who is using it: still check that this user may see what it names.
 
 ## Documentation
 
-The [.NET page](https://gn0m0-dei.github.io/lacre/languages/dotnet/) covers where its API differs from TypeScript, the async calls, key stores, why it cannot be a Git submodule of most repositories, and how to run its tests. The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the guides, the threat model and the specification, and every guide applies to this port.
+- [The .NET page](https://gn0m0-dei.github.io/lacre/languages/dotnet/): the values that it takes and gives back, its errors and its notes.
+- [The documentation site](https://gn0m0-dei.github.io/lacre/): [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/).
+- [The specification](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) of the token.

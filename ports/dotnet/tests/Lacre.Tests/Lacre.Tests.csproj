@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AnalysisLevel>10.0-recommended</AnalysisLevel>
     <OutputType>Exe</OutputType>
+    <RootNamespace>Gn0m0Dei.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
@@ -10,6 +11,6 @@
     <ProjectReference Include="../../src/Lacre/Lacre.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <AssemblyMetadata Include="VectorFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../spec/vectors/v1.json'))" />
+    <AssemblyMetadata Include="VectorFile" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../spec/vectors/v2.json'))" />
   </ItemGroup>
 </Project>

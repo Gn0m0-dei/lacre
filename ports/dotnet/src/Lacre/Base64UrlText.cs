@@ -2,7 +2,7 @@ using System;
 using System.Buffers;
 using System.Buffers.Text;
 
-namespace Lacre;
+namespace Gn0m0Dei;
 
 internal static class Base64UrlText
 {
@@ -14,23 +14,19 @@ internal static class Base64UrlText
     {
         if (!HasCanonicalShape(text))
         {
-            throw new TamperedException();
+            throw new InvalidTokenException();
         }
         var destination = new byte[Base64Url.GetMaxDecodedLength(text.Length)];
         var status = Base64Url.DecodeFromChars(text, destination, out _, out var written, isFinalBlock: true);
-        if (status != OperationStatus.Done)
+        var data = destination[..written];
+        if (status != OperationStatus.Done || !string.Equals(Encode(data), text, StringComparison.Ordinal))
         {
-            throw new TamperedException();
-        }
-        var data = destination.AsSpan(0, written).ToArray();
-        if (!string.Equals(Encode(data), text, StringComparison.Ordinal))
-        {
-            throw new TamperedException();
+            throw new InvalidTokenException();
         }
         return data;
     }
 
-    internal static bool HasCanonicalShape(string text) =>
+    private static bool HasCanonicalShape(string text) =>
         !text.AsSpan().ContainsAnyExcept(Alphabet)
         && text.Length % Rules.Base64Url.QuantumLength != Rules.Base64Url.RejectedRemainder;
 }

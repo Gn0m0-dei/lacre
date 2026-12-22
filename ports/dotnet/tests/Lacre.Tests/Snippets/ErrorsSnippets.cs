@@ -1,37 +1,45 @@
 // #region errors
-using System.Collections.Generic;
-using Lacre;
+using System.Net;
+using System.Text.Json;
+using Gn0m0Dei;
 // #endregion
-using Lacre.Tests.Shared;
+using Gn0m0Dei.Tests.Shared;
 using Xunit;
 
-namespace Lacre.Tests.Snippets;
+namespace Gn0m0Dei.Tests.Snippets;
 
 public sealed class ErrorsSnippets
 {
     [Fact]
-    public void ErrorsAnswersATokenErrorWithNullAndLetsAnOutageThrough()
+    public void ErrorsAnswers200WithTheValue410WhenExpiredAnd404ForAnyOtherToken()
     {
-        var keys = Fixtures.SpecKeyring();
-        var outage = new System.IO.IOException(TestData.Readme.StoreOutage);
+        var now = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var expired = Token.Seal(
+            Samples.MainKeyOf(Samples.Passphrase), 3, new SealOptions { ExpiresIn = System.TimeSpan.FromSeconds(1) }, new byte[16], now - 60);
 
         // #region errors
-        static IReadOnlyList<long>? OpenFavorites(IKeyring keys, string token)
+        static (HttpStatusCode Status, JsonElement? Filters) OpenFilters(Lacre lacre, string token)
         {
-            var favorites = new Dictionary<string, IDecoder<IReadOnlyList<long>>> { ["favorites"] = Codecs.IdSet };
             try
             {
-                return LacreToken.Decode(token, favorites, Mode.Seal, keys, "favorites").Value;
+                return (HttpStatusCode.OK, lacre.Open(token).Value);
+            }
+            catch (ExpiredException)
+            {
+                return (HttpStatusCode.Gone, null);
             }
             catch (LacreException)
             {
-                return null;
+                return (HttpStatusCode.NotFound, null);
             }
         }
         // #endregion
 
-        Assert.Equal(TestData.Readme.Ids, OpenFavorites(keys, TestData.SpecSection10.SealToken));
-        Assert.Null(OpenFavorites(keys, TestData.SpecSection10.SignToken));
-        Assert.Same(outage, Assert.Throws<System.IO.IOException>(() => OpenFavorites(new FailingKeyring(outage), TestData.SpecSection10.SealToken)));
+        var token = Samples.Lacre.Seal(3);
+        var (status, filters) = OpenFilters(Samples.Lacre, token);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(3, filters?.GetInt32());
+        Assert.Equal((HttpStatusCode.Gone, null), OpenFilters(Samples.Lacre, expired));
+        Assert.Equal((HttpStatusCode.NotFound, null), OpenFilters(Samples.Lacre, token[1..]));
     }
 }

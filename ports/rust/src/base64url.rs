@@ -13,16 +13,16 @@ pub(crate) fn encode(bytes: &[u8]) -> String {
 
 pub(crate) fn decode(text: &str) -> Result<Vec<u8>, TokenError> {
     if !has_canonical_alphabet(text) {
-        return Err(TokenError::Tampered(None));
+        return Err(TokenError::Invalid);
     }
     if !has_decodable_length(text) {
-        return Err(TokenError::Tampered(None));
+        return Err(TokenError::Invalid);
     }
     let Ok(bytes) = TOKEN_ENGINE.decode(text) else {
-        return Err(TokenError::Tampered(None));
+        return Err(TokenError::Invalid);
     };
     if !re_encodes_to(text, &bytes) {
-        return Err(TokenError::Tampered(None));
+        return Err(TokenError::Invalid);
     }
     Ok(bytes)
 }

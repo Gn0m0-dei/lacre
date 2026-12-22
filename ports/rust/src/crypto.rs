@@ -1,111 +1,80 @@
 use aes_gcm::Aes256Gcm;
+use aes_gcm::aead::array::Array;
+use aes_gcm::aead::consts::{U12, U32, U44};
 use aes_gcm::aead::{Aead, Generate, KeyInit, Payload};
 use hkdf::Hkdf;
-use hmac::digest::FixedOutput;
-use hmac::digest::consts::U16;
-use hmac::{Hmac, Mac};
+use pbkdf2::pbkdf2_hmac_array;
 use sha2::Sha256;
 
 use crate::config::LACRE;
-use crate::error::TokenError;
-use crate::keyring::MasterKey;
-use crate::model::{Mode, Purpose};
+use crate::error::{PlatformError, TokenError};
 
-pub(crate) struct Subkey([u8; LACRE.crypto.subkey_length]);
+pub(crate) struct MainKey([u8; LACRE.crypto.main_key_length]);
 
-pub(crate) fn subkey_info(mode: Mode, purpose: &Purpose) -> Vec<u8> {
-    [
-        LACRE.crypto.info_prefix,
-        &[LACRE.crypto.info_separator, mode.wire_mode()],
-        purpose.as_str().as_bytes(),
-    ]
-    .concat()
-}
-
-pub(crate) fn hkdf_sha256(key_material: &[u8], info: &[u8]) -> [u8; LACRE.crypto.subkey_length] {
-    let mut okm = [0; LACRE.crypto.subkey_length];
-    #[expect(
-        clippy::expect_used,
-        reason = "HKDF-SHA256 expands up to 8160 bytes, and the subkey is 32"
-    )]
-    Hkdf::<Sha256>::new(None, key_material)
-        .expand(info, &mut okm)
-        .expect("HKDF-SHA256 expands 32 bytes");
-    okm
-}
-
-pub(crate) fn derive_subkey(master_key: &MasterKey, mode: Mode, purpose: &Purpose) -> Subkey {
-    Subkey(hkdf_sha256(
-        master_key.as_bytes(),
-        &subkey_info(mode, purpose),
-    ))
-}
-
-fn keyed_hmac_sha256(key: &[u8], data: &[u8]) -> Hmac<Sha256> {
-    #[expect(clippy::expect_used, reason = "HMAC takes a key of any length")]
-    let mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC takes a key of any length");
-    mac.chain_update(data)
-}
-
-pub(crate) fn truncated_hmac_sha256(key: &[u8], data: &[u8]) -> [u8; LACRE.crypto.tag_length] {
-    let (tag, _) = keyed_hmac_sha256(key, data).finalize_fixed().split::<U16>();
-    tag.into()
-}
-
-pub(crate) fn sign_tag(subkey: &Subkey, signed: &[u8]) -> [u8; LACRE.crypto.tag_length] {
-    truncated_hmac_sha256(&subkey.0, signed)
-}
-
-pub(crate) fn tag_matches(
-    subkey: &Subkey,
-    signed: &[u8],
-    tag: &[u8; LACRE.crypto.tag_length],
-) -> bool {
-    keyed_hmac_sha256(&subkey.0, signed)
-        .verify_truncated_left(tag)
-        .is_ok()
-}
-
-#[expect(
-    clippy::expect_used,
-    reason = "AES-256-GCM refuses a plaintext above 2^36 - 32 bytes, which encode documents under # Panics (task 5.5), and an aad above 2^61 - 1 bytes, which a 3- or 7-byte header never reaches"
-)]
-pub(crate) fn seal(
-    subkey: &Subkey,
-    nonce: &[u8; LACRE.crypto.nonce_length],
-    plaintext: &[u8],
-    header: &[u8],
-) -> Vec<u8> {
-    Aes256Gcm::new((&subkey.0).into())
-        .encrypt(
-            nonce.into(),
-            Payload {
-                msg: plaintext,
-                aad: header,
-            },
+impl MainKey {
+    pub(crate) fn derive(passphrase: &str) -> Self {
+        Self(
+            pbkdf2_hmac_array::<Sha256, { LACRE.crypto.main_key_length }>(
+                passphrase.as_bytes(),
+                LACRE.crypto.label,
+                LACRE.crypto.iterations,
+            ),
         )
-        .expect("AES-256-GCM seals at most 2^36 - 32 plaintext bytes")
+    }
 }
 
-pub(crate) fn open_sealed(
-    subkey: &Subkey,
-    nonce: &[u8; LACRE.crypto.nonce_length],
-    sealed: &[u8],
-    header: &[u8],
-) -> Result<Vec<u8>, TokenError> {
-    Aes256Gcm::new((&subkey.0).into())
-        .decrypt(
-            nonce.into(),
-            Payload {
-                msg: sealed,
-                aad: header,
-            },
-        )
-        .map_err(|aes_gcm::Error| TokenError::Tampered(None))
+pub(crate) struct TokenCipher {
+    cipher: Aes256Gcm,
+    nonce: Array<u8, U12>,
 }
 
-pub(crate) fn new_nonce() -> [u8; LACRE.crypto.nonce_length] {
-    <[u8; LACRE.crypto.nonce_length] as Generate>::generate()
+impl TokenCipher {
+    /// An empty purpose stands for none.
+    pub(crate) fn derive(
+        main_key: &MainKey,
+        random: &[u8; LACRE.token.random_length],
+        purpose: &str,
+    ) -> Result<Self, PlatformError> {
+        let info = [
+            LACRE.crypto.label,
+            &[LACRE.crypto.label_end],
+            purpose.as_bytes(),
+        ]
+        .concat();
+        let mut key_and_nonce = Array::<u8, U44>::default();
+        Hkdf::<Sha256>::new(Some(random), &main_key.0)
+            .expand(&info, &mut key_and_nonce)
+            .map_err(PlatformError::new)?;
+        let (key, nonce) = key_and_nonce.split::<U32>();
+        Ok(Self {
+            cipher: Aes256Gcm::new(&key),
+            nonce,
+        })
+    }
+
+    pub(crate) fn encrypt(&self, content: &[u8], version: &[u8]) -> Result<Vec<u8>, PlatformError> {
+        let payload = Payload {
+            msg: content,
+            aad: version,
+        };
+        self.cipher
+            .encrypt(&self.nonce, payload)
+            .map_err(PlatformError::new)
+    }
+
+    pub(crate) fn decrypt(&self, sealed: &[u8], version: &[u8]) -> Result<Vec<u8>, TokenError> {
+        let payload = Payload {
+            msg: sealed,
+            aad: version,
+        };
+        self.cipher
+            .decrypt(&self.nonce, payload)
+            .map_err(|aes_gcm::Error| TokenError::Invalid)
+    }
+}
+
+pub(crate) fn draw_random() -> Result<[u8; LACRE.token.random_length], PlatformError> {
+    Generate::try_generate().map_err(PlatformError::new)
 }
 
 #[cfg(test)]

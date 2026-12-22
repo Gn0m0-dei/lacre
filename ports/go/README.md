@@ -1,72 +1,81 @@
 # lacre for Go
 
-The Go port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
-
-Status: published at 0.x; v1 is frozen.
+lacre encrypts any value with one passphrase into a token, a short text that is safe in a URL, and opens it again. It needs no database. Tokens made with the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/) and the other ports open here, and the other way round: all of them pass the same [test vectors](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v2.json).
 
 ## Requirements
 
-- Go 1.26 or later.
-- No dependency outside the standard library, which provides HKDF-SHA256, HMAC-SHA256, AES-256-GCM, the constant-time tag comparison and the nonces.
+- Go 1.26 or later, and nothing outside the standard library.
 
 ## Install
-
-Add the module:
 
 ```sh
 go get github.com/Gn0m0-dei/lacre/ports/go
 ```
 
-Import the package under an explicit name, because the last element of its path, `go`, is not the package name:
+Import it with a name, as the example does, because its path ends in `go`.
 
-<!-- example: go-import -->
-
-```go
-import lacre "github.com/Gn0m0-dei/lacre/ports/go"
-```
-
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
+The port is at 0.x. Its tokens follow the v2 format and pass the same test vectors as the other languages, but its API may change in a minor release before 1.0. Tokens of version 1 do not open.
 
 ## Quick start
 
-At startup, load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Generate a passphrase once:
+
+<!-- example: generate-passphrase -->
+
+```go
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+)
+
+random := make([]byte, 32)
+rand.Read(random)
+fmt.Println(base64.RawURLEncoding.EncodeToString(random))
+```
+
+Keep what it prints with the other secrets of your application, here in the environment variable `LACRE_PASSPHRASE`. Then seal a value, put the token in a link, and open it when the link comes back:
 
 <!-- example: quick-start -->
 
 ```go
-masterKey, err := base64.RawURLEncoding.DecodeString(os.Getenv("LACRE_MASTER_KEY"))
-if err != nil {
-	log.Fatal(err)
-}
-keys, err := lacre.KeyringFrom(1, map[uint8][]byte{1: masterKey})
+import (
+	"fmt"
+	"log"
+	"os"
+
+	lacre "github.com/Gn0m0-dei/lacre/ports/go"
+)
+
+links, err := lacre.New(os.Getenv("LACRE_PASSPHRASE"))
 if err != nil {
 	log.Fatal(err)
 }
 
-ctx := context.Background()
-favorites := map[string]lacre.Decoder[[]uint64]{"favorites": lacre.IDSet}
-
-token, err := lacre.Encode(ctx, []uint64{5, 12, 87}, lacre.IDSet, lacre.EncodeOptions{
-	Mode:    lacre.Seal,
-	Keys:    keys,
-	Purpose: "favorites",
+token, err := links.Seal(map[string]any{
+	"status":   []string{"active", "pending"},
+	"minPrice": 20,
+	"search":   "lamp",
+	"page":     3,
 })
 if err != nil {
 	log.Fatal(err)
 }
 
-result, err := lacre.Decode(ctx, token, favorites, lacre.DecodeOptions{
-	Mode:    lacre.Seal,
-	Keys:    keys,
-	Purpose: "favorites",
-})
+opened, err := links.Open(token)
 if err != nil {
 	log.Fatal(err)
 }
+filters, _ := opened.Value.(map[string]any)
+fmt.Println(filters["search"], filters["page"])
 ```
 
-The result holds the ids, `[5, 12, 87]`. A valid token only proves that your application issued it: before using the ids, still check that they exist and that the current user may see them. The [quick start](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/) shows how to generate the key.
+Make one `Lacre` when your application starts, and use it for every token: making it is slow on purpose.
+
+A token that opens proves that your application made it, and not who is using it: still check that this user may see what it names.
 
 ## Documentation
 
-The [Go page](https://gn0m0-dei.github.io/lacre/languages/go/) covers where its API differs from TypeScript, contexts and key stores, its FIPS 140-3 mode, and how to run its tests. The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the guides, the threat model and the specification, and every guide applies to this port.
+- [The Go page](https://gn0m0-dei.github.io/lacre/languages/go/): the values that it takes and gives back, its errors and its notes.
+- [The documentation site](https://gn0m0-dei.github.io/lacre/): [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/).
+- [The specification](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) of the token.

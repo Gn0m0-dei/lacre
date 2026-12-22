@@ -1,5 +1,6 @@
-// Package lacre issues and opens lacre v1 tokens: compact, URL-safe strings
-// that carry a small signed or sealed value, as SPEC.md in the lacre
-// repository specifies. It produces the same bytes as every other lacre
-// implementation.
+// Package lacre seals any JSON-like value into one short, URL-safe token,
+// encrypted with a passphrase, and opens it again. A token may carry an expiry
+// and may be bound to a purpose. SPEC.md in the lacre repository specifies the
+// format, which every lacre implementation shares byte for byte. Version 1
+// tokens do not open.
 package lacre

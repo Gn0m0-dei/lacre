@@ -1,19 +1,14 @@
-import type { Dataset } from './bench.model.js'
+import type { SampleName } from './bench.model.js'
 
 export enum SizeColumn {
-  CommaList = 'Comma list',
-  JsonBase64Url = 'JSON + base64url',
-  GzipBase64Url = 'gzip + base64url',
-  LzString = 'lz-string',
-  Sqids = 'Sqids (obfuscation only)',
-  LacreSign = 'lacre sign',
-  LacreSeal = 'lacre seal',
-  Minimum = 'Theoretical minimum',
+  JsonPercentEncoded = 'JSON, percent-encoded',
+  JsonBase64Url = 'JSON, in base64url',
+  Lacre = 'lacre token',
 }
 
 export type Sizes = Readonly<Record<SizeColumn, number>>
 
-export interface DatasetSizes {
-  readonly dataset: Dataset
+export interface SampleSizes {
+  readonly name: SampleName
   readonly sizes: Sizes
 }

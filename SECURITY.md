@@ -8,16 +8,17 @@ Say which implementation and version it affects, what an attacker controls and w
 
 ## Supported versions
 
-Security fixes go to the latest release of each package on its registry: the TypeScript package `@gn0m0-dei/lacre` on npm, and the ports on PyPI, the Go module proxy, NuGet, crates.io and Maven Central. A fix lands on the `main` branch and ships in a new release; older releases get no fixes. The PHP port is not published yet, so its fixes reach users through the `main` branch, from which it installs.
+Security fixes go to the latest release of each package on its registry: the TypeScript package `@gn0m0-dei/lacre` on npm, and the ports on PyPI, the Go module proxy, NuGet, crates.io and Maven Central. A fix lands on the `main` branch and ships in a new release; older releases get no fixes, so staying on 1.x of the TypeScript package means going without them. Tokens made with version 1 do not open in version 2. The PHP port is not published yet, so its fixes reach users through the `main` branch, from which it installs.
 
 ## Scope
 
 In scope, in any of the implementations:
 
-- A token that decodes after it was changed, cut short or extended, or one forged without the key.
-- A token issued for one purpose, mode or key that opens for another.
-- The payload of a sealed token read without the key.
-- An implementation that disagrees with [SPEC.md](SPEC.md) or the [test vectors](spec/vectors/v1.json) in a way that weakens a check.
-- A key or a payload that leaks through lacre's errors, or a tag comparison that stops at the first byte that differs.
+- A token that opens after it was changed, cut short or extended, or one made without the passphrase.
+- A token that opens with another passphrase or another purpose, or past its expiry.
+- The value or the expiry of a token read without the passphrase.
+- An implementation that disagrees with [SPEC.md](SPEC.md) or the [test vectors](spec/vectors/v2.json) in a way that weakens a check.
+- The passphrase, a key or a value that shows in an error of lacre or in the printed form of a lacre object, or an error that tells why a token is invalid.
+- A token that makes lacre use far more memory or time than its length explains.
 
-Out of scope: what the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/) and [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) already say lacre does not protect against, such as a leaked link that stays valid until it expires, the readable ids of a signed token, the length of a token without padding, or revoking a single link.
+Out of scope: what the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/) and [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) already say lacre does not protect against, such as a passphrase that can be guessed, a copied link that works until it expires, the length of a token, or cancelling a single link.

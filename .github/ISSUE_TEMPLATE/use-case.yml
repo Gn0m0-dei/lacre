@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for sharing how you use lacre. The [use cases page](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/) lists the jobs it does today, and [What lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) the jobs that need state of your own. Leave keys, tokens and personal data out of this issue: it is public.
+        Thanks for sharing how you use lacre. The [use cases page](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/) lists the jobs it does today, and [What lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) the jobs that need state of your own. Leave passphrases, tokens and personal data out of this issue: it is public.
   - type: textarea
     id: job
     attributes:
@@ -26,7 +26,7 @@ body:
     id: payload
     attributes:
       label: What the token carries
-      description: The ids or the value inside the token, and whether they must stay hidden.
+      description: The value inside the token, such as filters, a list of ids or an invoice number.
     validations:
       required: true
   - type: input

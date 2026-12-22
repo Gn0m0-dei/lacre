@@ -6,7 +6,7 @@ Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a
 
 ## Set up
 
-You need Node.js 22.18 or later, which the lint plugin needs to load TypeScript through Node's type stripping (the published package runs on Node.js 22.12 or later), and the global [Vite+](https://viteplus.dev/guide/) CLI, `vp`, which runs the pnpm version that `package.json` pins:
+You need Node.js 22.23.4 or later, which the site asks for (the published package runs on Node.js 22.12 or later), and the global [Vite+](https://viteplus.dev/guide/) CLI, `vp`, which runs the pnpm version that `package.json` pins:
 
 ```sh
 curl -fsSL https://vite.plus | bash
@@ -31,11 +31,16 @@ vp run -r test
 - The pre-commit hook runs `vp staged`, which formats and lints the staged files. Fix what it reports; never skip it with `--no-verify`.
 - A pull request passes CI before review: the checks and tests above on Node.js 22, 24 and 26, the packed package on Node.js, Deno and Bun, every port, and the vector guard.
 
+## Examples
+
+Every code example of the site and of the READMEs is a region of a file that the tests run: `packages/lacre/snippets/` for TypeScript, and a folder or file of snippets in each port. Change the file, never the page. The site shows it from there, and its tests check that each README quotes it exactly, that every example exists in the seven languages and that every link works.
+
+The same example does the same thing, with the same values, in every language.
+
 ## Test vectors
 
-[`spec/vectors/v1.json`](spec/vectors/v1.json) is the contract every implementation passes byte for byte, and v1 is frozen:
+[`spec/vectors/v2.json`](spec/vectors/v2.json) is the contract that every implementation passes, byte for byte. [`spec/vectors/generate.py`](spec/vectors/generate.py) computes it with no code of any of them, and says how to run it.
 
-- Never change, reorder or remove an existing vector or key. Changing an existing vector requires a new format version, through a change to [SPEC.md](SPEC.md) first.
-- A new case goes after the existing ones. Add it at the end of `vectorCases.positive` or `vectorCases.negative` in `packages/lacre/test/lacre.fixtures.ts`, regenerate the file with `vp run --filter ./packages/lacre vectors`, and check that `git diff spec/vectors/v1.json` shows additions only.
-- CI's vector guard compares the file with the newest release tag and fails on anything but additions.
-- Expected values in tests come from a source other than the code under test, such as an RFC test case, `node:crypto` or Python, and each test names its source.
+- To add a case, add it to `generate.py`, run it, and check with `git diff spec/vectors/v2.json` that it only adds.
+- Never change or remove a case that a release holds: CI compares the file with every release that has it. A change to one needs a new version of the format, and a change to [SPEC.md](SPEC.md) first.
+- In every test, an expected value comes from a source other than the code under test, such as an RFC or `generate.py`.

@@ -83,7 +83,7 @@ vectors_guard() {
 
 write_vectors() {
   local repo="$1" content="$2"
-  printf '%s\n' "$content" >"$repo/spec/vectors/v1.json"
+  printf '%s\n' "$content" >"$repo/spec/vectors/v2.json"
 }
 
 expect_vectors_pass() {
@@ -102,59 +102,80 @@ expect_vectors_fail() {
   fi
 }
 
+expect_broken_release() {
+  local repo="$1" what="$2" content="$3" broken="$4" output
+  write_vectors "$repo" "$content"
+  if output="$(vectors_guard "$repo" 2>&1)"; then
+    fail "vectors-guard.sh accepted $what"
+  elif [[ "$output" != *"released in $broken;"* ]]; then
+    fail "vectors-guard.sh printed '$output' for $what, expected it to name $broken"
+  fi
+}
+
+expect_no_released_vectors() {
+  local repo="$1" what="$2" expected="no release holds spec/vectors/v2.json yet" output
+  if ! output="$(vectors_guard "$repo" 2>&1)"; then
+    fail "vectors-guard.sh failed with $what: $output"
+  elif [[ "$output" != *"$expected"* ]]; then
+    fail "vectors-guard.sh printed '$output' with $what, expected it to say '$expected'"
+  fi
+}
+
 test_vectors_guard() {
   local repo="$work/vectors" shallow="$work/vectors-shallow" output tag
-  local -r released='{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
-  local -r extended='{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}, {"name": "p3"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+  local -r released='{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+  local -r extended='{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}, {"name": "p3"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+  local -r foreign='{"version": 2, "positive": [{"name": "p1", "value": 1}, {"name": "p2"}, {"name": "p3"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
   git init -q --object-format=sha256 -b main "$repo"
-  commit_file "$repo" spec/vectors/v1.json "$released"
+  commit_file "$repo" spec/vectors/v1.json '{"version": 1, "positive": [], "negative": []}'
+  git -C "$repo" tag ports/python/v0.1.0
+  git -C "$repo" rm -q spec/vectors/v1.json
+  commit_file "$repo" spec/vectors/v2.json "$released"
+  expect_no_released_vectors "$repo" "no release tag"
 
-  if ! output="$(vectors_guard "$repo" 2>&1)"; then
-    fail "vectors-guard.sh failed with no release tag: $output"
-  elif [[ "$output" != *"no release"* ]]; then
-    fail "vectors-guard.sh printed '$output' with no release tag, expected it to say there is no release"
-  fi
+  git -C "$repo" tag v1.0.0 ports/python/v0.1.0
+  expect_no_released_vectors "$repo" "a release that has only the vectors of v1"
 
-  git -C "$repo" tag v1.0.0
+  git -C "$repo" tag v2.0.0
   expect_vectors_pass "$repo" "the released vectors" "$released"
   expect_vectors_pass "$repo" "the released vectors with other spacing and member order" \
-    '{"negative":[{"name":"n1"},{"name":"n2"}],"positive":[{"name":"p1"},{"name":"p2"}],"keys":{"2":"bb","1":"aa"},"version":1}'
+    '{"negative":[{"name":"n1"},{"name":"n2"}],"positive":[{"value":-0.0,"name":"p1"},{"name":"p2"}],"version":2}'
   expect_vectors_pass "$repo" "appended entries" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}, {"name": "p3"}], "negative": [{"name": "n1"}, {"name": "n2"}, {"name": "n3"}]}'
-  expect_vectors_pass "$repo" "an added key" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb", "3": "cc"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+    '{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}, {"name": "p3"}], "negative": [{"name": "n1"}, {"name": "n2"}, {"name": "n3"}]}'
   expect_vectors_fail "$repo" "a changed version" \
-    '{"version": 2, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
-  expect_vectors_fail "$repo" "a changed key" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bc"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
-  expect_vectors_fail "$repo" "a removed key" \
-    '{"version": 1, "keys": {"1": "aa"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+    '{"version": 3, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
   expect_vectors_fail "$repo" "a changed positive entry" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2", "token": "x"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+    '{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2", "token": "x"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+  expect_vectors_fail "$repo" "a negative zero changed to zero" \
+    '{"version": 2, "positive": [{"name": "p1", "value": 0}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
   expect_vectors_fail "$repo" "a changed negative entry" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2b"}]}'
+    '{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2b"}]}'
   expect_vectors_fail "$repo" "reordered entries" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p2"}, {"name": "p1"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+    '{"version": 2, "positive": [{"name": "p2"}, {"name": "p1", "value": -0.0}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
   expect_vectors_fail "$repo" "a removed entry" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}]}'
+    '{"version": 2, "positive": [{"name": "p1", "value": -0.0}, {"name": "p2"}], "negative": [{"name": "n1"}]}'
   expect_vectors_fail "$repo" "an entry inserted before the released ones" \
-    '{"version": 1, "keys": {"1": "aa", "2": "bb"}, "positive": [{"name": "p0"}, {"name": "p1"}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+    '{"version": 2, "positive": [{"name": "p0"}, {"name": "p1", "value": -0.0}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
   expect_vectors_fail "$repo" "a file that is not JSON" 'not json'
+  expect_vectors_fail "$repo" "a second JSON document" "$released {}"
+  expect_vectors_fail "$repo" "a number changed to an object that spells it" \
+    '{"version": 2, "positive": [{"name": "p1", "value": {"number": "-0.0"}}, {"name": "p2"}], "negative": [{"name": "n1"}, {"name": "n2"}]}'
+  rm "$repo/spec/vectors/v2.json"
+  if vectors_guard "$repo" >/dev/null 2>&1; then
+    fail "vectors-guard.sh accepted a deleted vector file"
+  fi
 
-  commit_file "$repo" spec/vectors/v1.json "$extended"
-  git -C "$repo" tag v1.9.0
-  commit_file "$repo" spec/vectors/v1.json "$released"
-  git -C "$repo" tag v1.10.0
-  commit_file "$repo" spec/vectors/v1.json "$extended"
-  for tag in v2.0.0-rc.1 v3.0 v04.0.0 vfoo ports/python/v9.0.0; do
+  commit_file "$repo" spec/vectors/v2.json "$extended"
+  git -C "$repo" tag v2.10.0
+  commit_file "$repo" spec/vectors/v2.json "$foreign"
+  for tag in v3.0.0-rc.1 v4.0 v05.0.0 vfoo ports/python/v9.0.0; do
     git -C "$repo" tag "$tag"
   done
-  write_vectors "$repo" "$released"
-  if ! output="$(vectors_guard "$repo" 2>&1)"; then
-    fail "vectors-guard.sh did not compare with v1.10.0, the newest release tag: $output"
-  elif [[ "$output" != *v1.10.0* ]]; then
-    fail "vectors-guard.sh printed '$output', expected it to name v1.10.0"
-  fi
+  expect_vectors_pass "$repo" "vectors that only tags of no release change" "$extended"
+  expect_broken_release "$repo" "the vectors of the first release, without those of the second" "$released" v2.10.0
+
+  git -C "$repo" tag v2.11.0
+  expect_broken_release "$repo" "changed vectors that a later release holds too" "$foreign" v2.0.0
 
   git clone -q --depth 1 "file://$repo" "$shallow"
   if vectors_guard "$shallow" >/dev/null 2>&1; then

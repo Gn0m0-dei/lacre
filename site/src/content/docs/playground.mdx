@@ -1,0 +1,16 @@
+---
+title: Turn data into a secret token, and back
+description: Encrypt data into a token with a passphrase, or open a token and see everything in it. It all happens in your browser.
+template: splash
+editUrl: false
+head:
+  - tag: title
+    content: Playground | lacre
+---
+
+import Playground from '#components/Playground.astro'
+import { PASSPHRASE_TEXT } from '#playground/passphrase.config.ts'
+
+It all happens in your browser: nothing that you type is sent or saved. {PASSPHRASE_TEXT.warning}
+
+<Playground />

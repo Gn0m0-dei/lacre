@@ -4,6 +4,7 @@ export interface ExampleLink {
 }
 
 export interface HeroCover {
+  readonly homeEntry: string
   readonly link: ExampleLink
   readonly pageTitleId: string
   readonly primitives: string

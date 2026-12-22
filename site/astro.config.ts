@@ -1,6 +1,7 @@
 import starlight from '@astrojs/starlight'
 import { defineConfig } from 'astro/config'
 import { Language } from '#config/languages.model.ts'
+import { REDIRECTS } from '#config/redirects.ts'
 import { REPOSITORY_ALIAS } from '#config/repository.ts'
 import { SITE } from '#config/site.ts'
 
@@ -18,6 +19,7 @@ export default defineConfig({
         './src/styles/theme.css',
       ],
       description: SITE.description,
+      disable404Route: true,
       editLink: { baseUrl: SITE.editBase },
       head: [
         {
@@ -35,14 +37,11 @@ export default defineConfig({
         {
           label: 'Guides',
           items: [
-            'guides/sign-or-seal',
-            'guides/purposes',
+            'guides/values',
             'guides/expiry',
-            'guides/keys-and-rotation',
+            'guides/purposes',
+            'guides/passphrases',
             'guides/errors',
-            'guides/constant-length',
-            'guides/codecs',
-            'guides/writing-a-codec',
           ],
         },
         {
@@ -64,6 +63,7 @@ export default defineConfig({
       title: SITE.title,
     }),
   ],
+  redirects: REDIRECTS,
   site: SITE.origin,
   vite: { resolve: { alias: REPOSITORY_ALIAS } },
 })

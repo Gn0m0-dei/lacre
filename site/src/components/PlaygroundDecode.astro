@@ -1,0 +1,72 @@
+---
+import PlaygroundControl from '#components/PlaygroundControl.astro'
+import PlaygroundToken from '#components/PlaygroundToken.astro'
+import PlaygroundViews from '#components/PlaygroundViews.astro'
+import { PLAYGROUND_IDS, PLAYGROUND_TEXT } from '#playground/page.config.ts'
+import { SectionName } from '#playground/page.model.ts'
+import { FormPlace } from '#playground/playground.model.ts'
+
+const section = SectionName.Decode
+---
+
+<div class="column">
+  <PlaygroundControl
+    {section}
+    place={FormPlace.Token}
+    label={PLAYGROUND_TEXT.tokenOrLink}
+    rows={3}
+  >
+    <button id={PLAYGROUND_IDS.decodeClear} type="button" class="quiet">
+      {PLAYGROUND_TEXT.clear}
+    </button>
+  </PlaygroundControl>
+  <PlaygroundControl {section} place={FormPlace.Passphrase} label={PLAYGROUND_TEXT.passphrase} rows={2} />
+  <div id={PLAYGROUND_IDS.decodePurposeBox} hidden>
+    <PlaygroundControl
+      {section}
+      place={FormPlace.Purpose}
+      label={PLAYGROUND_TEXT.purpose}
+      hintId={PLAYGROUND_IDS.decodePurposeHint}
+    />
+    <p id={PLAYGROUND_IDS.decodePurposeHint} class="hint"></p>
+  </div>
+</div>
+
+<div class="column result-column">
+  <div class="field-head">
+    <h2>{PLAYGROUND_TEXT.insideTitle}</h2>
+    <PlaygroundViews id={PLAYGROUND_IDS.decodeViews} />
+  </div>
+  <p id={PLAYGROUND_IDS.decodeWaiting} class="waiting"></p>
+  <div id={PLAYGROUND_IDS.decodeResult} class="result" hidden>
+    <p id={PLAYGROUND_IDS.decodeMessage} class="message"></p>
+    <div id={PLAYGROUND_IDS.decodeDetails} class="details">
+      <div id={PLAYGROUND_IDS.decodeRowsBox} class="inside" translate="no">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{PLAYGROUND_TEXT.fieldName}</th>
+              <th scope="col">{PLAYGROUND_TEXT.fieldValue}</th>
+              <th scope="col">{PLAYGROUND_TEXT.fieldKind}</th>
+            </tr>
+          </thead>
+          <tbody id={PLAYGROUND_IDS.decodeRows}></tbody>
+        </table>
+      </div>
+      <pre id={PLAYGROUND_IDS.decodeJson} class="inside" tabindex="0" translate="no" hidden></pre>
+      <dl>
+        <dt id={PLAYGROUND_IDS.decodeExpiryLabel}>{PLAYGROUND_TEXT.expires}</dt>
+        <dd id={PLAYGROUND_IDS.decodeExpiry}></dd>
+        <dt>{PLAYGROUND_TEXT.version}</dt>
+        <dd id={PLAYGROUND_IDS.decodeVersion}></dd>
+        <dt>{PLAYGROUND_TEXT.size}</dt>
+        <dd id={PLAYGROUND_IDS.decodeSize}></dd>
+      </dl>
+    </div>
+  </div>
+</div>
+
+<div id={PLAYGROUND_IDS.decodeParts} class="column parts-column" hidden>
+  <h2>{PLAYGROUND_TEXT.partsTitle}</h2>
+  <PlaygroundToken id={PLAYGROUND_IDS.decodeToken} label={PLAYGROUND_TEXT.partsTitle} />
+</div>

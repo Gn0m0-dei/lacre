@@ -8,6 +8,8 @@
     "#components/*": "./src/components/*",
     "#config/*": "./src/config/*",
     "#helpers/*": "./src/helpers/*",
+    "#letter/*": "./src/letter/*",
+    "#playground/*": "./src/playground/*",
     "#test/*": "./test/*"
   },
   "scripts": {

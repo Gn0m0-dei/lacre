@@ -7,6 +7,8 @@ export const BUILT_SITE = new URL('../dist/', import.meta.url)
 
 export const HOME_PAGE = new URL('index.html', BUILT_SITE)
 
+export const NOT_FOUND_PAGE = new URL('404.html', BUILT_SITE)
+
 export const INSTALL_PAGE = new URL('getting-started/install/index.html', BUILT_SITE)
 
 export const QUICK_START_PAGE = new URL('getting-started/quick-start/index.html', BUILT_SITE)
@@ -35,6 +37,8 @@ export const USE_CASE_FORM_SOURCE = new URL(
   '../../.github/ISSUE_TEMPLATE/use-case.yml',
   import.meta.url,
 )
+
+export const INFOGRAPHIC_SOURCE = new URL('../../.github/assets/how-it-works.svg', import.meta.url)
 
 export const REPOSITORY_ROOT = new URL('../../', import.meta.url)
 

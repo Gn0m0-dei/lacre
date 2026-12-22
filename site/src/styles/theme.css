@@ -2,7 +2,7 @@
 ::backdrop {
   --sl-color-accent-low: hsl(8, 50%, 16%);
   --sl-color-accent: hsl(8, 70%, 48%);
-  --sl-color-accent-high: hsl(8, 80%, 68%);
+  --sl-color-accent-high: hsl(8, 80%, 69%);
   --sl-color-white: #f3f4f6;
   --sl-color-gray-1: #e4e6ea;
   --sl-color-gray-2: #c9cdd4;
@@ -11,12 +11,17 @@
   --sl-color-gray-5: #323741;
   --sl-color-gray-6: #1b1e23;
   --sl-color-black: #121418;
+  --lacre-part-version: #7fb2ff;
+  --lacre-part-random: #a7afbc;
+  --lacre-part-data: #7ddc9a;
+  --lacre-part-seal: hsl(8, 85%, 70%);
+  --lacre-expired: #e7b75f;
 }
 
 :root[data-theme='light'],
 [data-theme='light'] ::backdrop {
   --sl-color-accent-low: hsl(10, 80%, 92%);
-  --sl-color-accent: hsl(8, 70%, 46%);
+  --sl-color-accent: hsl(8, 70%, 45%);
   --sl-color-accent-high: hsl(8, 75%, 30%);
   --sl-color-white: #121418;
   --sl-color-gray-1: #1b1e23;
@@ -27,6 +32,11 @@
   --sl-color-gray-6: #eceef1;
   --sl-color-gray-7: #f6f7f8;
   --sl-color-black: #ffffff;
+  --lacre-part-version: #1d58b8;
+  --lacre-part-random: #545b67;
+  --lacre-part-data: #17713a;
+  --lacre-part-seal: hsl(8, 75%, 40%);
+  --lacre-expired: #865600;
 }
 
 :root {
@@ -50,6 +60,14 @@ samp {
   font-variant-ligatures: none;
 }
 
-img[src*='how-it-works'] {
-  border-radius: 0.75rem;
+@media (max-width: 49.99rem) {
+  :root:not([data-has-sidebar]) .right-group {
+    display: flex;
+  }
+
+  :root:not([data-has-sidebar]) .right-group > :not(.social-icons),
+  :root:not([data-has-sidebar]) .social-icons > [rel='me'],
+  :root:not([data-has-sidebar]) .social-icons::after {
+    display: none;
+  }
 }

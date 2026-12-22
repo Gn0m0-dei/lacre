@@ -1,13 +1,12 @@
 import type { HeroCover } from './home.model.ts'
 
-export const HOW_IT_WORKS_ALT =
-  'How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state and its expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: shared favorites, a comparison, an unsubscribe link, a guest order, a download and a draft preview.'
-
 export const HERO: HeroCover = Object.freeze({
+  homeEntry: '',
   link: Object.freeze({
-    prefix: 'https://example.com/unsubscribe?t=',
-    token: 'FgEBbPlhGkIRePLCy7IgLNfv4RirQR-dnyvOL2yxj2AVOoXn0iQ',
+    prefix: 'https://example.com/products?t=',
+    token:
+      'IMqHIxD-eEjBbHMj7kUko6ejIdcInsJyWdiO0GRc8o7ml050eHP6hO7lTkij2tfR62CzMibvUTVNnT3uOItu2uB9SUZGHVfxxOysCrGTnknBqM8IzJ0',
   }),
   pageTitleId: '_top',
-  primitives: 'HMAC-SHA256 · AES-256-GCM',
+  primitives: 'AES-256-GCM',
 })

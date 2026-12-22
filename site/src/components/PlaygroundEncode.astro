@@ -1,0 +1,156 @@
+---
+import PlaygroundControl from '#components/PlaygroundControl.astro'
+import PlaygroundToken from '#components/PlaygroundToken.astro'
+import PlaygroundViews from '#components/PlaygroundViews.astro'
+import { EXPIRY_CHOICE_LABELS } from '#playground/encode.config.ts'
+import { FIELD_KIND_LABELS } from '#playground/fields.config.ts'
+import { PLAYGROUND_IDS, PLAYGROUND_TEXT } from '#playground/page.config.ts'
+import { SectionName } from '#playground/page.model.ts'
+import { BooleanText, ExpiryChoice, FieldKind, FormPlace } from '#playground/playground.model.ts'
+
+const section = SectionName.Encode
+const typing = {
+  autocapitalize: 'none',
+  autocomplete: 'off',
+  autocorrect: 'off',
+  spellcheck: false,
+}
+const valueAttributes = {
+  'data-place': FormPlace.FieldText,
+  ...typing,
+}
+const templateIdOf = (kind: FieldKind) => `${PLAYGROUND_IDS.encodeFieldTemplate}-${kind}`
+---
+
+<div class="column">
+  <div class="field">
+    <div class="field-head">
+      <h2>{PLAYGROUND_TEXT.valueTitle}</h2>
+      <PlaygroundViews />
+    </div>
+    <div id={PLAYGROUND_IDS.encodeFieldsBox}>
+      <div class="row-heads" aria-hidden="true">
+        <span>{PLAYGROUND_TEXT.fieldName}</span>
+        <span>{PLAYGROUND_TEXT.fieldKind}</span>
+        <span>{PLAYGROUND_TEXT.fieldValue}</span>
+      </div>
+      <div id={PLAYGROUND_IDS.encodeFields} class="rows" role="list"></div>
+      <button id={PLAYGROUND_IDS.encodeAddField} type="button" class="quiet">
+        + {PLAYGROUND_TEXT.addField}
+      </button>
+    </div>
+    <div id={PLAYGROUND_IDS.encodeJsonBox} hidden>
+      <PlaygroundControl {section} place={FormPlace.Json} label="JSON" rows={9} />
+      <p id={PLAYGROUND_IDS.encodeJsonNote} class="hint" translate="no"></p>
+    </div>
+  </div>
+
+  <PlaygroundControl {section} place={FormPlace.Passphrase} label={PLAYGROUND_TEXT.passphrase} rows={2}>
+    <button id={PLAYGROUND_IDS.encodeGenerate} type="button" class="quiet">
+      {PLAYGROUND_TEXT.generate}
+    </button>
+  </PlaygroundControl>
+
+  <div class="expiry">
+    <div class="field">
+      <label for={PLAYGROUND_IDS.encodeExpiryChoice}>{PLAYGROUND_TEXT.expiry}</label>
+      <select id={PLAYGROUND_IDS.encodeExpiryChoice} autocomplete="off">
+        {
+          Object.values(ExpiryChoice).map((choice) => (
+            <option value={choice}>{EXPIRY_CHOICE_LABELS[choice]}</option>
+          ))
+        }
+      </select>
+    </div>
+    <div id={PLAYGROUND_IDS.encodeDateBox} hidden>
+      <PlaygroundControl
+        {section}
+        place={FormPlace.Expiry}
+        label={PLAYGROUND_TEXT.date}
+        type="datetime-local"
+      />
+    </div>
+  </div>
+
+  <details>
+    <summary>{PLAYGROUND_TEXT.addPurpose}<span id={PLAYGROUND_IDS.encodePurposeInUse} translate="no"></span></summary>
+    <PlaygroundControl
+      {section}
+      place={FormPlace.Purpose}
+      label={PLAYGROUND_TEXT.purpose}
+      hintId={PLAYGROUND_IDS.encodePurposeHint}
+    />
+    <p id={PLAYGROUND_IDS.encodePurposeHint} class="hint">{PLAYGROUND_TEXT.purposeHint}</p>
+  </details>
+</div>
+
+<div class="column">
+  <h2>{PLAYGROUND_TEXT.tokenTitle}</h2>
+  <div id={PLAYGROUND_IDS.encodeOutput} hidden>
+    <PlaygroundToken id={PLAYGROUND_IDS.encodeToken} label={PLAYGROUND_TEXT.tokenTitle}>
+      <p id={PLAYGROUND_IDS.encodeFacts} class="hint"></p>
+      <div class="actions">
+        <button id={PLAYGROUND_IDS.encodeCopy} type="button" class="main">
+          {PLAYGROUND_TEXT.copy}
+        </button>
+        <button id={PLAYGROUND_IDS.encodeOpen} type="button">
+          {PLAYGROUND_TEXT.openInDecode}
+        </button>
+      </div>
+    </PlaygroundToken>
+  </div>
+  <p id={PLAYGROUND_IDS.encodeWaiting} class="waiting" hidden></p>
+</div>
+
+<template id={PLAYGROUND_IDS.encodeFieldTemplate}>
+  <div class="row" role="listitem" data-field-row>
+    <input
+      type="text"
+      data-place={FormPlace.FieldName}
+      aria-label={PLAYGROUND_TEXT.fieldName}
+      {...typing}
+    />
+    <select data-kind-choice aria-label={PLAYGROUND_TEXT.fieldKind} autocomplete="off">
+      {
+        Object.values(FieldKind).map((kind) => (
+          <option value={kind}>{FIELD_KIND_LABELS[kind]}</option>
+        ))
+      }
+    </select>
+    <div class="row-value" data-row-part="value"></div>
+    <button
+      type="button"
+      class="remove"
+      data-row-part="remove"
+      aria-label={PLAYGROUND_TEXT.removeField}
+      title={PLAYGROUND_TEXT.removeField}
+      translate="no"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+    <p class="problem" data-problem={FormPlace.FieldName} translate="no"></p>
+    <p class="problem" data-problem={FormPlace.FieldText} translate="no"></p>
+  </div>
+</template>
+<template id={templateIdOf(FieldKind.Text)}>
+  <input type="text" aria-label={PLAYGROUND_TEXT.fieldValue} {...valueAttributes} />
+</template>
+<template id={templateIdOf(FieldKind.Number)}>
+  <input type="text" inputmode="decimal" aria-label={PLAYGROUND_TEXT.fieldValue} {...valueAttributes} />
+</template>
+{
+  [FieldKind.List, FieldKind.NumberList].map((kind) => (
+    <template id={templateIdOf(kind)}>
+      <textarea
+        {...valueAttributes}
+        aria-label={`${PLAYGROUND_TEXT.fieldValue}. ${PLAYGROUND_TEXT.listHint}`}
+        placeholder={PLAYGROUND_TEXT.listHint}
+      />
+    </template>
+  ))
+}
+<template id={templateIdOf(FieldKind.Boolean)}>
+  <select aria-label={PLAYGROUND_TEXT.fieldValue} {...valueAttributes}>
+    {Object.values(BooleanText).map((text) => <option value={text}>{text}</option>)}
+  </select>
+</template>

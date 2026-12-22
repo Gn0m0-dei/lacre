@@ -1,0 +1,598 @@
+---
+import Seal from '#assets/seal.svg'
+import LetterServer from '#components/LetterServer.astro'
+import { endingIdOf, LETTER_IDS, partIdOf } from '#letter/letter.config.ts'
+import { Ending, ScenePart, Tone } from '#letter/letter.model.ts'
+import { CLOSED, LETTER_TEXT, LONGEST_SENTENCE, MAKER, OPENER, STORIES } from '#letter/story.config.ts'
+
+const first = Ending.Arrives
+const { middle, paper } = STORIES[first]
+---
+
+<div class="letter-story not-content">
+  <div id={LETTER_IDS.tell} class="tell" data-tone={Tone.Neutral}>
+    <div class="words" data-longest={LONGEST_SENTENCE}>
+      <p id={LETTER_IDS.sentence}>{LETTER_TEXT.closed}</p>
+    </div>
+    <p id={LETTER_IDS.status} class="sr-only" role="status"></p>
+    <button
+      id={LETTER_IDS.play}
+      type="button"
+      class="play"
+      aria-label={LETTER_TEXT.playAgain.name}
+    >
+      {LETTER_TEXT.playAgain.label}
+    </button>
+  </div>
+  <div
+    id={LETTER_IDS.scene}
+    class="scene"
+    data-ending={first}
+    data-station={CLOSED.station}
+    data-paper={CLOSED.paper}
+    data-wax={CLOSED.wax}
+    data-scribbled={String(CLOSED.isScribbled)}
+    data-faded={String(CLOSED.isFaded)}
+    aria-hidden="true"
+  >
+    <div class="stations">
+      <div class="station first">
+        <div class="drawing"><LetterServer /></div>
+        <p class="name">{MAKER.name}</p>
+        <p class="role">{MAKER.role}</p>
+      </div>
+      <div class="station way">
+        <div class="drawing">
+          <svg class="browser" viewBox="0 0 160 116">
+            <rect
+              x="4"
+              y="6"
+              width="152"
+              height="104"
+              rx="9"
+              fill="#2b3039"
+              stroke="#8e96a3"
+              stroke-width="3"></rect>
+            <path d="M5.5 38h149" stroke="#8e96a3" stroke-width="2"></path>
+            <circle cx="16" cy="22" r="3.5" fill="#8e96a3"></circle>
+            <circle cx="27" cy="22" r="3.5" fill="#8e96a3"></circle>
+            <rect x="38" y="13" width="108" height="18" rx="9" fill="#121418"></rect>
+            <path d="M48 22h26" stroke="#8e96a3" stroke-width="4" stroke-linecap="round"></path>
+            <path d="M82 22h54" stroke="#ef6a55" stroke-width="4" stroke-linecap="round"></path>
+            <path
+              d="M20 54h52M20 72h120M20 90h120"
+              stroke="#545b67"
+              stroke-width="5"
+              stroke-linecap="round"></path>
+          </svg>
+          <svg class="hood" viewBox="0 0 120 130">
+            <path
+              d="M10 128c0-34 16-46 24-54C26 30 44 6 60 6s34 24 26 68c8 8 24 20 24 54Z"
+              fill="#323741"
+              stroke="#8e96a3"
+              stroke-width="3"
+              stroke-linejoin="round"></path>
+            <ellipse cx="60" cy="52" rx="19" ry="24" fill="#121418"></ellipse>
+            <circle cx="53" cy="50" r="3.6" fill="#f3f4f6"></circle>
+            <circle cx="67" cy="50" r="3.6" fill="#f3f4f6"></circle>
+            <path
+              d="M53 63q7 5 14 0"
+              fill="none"
+              stroke="#f3f4f6"
+              stroke-width="2.5"
+              stroke-linecap="round"></path>
+          </svg>
+          <svg class="clock" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="#323741" stroke="#8e96a3" stroke-width="4"></circle>
+            <path
+              d="M60 18v8M60 94v8M18 60h8M94 60h8"
+              stroke="#8e96a3"
+              stroke-width="4"
+              stroke-linecap="round"></path>
+            <path
+              id={partIdOf(ScenePart.HourHand)}
+              class="hand hour"
+              d="M60 60V36"
+              stroke="#f3f4f6"
+              stroke-width="6"
+              stroke-linecap="round"></path>
+            <path
+              id={partIdOf(ScenePart.MinuteHand)}
+              class="hand"
+              d="M60 60V26"
+              stroke="#e7b75f"
+              stroke-width="4"
+              stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <p id={LETTER_IDS.middleName} class="name">{middle.name}</p>
+        <p id={LETTER_IDS.middleRole} class="role">{middle.role}</p>
+      </div>
+      <div class="station last">
+        <div class="drawing"><LetterServer /></div>
+        <p class="name">{OPENER.name}</p>
+        <p class="role">{OPENER.role}</p>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="road"></div>
+      <div id={partIdOf(ScenePart.Letter)} class="letter">
+        <div id={partIdOf(ScenePart.Envelope)} class="envelope">
+          <div id={partIdOf(ScenePart.Paper)} class="paper">
+            <p id={LETTER_IDS.paperText}>{paper}</p>
+          </div>
+          <svg class="cover" viewBox="0 0 150 100">
+            <rect
+              x="1.5"
+              y="1.5"
+              width="147"
+              height="97"
+              rx="7"
+              fill="#e8d9bd"
+              stroke="#b99e6c"
+              stroke-width="2"></rect>
+            <path
+              d="M3 5 75 56 147 5"
+              fill="#f1e5cd"
+              stroke="#b99e6c"
+              stroke-width="2"
+              stroke-linejoin="round"></path>
+          </svg>
+          <div id={partIdOf(ScenePart.Scribble)} class="scribble">
+            <svg viewBox="0 0 60 40">
+              <path
+                d="M4 30 14 8 24 30 34 8 44 30 54 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-linejoin="round"></path>
+            </svg>
+          </div>
+          <div id={partIdOf(ScenePart.Wax)} class="wax">
+            <div class="whole"><Seal /></div>
+            <div id={partIdOf(ScenePart.WaxLeft)} class="half left"><Seal /></div>
+            <div id={partIdOf(ScenePart.WaxRight)} class="half right"><Seal /></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="choices" role="group" aria-labelledby={LETTER_IDS.endingsTitle}>
+    <p id={LETTER_IDS.endingsTitle}>{LETTER_TEXT.endingsTitle}</p>
+    <div class="endings">
+      {
+        Object.values(Ending).map((ending) => (
+          <button
+            id={endingIdOf(ending)}
+            type="button"
+            data-ending={ending}
+            aria-pressed={ending === first ? 'true' : 'false'}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={STORIES[ending].icon} />
+            </svg>
+            {STORIES[ending].label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+</div>
+
+<script>
+  import { startLetter } from '#letter/stage.adapter.ts'
+
+  startLetter()
+</script>
+
+<style>
+  .letter-story {
+    --letter-pad: clamp(1rem, 2.5vw, 1.75rem);
+    --letter-good: #15301f;
+
+    margin-top: 1.5rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 1rem;
+    background-color: var(--sl-color-bg-nav);
+    overflow: hidden;
+  }
+
+  :root[data-theme='light'] .letter-story {
+    --letter-good: #e2f5e8;
+  }
+
+  .tell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem var(--letter-pad);
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+  }
+
+  .tell[data-tone='good'] {
+    background-color: var(--letter-good);
+  }
+
+  .tell[data-tone='bad'] {
+    background-color: var(--sl-color-accent-low);
+  }
+
+  .words {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+    font-size: clamp(1rem, 2.2vw, 1.2rem);
+    line-height: 1.45;
+    color: var(--sl-color-white);
+  }
+
+  .words > p,
+  .words::after {
+    grid-area: 1 / 1;
+  }
+
+  .words::after {
+    content: attr(data-longest);
+    visibility: hidden;
+  }
+
+  button {
+    border: 1px solid var(--sl-color-gray-3);
+    background-color: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    cursor: pointer;
+  }
+
+  button:hover {
+    border-color: var(--sl-color-text-accent);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 2px;
+  }
+
+  .play {
+    flex: none;
+    min-width: 6.5rem;
+    padding: 0.35rem 1rem;
+    border-radius: 999rem;
+    font-size: var(--sl-text-base);
+  }
+
+  .scene {
+    container-type: inline-size;
+    padding-top: 1.25rem;
+    background-image: radial-gradient(
+      70% 90% at 50% 0,
+      color-mix(in srgb, var(--sl-color-hairline-light) 55%, transparent),
+      transparent
+    );
+  }
+
+  .stations {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    text-align: center;
+  }
+
+  .station {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 0.35rem;
+  }
+
+  .drawing {
+    display: grid;
+    opacity: 0.6;
+  }
+
+  .drawing :global(svg) {
+    width: auto;
+    max-width: 100%;
+    height: clamp(4.6rem, 9.6cqw, 6.5rem);
+    overflow: visible;
+  }
+
+  .name {
+    font-family: 'Space Grotesk Variable', var(--__sl-font);
+    font-size: clamp(0.8rem, 2.4cqw, 1.1rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--sl-color-gray-3);
+  }
+
+  .role {
+    min-height: 2.6em;
+    padding-inline: 0.25rem;
+    font-size: clamp(0.72rem, 2cqw, 0.95rem);
+    line-height: 1.3;
+    text-wrap: balance;
+    color: var(--sl-color-gray-3);
+  }
+
+  @container (min-width: 44rem) {
+    .role {
+      min-height: 0;
+    }
+  }
+
+  [data-station='server'] .first,
+  [data-station='way'] .way,
+  [data-station='server-again'] .last {
+    .drawing {
+      opacity: 1;
+    }
+
+    .name,
+    .role {
+      color: var(--sl-color-white);
+    }
+  }
+
+  .hood,
+  .clock,
+  .scene:not([data-ending='arrives']) .browser {
+    display: none;
+  }
+
+  [data-ending='changed'] .hood,
+  [data-ending='fake'] .hood,
+  [data-ending='late'] .clock {
+    display: block;
+  }
+
+  .hand {
+    transform-origin: 60px 60px;
+  }
+
+  [data-station='server-again'] .hour {
+    transform: rotate(90deg);
+  }
+
+  .lane {
+    --letter-width: min(clamp(7rem, 22cqw, 9.4rem), 33cqw);
+
+    position: relative;
+    height: calc(var(--letter-width) * 1.2 + 1.4rem);
+    margin-top: 0.5rem;
+  }
+
+  .road {
+    position: absolute;
+    inset: auto 14% 0.65rem;
+    border-top: 3px dashed var(--sl-color-hairline-light);
+  }
+
+  .letter {
+    position: absolute;
+    bottom: 0.9rem;
+    left: calc(16.667% - var(--letter-width) / 2);
+    width: var(--letter-width);
+    aspect-ratio: 3 / 2;
+  }
+
+  [data-station='way'] .letter {
+    transform: translateX(33.333cqw);
+  }
+
+  [data-station='server-again'] .letter {
+    transform: translateX(66.667cqw);
+  }
+
+  [data-faded='true'] .letter {
+    opacity: 0.45;
+  }
+
+  .envelope,
+  .envelope > * {
+    position: absolute;
+  }
+
+  .envelope {
+    inset: 0;
+  }
+
+  .paper {
+    inset: 4% 4% 12%;
+    padding-top: 8%;
+    border-radius: 0.3rem;
+    background-color: #fbf7ee;
+    box-shadow: 0 1px 6px rgb(0 0 0 / 30%);
+    font-family: var(--__sl-font-mono);
+    font-size: calc(var(--letter-width) * 0.095);
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    white-space: pre;
+    color: #1b1e23;
+  }
+
+  [data-paper='outside'] .paper {
+    transform: translateY(-84%);
+  }
+
+  .cover {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 6px 10px rgb(0 0 0 / 35%));
+  }
+
+  .scribble {
+    top: 8%;
+    left: 8%;
+    width: 34%;
+    color: #cf3a24;
+  }
+
+  .scribble,
+  .wax,
+  .half {
+    opacity: 0;
+  }
+
+  .scribble svg,
+  .wax :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  [data-scribbled='true'] .scribble,
+  [data-wax='whole'] .wax,
+  [data-wax='broken'] :is(.wax, .half) {
+    opacity: 1;
+  }
+
+  .wax {
+    top: 18%;
+    left: 28%;
+    width: 44%;
+    aspect-ratio: 1;
+  }
+
+  .whole,
+  .half {
+    position: absolute;
+    inset: 0;
+  }
+
+  [data-wax='broken'] .whole {
+    opacity: 0;
+  }
+
+  .half {
+    transform-origin: 50% 95%;
+  }
+
+  .left {
+    clip-path: polygon(
+      -10% 0,
+      51.25% 0,
+      45% 22.5%,
+      55.5% 40%,
+      44% 58.75%,
+      53.5% 77.5%,
+      48% 100%,
+      -10% 100%
+    );
+  }
+
+  .right {
+    clip-path: polygon(
+      110% 0,
+      51.25% 0,
+      45% 22.5%,
+      55.5% 40%,
+      44% 58.75%,
+      53.5% 77.5%,
+      48% 100%,
+      110% 100%
+    );
+  }
+
+  [data-wax='broken'] .left {
+    transform: translate(-15%, 6%) rotate(-16deg);
+  }
+
+  [data-wax='broken'] .right {
+    transform: translate(15%, 6%) rotate(16deg);
+  }
+
+  [data-ending='fake'] .wax :global(svg path:first-of-type) {
+    fill: #6d7787;
+  }
+
+  .choices {
+    display: grid;
+    gap: 0.7rem;
+    padding: 1.1rem var(--letter-pad) 1.4rem;
+    border-top: 1px solid var(--sl-color-hairline-light);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .endings {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .endings button {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.4rem;
+    padding: 0.8rem 0.5rem;
+    border-radius: 0.8rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .endings svg {
+    width: 1.8rem;
+    height: 1.8rem;
+    fill: none;
+    stroke: var(--sl-color-gray-3);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .endings [aria-pressed='true'] {
+    border-color: var(--sl-color-text-accent);
+    background-color: var(--sl-color-accent-low);
+    box-shadow: inset 0 0 0 1px var(--sl-color-text-accent);
+  }
+
+  .endings [aria-pressed='true'] svg {
+    stroke: var(--sl-color-text-accent);
+  }
+
+  @media (max-width: 44rem) {
+    .endings {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .endings button {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      align-items: center;
+      justify-items: start;
+      padding: 0.6rem 0.5rem;
+      font-size: 0.85rem;
+      text-align: start;
+    }
+
+    .endings svg {
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .endings [aria-pressed='true'] {
+      margin: -2px;
+      border: 3px solid Highlight;
+    }
+  }
+
+  @media (scripting: none) {
+    .play,
+    .choices {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .drawing {
+      transition: opacity 0.3s;
+    }
+  }
+</style>

@@ -1,6 +1,17 @@
 ---
 title: What lacre cannot do
-description: Single use, per-link revocation and authorization need state that your application keeps.
+description: The jobs that need something that your application remembers.
 ---
 
-lacre keeps no state, so it cannot revoke one link or make a link work only once, as a password reset link, a coupon redeemed once or a single-use invitation need. It proves that your application issued a token, that nobody changed it and that it has not expired, and nothing more. Single use and per-link revocation need state that your application keeps: for example a random id in the payload that you record when the link is used and refuse after that, or a version number per user that you store and increase to revoke every link issued to that user before. Revoking a key is no substitute, because it revokes every token issued under that key. A valid token does not authorize anything either: still check that the ids exist and that the current user may see them.
+Your server stores nothing about a token, so there are things that lacre cannot know:
+
+- **If it was used before.** A token opens as many times as you like until it expires. For a coupon or a password reset, seal a random id, save it when it is used, and refuse it the next time.
+- **If you want to cancel it.** You cannot stop one link and keep the rest. For that, save the ids of the ones you cancel, or seal a version number of the user and raise it to end all of theirs. A new passphrase ends every link of everybody.
+- **Who is using it.** A link can be copied and forwarded. If it matters who opens it, ask them to sign in.
+- **If the value is still right.** The product may be gone, or the user may have lost access. Check it when you open the token.
+
+It does not hide everything, either:
+
+- **The length shows.** A longer value gives a longer token, so somebody who sees the token knows roughly how much is inside.
+
+And it does not split the roles: whoever can open tokens can also make them, because the passphrase is the same. If another company has to check your tokens without being able to make them, you need public-key signatures, such as those of a [JWT](https://www.rfc-editor.org/rfc/rfc7519).

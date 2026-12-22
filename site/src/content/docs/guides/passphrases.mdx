@@ -1,0 +1,33 @@
+---
+title: Choosing a passphrase
+description: Generate it, keep it secret, and know what happens when you change it.
+---
+
+import Example from '#components/Example.astro'
+
+The passphrase is the only secret of lacre, and its weak point. Do not invent it. This prints a new one:
+
+<Example id="generate-passphrase" />
+
+In Rust, this example needs two more crates: `cargo add base64 getrandom`.
+
+It has 256 bits of randomness, and nobody can guess it.
+
+## Why not a sentence
+
+Whoever has one of your links can try passphrases against it on their own computer, as many as they like, and you will not notice. lacre makes each attempt slow, but that does not save a passphrase that can be guessed. A line from a song is easy to guess, however long it is.
+
+lacre refuses a passphrase of fewer than 16 characters. That is a minimum of length, and does not make a passphrase good.
+
+## Where to keep it
+
+- With the other secrets of your application, such as an environment variable or a secret manager.
+- Never in the repository, and never in the code that runs in a browser: whoever has it can read every token and make new ones.
+- The same one in every server and every language that has to open the same tokens.
+- A different one for tests and for production.
+
+If the variable is not set, lacre fails when the application starts, and not when the first link arrives.
+
+## Changing it
+
+A new passphrase ends every link made with the old one. If it leaked, that is what you want: change it at once. The old links can still be read by whoever has the old passphrase.

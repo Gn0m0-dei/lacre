@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { specificationPage } from '#helpers/specification.ts'
 import { SPECIFICATION_MESSAGES } from '#helpers/specification.config.ts'
 
-const TITLE = 'lacre v1 wire format'
+const TITLE = 'lacre v2 wire format'
 const BODY = ['', 'This document is normative.', '', '## 1. Conventions'].join('\n')
 
 describe('specificationPage', () => {

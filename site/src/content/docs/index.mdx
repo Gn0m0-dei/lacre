@@ -1,16 +1,19 @@
 ---
 title: lacre
-description: Tamper-proof, compact links with no database.
+description: Any value in a URL, encrypted with one passphrase.
 template: splash
 head:
   - tag: title
-    content: 'lacre: tamper-proof, compact links with no database'
+    content: 'lacre: any value in a URL, encrypted with one passphrase'
 hero:
-  tagline: Tamper-proof, compact links with no database.
+  tagline: Any value in a URL, encrypted with one passphrase.
   actions:
     - text: Get started
       link: /lacre/getting-started/quick-start/
       icon: right-arrow
+    - text: Playground
+      link: /lacre/playground/
+      variant: minimal
     - text: View on GitHub
       link: https://github.com/Gn0m0-dei/lacre
       icon: external
@@ -18,51 +21,50 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components'
-import { Image } from 'astro:assets'
-import howItWorks from '#repo/.github/assets/how-it-works.svg'
 import Example from '#components/Example.astro'
 import Install from '#components/Install.astro'
-import { HOW_IT_WORKS_ALT } from '#config/home.ts'
+import Letter from '#components/Letter.astro'
 
-lacre turns small values, above all sets of ids, into short, URL-safe tokens that travel in a link and must come back unchanged, with nothing stored on the server. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
+Give lacre any value, and it encrypts it with your passphrase into a **token**: a short text that is safe in a URL. When the link comes back, your server opens it and knows that nobody changed it. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
 
-<Image src={howItWorks} alt={HOW_IT_WORKS_ALT} />
+See it for yourself: [encrypt something in the playground](/lacre/playground/), and open it again.
+
+<Letter />
 
 ## Why lacre
 
 <CardGrid>
   <Card title="No database">
-    The value travels in the link, so nothing is stored on the server: no row to look up when the
-    link comes back, and none to clean up once it expires.
+    The value travels in the link, so your server stores nothing, looks nothing up and has nothing
+    to clean.
   </Card>
-  <Card title="Tamper-proof">
-    A token fails when any byte of it changes, and opens only with the keys, the mode and the
-    purpose it was issued with. A sealed token also hides its value.
+  <Card title="Private and tamper-proof">
+    Without the passphrase nobody can read the value or make a token of their own, and a token with
+    one changed character does not open.
   </Card>
-  <Card title="Compact">
-    The header takes 3 bytes, 7 with an expiry, and the `idSet` codec packs sorted ids as varint
-    gaps: 50 ids out of 100,000 make a signed token of 155 characters.
+  <Card title="Nothing to choose">
+    One passphrase, one way to seal and one way to open, for objects, lists, text and numbers. Add
+    an expiry or a purpose only if you want them.
   </Card>
   <Card title="Seven languages, one format">
-    TypeScript, Python, Go, .NET, Rust, Java and PHP issue and open the same tokens, byte for byte,
-    and the tests of each one run the shared test vectors.
+    A token made in TypeScript, Python, Go, .NET, Rust, Java or PHP opens in the other six.
   </Card>
 </CardGrid>
 
-## What it is for
-
-Shared favorites and comparisons, one-click unsubscribe links, links to a guest order, expiring downloads, draft previews and pagination cursors: [Use cases](/lacre/getting-started/use-cases/) gives the mode, purpose, codec and lifetime of each one, and how to propose your own.
-
 ## Quick start
 
-Load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Keep the filters of a product list in its link, and read them when somebody opens it:
 
 <Example id="quick-start" />
 
-The [quick start](/lacre/getting-started/quick-start/) shows how to generate the key.
+The [quick start](/lacre/getting-started/quick-start/) shows how to make the passphrase.
+
+## What it is for
+
+The filters of a grid, a shared list, an unsubscribe link, a guest's order, a download that expires: see the [use cases](/lacre/getting-started/use-cases/).
 
 ## Install
 
 <Install />
 
-Status: v1 is frozen. The TypeScript package is at 1.0 on npm, the Python, Go, .NET, Rust and Java ports are published at 0.x, and the PHP port is not published yet: [Install](/lacre/getting-started/install/) says where each language installs from.
+[Install](/lacre/getting-started/install/) has the details of each language.

@@ -5,16 +5,20 @@ description: Install lacre in TypeScript, Python, Go, .NET, Rust, Java or PHP.
 
 import Install from '#components/Install.astro'
 
-Status: v1 is frozen. The TypeScript package is at 1.0 on npm, the Python, Go, .NET, Rust and Java ports are published at 0.x on their registries, and the PHP port installs from this repository:
-
 <Install />
 
-- **TypeScript**: the `@gn0m0-dei/lacre` package on npm, ESM only, with no runtime dependencies.
-- **Python**: the `lacre` package on PyPI.
-- **Go**: the module `github.com/Gn0m0-dei/lacre/ports/go`, released by the tags `ports/go/v<version>` of this repository.
-- **.NET**: the `Lacre` package on NuGet.
-- **Rust**: the `lacre` crate on crates.io. `base64` is only for the quick start, which reads the master key from base64url text.
-- **Java**: `io.github.gn0m0-dei:lacre` on Maven Central.
-- **PHP**: there is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository.
+| Language                                   | Needs                                 | Comes from                              |
+| ------------------------------------------ | ------------------------------------- | --------------------------------------- |
+| [TypeScript](/lacre/languages/typescript/) | Node.js 22.12, Deno, Bun or a browser | npm                                     |
+| [Python](/lacre/languages/python/)         | Python 3.11                           | PyPI                                    |
+| [Go](/lacre/languages/go/)                 | Go 1.26                               | the Go module proxy                     |
+| [.NET](/lacre/languages/dotnet/)           | .NET 10                               | NuGet                                   |
+| [Rust](/lacre/languages/rust/)             | Rust 1.88                             | crates.io                               |
+| [Java](/lacre/languages/java/)             | Java 17                               | Maven Central                           |
+| [PHP](/lacre/languages/php/)               | PHP 8.3, 64-bit                       | this repository: it is not on Packagist |
 
-The published ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.
+Those are the oldest versions that work.
+
+All the languages but TypeScript are at 0.x. Their tokens follow the same v2 format and pass the same test vectors, but their API may change in a minor release before 1.0.
+
+Next: the [quick start](/lacre/getting-started/quick-start/).

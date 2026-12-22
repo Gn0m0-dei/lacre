@@ -1,0 +1,20 @@
+---
+import { PLAYGROUND_TEXT, VIEW_LABELS } from '#playground/page.config.ts'
+import { ValueMode } from '#playground/playground.model.ts'
+
+interface Props {
+  readonly id?: string
+}
+
+const { id } = Astro.props
+---
+
+<div {id} class="views" role="group" aria-label={PLAYGROUND_TEXT.viewAs}>
+  {
+    Object.values(ValueMode).map((mode) => (
+      <button type="button" data-view={mode} aria-pressed={mode === ValueMode.Fields ? 'true' : 'false'}>
+        {VIEW_LABELS[mode]}
+      </button>
+    ))
+  }
+</div>

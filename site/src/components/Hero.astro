@@ -7,7 +7,8 @@ import { LANGUAGES } from '#config/languages.ts'
 import { Language } from '#config/languages.model.ts'
 import { SITE } from '#config/site.ts'
 
-const { data } = Astro.locals.starlightRoute.entry
+const { data, id } = Astro.locals.starlightRoute.entry
+const isHome = id === HERO.homeEntry
 const languagePage = (language: Language) => `${SITE.base}/languages/${language}/`
 ---
 
@@ -20,19 +21,23 @@ const languagePage = (language: Language) => `${SITE.base}/languages/${language}
           {data.title}
         </h1>
         <p class="tagline">{data.hero.tagline}</p>
-        <p class="primitives">{HERO.primitives}</p>
+        {isHome && <p class="primitives">{HERO.primitives}</p>}
       </div>
-      <p class="link">
-        <span class="prefix">{HERO.link.prefix}</span>
-        <span class="token">{HERO.link.token}</span>
-      </p>
-      <nav class="languages" aria-label="Languages">
-        {Object.values(Language).map((language) => (
-          <a class="hero-language" href={languagePage(language)}>
-            {LANGUAGES[language].label}
-          </a>
-        ))}
-      </nav>
+      {isHome && (
+        <>
+          <p class="link">
+            <span class="prefix">{HERO.link.prefix}</span>
+            <span class="token">{HERO.link.token}</span>
+          </p>
+          <nav class="languages" aria-label="Languages">
+            {Object.values(Language).map((language) => (
+              <a class="hero-language" href={languagePage(language)}>
+                {LANGUAGES[language].label}
+              </a>
+            ))}
+          </nav>
+        </>
+      )}
       <div class="actions">
         {data.hero.actions.map(({ attrs, icon, link, text, variant }) => (
           <LinkButton href={link} variant={variant} icon={icon?.name} {...attrs}>
@@ -101,7 +106,7 @@ const languagePage = (language: Language) => `${SITE.base}/languages/${language}
     background-color: var(--sl-color-gray-6);
     font-family: var(--__sl-font-mono);
     font-size: clamp(var(--sl-text-sm), calc(0.5rem + 0.8vw), var(--sl-text-xl));
-    overflow-wrap: anywhere;
+    word-break: break-all;
   }
 
   .prefix {

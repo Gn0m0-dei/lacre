@@ -2,7 +2,7 @@ import { SITE } from '#config/site.ts'
 
 export const SPECIFICATION = Object.freeze({
   description:
-    'The lacre v1 wire format: the token text, the header, the keys, both modes, padding, decoding, the codecs and the errors.',
+    'The lacre v2 wire format, byte by byte: the passphrase and the keys, the token, the values, opening, the errors and the test vectors.',
   editUrl: `${SITE.repository}/edit/main/SPEC.md`,
   filePath: 'src/content/docs/specification.md',
   id: 'specification',

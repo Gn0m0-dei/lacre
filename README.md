@@ -1,83 +1,74 @@
-![lacre: tamper-proof, compact links with no database, in TypeScript, Python, Go, .NET, Rust, Java and PHP](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/cover.svg)
+![lacre: any value in a URL, encrypted with one passphrase, in TypeScript, Python, Go, .NET, Rust, Java and PHP](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/cover.svg)
 
-# lacre · Tamper-proof, compact links with no database.
+# lacre · Any value in a URL, encrypted with one passphrase.
 
-lacre turns small values, above all sets of ids, into short, URL-safe tokens that travel in a link and must come back unchanged, with nothing stored on the server. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
+Give lacre any value, and it encrypts it with your passphrase into a **token**: a short text that is safe in a URL. When the link comes back, your server opens it and knows that nobody changed it. _Lacre_ is Spanish for the wax seal that shows if a letter was opened.
 
-Status: v1 is frozen. The TypeScript package is at 1.0 on npm; the Python, Go, .NET, Rust and Java ports are published at 0.x, and the PHP port is not published yet.
+**[Try it in your browser](https://gn0m0-dei.github.io/lacre/playground/)**: encrypt something, and open it again.
 
-![How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state and its expiry into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: shared favorites, a comparison, an unsubscribe link, a guest order, a download and a draft preview.](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/how-it-works.svg)
+![How lacre works, next to the usual way. The usual way: the server stores the state in a database row, puts a random id in the link, looks the id up on every visit, and a job deletes expired rows. With lacre: the server seals the state into the link itself and checks the seal when the link comes back; a changed byte breaks the seal, and nothing is stored. The link cycles through uses: the filters of a product list, shared favorites, an unsubscribe link, a guest order, a download and a draft preview.](https://raw.githubusercontent.com/Gn0m0-dei/lacre/main/.github/assets/how-it-works.svg)
 
 ## Why lacre
 
-- **No database.** The value travels in the link, so nothing is stored on the server: no row to look up when the link comes back, and none to clean up once it expires.
-- **Tamper-proof.** A token fails when any byte of it changes, and opens only with the keys, the mode and the purpose it was issued with. A sealed token also hides its value.
-- **Compact.** The header takes 3 bytes, 7 with an expiry, and the `idSet` codec packs sorted ids as varint gaps: 50 ids out of 100,000 make a signed token of 155 characters.
-- **Seven languages, one format.** TypeScript, Python, Go, .NET, Rust, Java and PHP issue and open the same tokens, byte for byte, and the tests of each one run the shared test vectors.
+- **No database.** The value travels in the link, so your server stores nothing, looks nothing up and has nothing to clean.
+- **Private and tamper-proof.** Without the passphrase nobody can read the value or make a token of their own, and a token with one changed character does not open.
+- **Nothing to choose.** One passphrase, one way to seal and one way to open, for objects, lists, text and numbers. Add an expiry or a purpose only if you want them.
+- **Seven languages, one format.** A token made in TypeScript, Python, Go, .NET, Rust, Java or PHP opens in the other six.
 
 ## Use cases
 
-- [Shared lists](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#shared-lists): favorites, wishlists or a shortlist, sealed into the link for a year.
-- [Comparisons](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#comparisons): products side by side, signed so that nobody can swap them.
-- [Unsubscribe links](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#unsubscribe-links): one click, no sign-in, and a purpose per list.
-- [Guest orders](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#guest-orders): an order's status without an account, for 30 days.
-- [Downloads](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#downloads): an invoice or an export, for 15 minutes.
-- [Draft previews](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#draft-previews): a draft for a reviewer with no account, for a few days.
-- [Pagination cursors](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#pagination-cursors): a next-page cursor that nobody can edit, for an hour.
+- [Filters of a grid](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#filters-of-a-grid): a whole filtered view, in its link.
+- [Shared lists](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#shared-lists): favorites, a wishlist or a comparison.
+- [Unsubscribe links](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#unsubscribe-links): in every email, with no sign-in.
+- [Guest orders](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#guest-orders): the state of an order, without an account.
+- [Downloads](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#downloads): a file, for 15 minutes.
+- [Draft previews](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#draft-previews): a draft, for a reviewer with no account.
+- [Pagination cursors](https://gn0m0-dei.github.io/lacre/getting-started/use-cases/#pagination-cursors): a next page that nobody can edit.
 
-Links that must work only once, such as password resets, need state that your application keeps: see [What lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/). Using lacre for a job this list does not have? [Tell us about it](https://github.com/Gn0m0-dei/lacre/issues/new?template=use-case.yml).
+A link that must work only once needs something that your application remembers: see [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/). Do you use lacre for something else? [Tell us about it](https://github.com/Gn0m0-dei/lacre/issues/new?template=use-case.yml).
 
 ## Quick start
 
-Load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Put a passphrase in the environment variable `LACRE_PASSPHRASE`. Do not invent it: [generate it](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/). Then keep the filters of a product list in its link, and read them when somebody opens it:
 
 <!-- example: quick-start -->
 
 ```ts
-import { Buffer } from 'node:buffer'
-import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
+import { createLacre } from '@gn0m0-dei/lacre'
 
-const masterKey = Buffer.from(process.env.LACRE_MASTER_KEY ?? '', 'base64url')
-const keys = keyring({ active: 1, keys: { 1: masterKey } })
+const lacre = createLacre({ passphrase: process.env.LACRE_PASSPHRASE })
 
-const token = await encode([5, 12, 87], {
-  codec: idSet,
-  mode: Mode.Seal,
-  keys,
-  purpose: 'favorites',
+const token = await lacre.seal({
+  status: ['active', 'pending'],
+  minPrice: 20,
+  search: 'lamp',
+  page: 3,
 })
 
-const result = await decode(token, {
-  codecs: { favorites: idSet },
-  mode: Mode.Seal,
-  keys,
-  purpose: 'favorites',
-})
+const { value } = await lacre.open(token)
 ```
 
-`result.value` is `[5, 12, 87]`. A valid token only proves that your application issued it: before using the ids, still check that they exist and that the current user may see them. The [quick start](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/) shows how to generate the key, in every language.
+Make one lacre object when your application starts, and use it for every token. The token proves that your server made it, and not who is using it: still check that this user may see what it names.
 
 ## Install
 
-The PHP port installs from this repository; each language's page has the details. The published ports are at 0.x: their tokens follow the v1 format and pass every test vector, but their API may change in a minor release before 1.0.
+| Language                                                              | Install                                                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `pnpm add @gn0m0-dei/lacre`                                                                                     |
+| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install lacre`                                                                                             |
+| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go`                                                                    |
+| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `dotnet add package Lacre`                                                                                      |
+| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `lacre = "0.2"` under `[dependencies]`                                                                          |
+| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `<groupId>io.github.gn0m0-dei</groupId>`<br>`<artifactId>lacre</artifactId>`<br>`<version>0.2.0</version>`      |
+| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | not published yet: it [installs from this repository](https://gn0m0-dei.github.io/lacre/languages/php/#install) |
 
-| Language                                                              | Install                                                                                                                                                                        |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [TypeScript](https://gn0m0-dei.github.io/lacre/languages/typescript/) | `pnpm add @gn0m0-dei/lacre`                                                                                                                                                    |
-| [Python](https://gn0m0-dei.github.io/lacre/languages/python/)         | `pip install lacre`                                                                                                                                                            |
-| [Go](https://gn0m0-dei.github.io/lacre/languages/go/)                 | `go get github.com/Gn0m0-dei/lacre/ports/go`                                                                                                                                   |
-| [.NET](https://gn0m0-dei.github.io/lacre/languages/dotnet/)           | `dotnet add package Lacre`                                                                                                                                                     |
-| [Rust](https://gn0m0-dei.github.io/lacre/languages/rust/)             | `lacre = "0.1"` under `[dependencies]`                                                                                                                                         |
-| [Java](https://gn0m0-dei.github.io/lacre/languages/java/)             | `<groupId>io.github.gn0m0-dei</groupId>`<br>`<artifactId>lacre</artifactId>`<br>`<version>0.1.0</version>`                                                                     |
-| [PHP](https://gn0m0-dei.github.io/lacre/languages/php/)               | `git clone https://github.com/Gn0m0-dei/lacre`<br>`cd your-project`<br>`composer config repositories.lacre path ../lacre/ports/php`<br>`composer require gn0m0-dei/lacre:@dev` |
+All the languages but TypeScript are at 0.x. Their tokens follow the same v2 format and pass the same test vectors, but their API may change in a minor release before 1.0. Tokens made with version 1 do not open.
 
 ## Documentation
 
-The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the detail:
-
-- Guides: [sign or seal](https://gn0m0-dei.github.io/lacre/guides/sign-or-seal/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [keys and rotation](https://gn0m0-dei.github.io/lacre/guides/keys-and-rotation/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [constant length](https://gn0m0-dei.github.io/lacre/guides/constant-length/), [codecs](https://gn0m0-dei.github.io/lacre/guides/codecs/) and [writing a codec](https://gn0m0-dei.github.io/lacre/guides/writing-a-codec/).
+- Guides: [what a token can carry](https://gn0m0-dei.github.io/lacre/guides/values/), [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [choosing a passphrase](https://gn0m0-dei.github.io/lacre/guides/passphrases/) and [errors](https://gn0m0-dei.github.io/lacre/guides/errors/).
 - Concepts: [how it works](https://gn0m0-dei.github.io/lacre/concepts/how-it-works/), the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and how it [compares with other tools](https://gn0m0-dei.github.io/lacre/concepts/compared-with/).
-- The format: [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) specifies version 1 on one page, which the [specification page](https://gn0m0-dei.github.io/lacre/specification/) renders, and every implementation passes the shared test vectors in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json) byte for byte.
+- The format: [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md), also [on the site](https://gn0m0-dei.github.io/lacre/specification/), and its [test vectors](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v2.json).
 
 ## License
 

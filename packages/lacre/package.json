@@ -44,7 +44,7 @@
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
-    "vite-plus": "1.9.0"
+    "vite-plus": "1.10.0"
   },
   "engines": {
     "node": ">=22.12"

@@ -7,14 +7,14 @@ namespace Lacre;
 use Lacre\Internal\Messages;
 
 /**
- * The token expired: the current time is past its expiry plus the clock tolerance.
+ * The token is genuine, and its time has passed.
  */
 final class ExpiredException extends LacreException
 {
     /**
-     * Creates the error with its fixed message, "lacre: token expired", and no previous throwable.
+     * @param \DateTimeImmutable $expiresAt the last second in which the token was valid, in UTC
      */
-    public function __construct()
+    public function __construct(public readonly \DateTimeImmutable $expiresAt)
     {
         parent::__construct(Messages::EXPIRED);
     }

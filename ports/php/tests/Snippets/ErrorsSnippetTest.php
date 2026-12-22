@@ -1,69 +1,63 @@
 <?php
 
-// #region errors
 declare(strict_types=1);
-// #endregion
 
 namespace Lacre\Tests\Snippets;
 
 // #region errors
-use Lacre\IdSetCodec;
-use Lacre\Keyring;
+use Lacre\ExpiredException;
 use Lacre\Lacre;
 use Lacre\LacreException;
-use Lacre\Mode;
 // #endregion
+use Lacre\Tests\Support\Failures;
+use Lacre\Tests\Support\MainKeys;
+use Lacre\Tests\Support\Platform;
 use PHPUnit\Framework\TestCase;
 
 // #region errors
 /**
- * @return list<int>|null
+ * @return array{int, mixed} the HTTP status and the body
  */
-function openFavorites(#[\SensitiveParameter] string $token, #[\SensitiveParameter] Keyring $keys): ?array
+function openFilters(Lacre $lacre, #[\SensitiveParameter] string $token): array
 {
     try {
-        $result = Lacre::decode(
-            mode: Mode::Seal,
-            token: $token,
-            codecs: ['favorites' => new IdSetCodec()],
-            keys: $keys,
-            purpose: 'favorites',
-        );
+        return [200, $lacre->open($token)->value];
+    } catch (ExpiredException) {
+        return [410, 'This link has expired'];
     } catch (LacreException) {
-        return null;
+        return [404, 'Not found'];
     }
-
-    return $result->value;
 }
 // #endregion
 
 final class ErrorsSnippetTest extends TestCase
 {
-    private const string OUTAGE = 'key store unreachable';
+    private const int NOW = 1_796_731_200;
 
-    public function testErrorsAnswersATokenErrorWithNullAndLetsAnOutageThrough(): void
+    #[\Override]
+    protected function tearDown(): void
     {
-        $keys = SnippetKeys::keyring(SnippetKeys::KEY_ID_1);
-        $token = SnippetKeys::sealedFavorites($keys);
-        $outage = new \RuntimeException(self::OUTAGE);
-        $unreachable = new class ($outage) implements Keyring {
-            public function __construct(private readonly \RuntimeException $outage) {}
+        Platform::reset();
+    }
 
-            #[\Override]
-            public function activeKeyId(): int
-            {
-                return SnippetKeys::KEY_ID_1;
-            }
+    public function testErrorsAnswers200Or410WhenExpiredOr404ForAnyOtherToken(): void
+    {
+        Platform::$now = self::NOW;
+        $lacre = new Lacre(MainKeys::PASSPHRASE);
+        $token = $lacre->seal(['page' => 3], expiresIn: 60);
 
-            #[\Override]
-            public function resolve(int $keyId): ?string
-            {
-                throw $this->outage;
-            }
-        };
+        self::assertEquals([200, (object) ['page' => 3]], openFilters($lacre, $token));
+        self::assertSame([404, 'Not found'], openFilters($lacre, substr($token, 1)));
+        Platform::$now = self::NOW + 61;
+        self::assertSame([410, 'This link has expired'], openFilters($lacre, $token));
+    }
 
-        self::assertSame(SnippetKeys::FAVORITE_IDS, openFavorites($token, $keys));
-        self::assertNull(openFavorites(SnippetKeys::changedLastCharacter($token), $keys));
-        self::assertSame($outage, SnippetKeys::caught(static fn() => openFavorites($token, $unreachable)));
+    public function testErrorsLetsAFailureOfThePlatformThrough(): void
+    {
+        $lacre = new Lacre(MainKeys::PASSPHRASE);
+        $token = $lacre->seal(1);
+        Platform::$opensslFails = true;
+
+        self::assertInstanceOf(\RuntimeException::class, Failures::of(static fn(): array => openFilters($lacre, $token)));
     }
 }

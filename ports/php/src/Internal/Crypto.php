@@ -4,101 +4,103 @@ declare(strict_types=1);
 
 namespace Lacre\Internal;
 
-use Lacre\TamperedException;
-
 /**
  * @internal
  */
 final class Crypto
 {
-    public static function subkeyInfo(WireMode $wireMode, string $purpose): string
+    /**
+     * openssl_pbkdf2() gives the same bytes as hash_pbkdf2(), about 15 times sooner.
+     */
+    public static function deriveMainKey(#[\SensitiveParameter] string $passphrase): string
     {
-        return Format::INFO_LABEL . Format::INFO_SEPARATOR . chr($wireMode->value) . $purpose;
+        self::forgetErrors();
+        $mainKey = openssl_pbkdf2($passphrase, Format::LABEL, Format::KEY_BYTES, Format::ITERATIONS, Format::HASH);
+        if ($mainKey === false) {
+            throw self::failure();
+        }
+
+        return $mainKey;
     }
 
-    public static function hkdfSha256(#[\SensitiveParameter] string $keyMaterial, string $info): string
-    {
-        return hash_hkdf(Format::HASH, $keyMaterial, Format::SUBKEY_BYTES, $info, Format::HKDF_SALT);
-    }
-
-    public static function deriveSubkey(
+    public static function encrypt(
         #[\SensitiveParameter]
-        string $masterKey,
-        WireMode $wireMode,
+        string $mainKey,
+        string $random,
         string $purpose,
+        #[\SensitiveParameter]
+        string $content,
     ): string {
-        return self::hkdfSha256($masterKey, self::subkeyInfo($wireMode, $purpose));
-    }
-
-    public static function signTag(#[\SensitiveParameter] string $subkey, #[\SensitiveParameter] string $signed): string
-    {
-        return substr(hash_hmac(Format::HASH, $signed, $subkey, true), 0, Format::TAG_BYTES);
-    }
-
-    public static function tagMatches(
-        #[\SensitiveParameter]
-        string $subkey,
-        #[\SensitiveParameter]
-        string $signed,
-        #[\SensitiveParameter]
-        string $tag,
-    ): bool {
-        return hash_equals(self::signTag($subkey, $signed), $tag);
-    }
-
-    public static function seal(
-        #[\SensitiveParameter]
-        string $subkey,
-        #[\SensitiveParameter]
-        string $nonce,
-        #[\SensitiveParameter]
-        string $plaintext,
-        #[\SensitiveParameter]
-        string $header,
-    ): string {
-        $tag = null;
-        $ciphertext = openssl_encrypt(
-            $plaintext,
-            Format::GCM_CIPHER,
-            $subkey,
-            OPENSSL_RAW_DATA,
-            $nonce,
-            $tag,
-            $header,
-            Format::GCM_TAG_BYTES,
-        );
-        if ($ciphertext === false || !is_string($tag) || strlen($tag) !== Format::GCM_TAG_BYTES) {
-            throw new \RuntimeException(Messages::SEAL_FAILED);
+        [$key, $nonce] = self::deriveKeyAndNonce($mainKey, $random, $purpose);
+        self::forgetErrors();
+        $ciphertext = openssl_encrypt($content, Format::CIPHER, $key, OPENSSL_RAW_DATA, $nonce, $tag, Format::VERSION_BYTE);
+        if ($ciphertext === false || !is_string($tag)) {
+            throw self::failure();
         }
 
         return $ciphertext . $tag;
     }
 
-    public static function open(
+    /**
+     * PHP gives false for a wrong tag and for any other failure, and OpenSSL adds an error to its queue only for the
+     * others.
+     */
+    public static function decrypt(
         #[\SensitiveParameter]
-        string $subkey,
+        string $mainKey,
+        string $random,
+        string $purpose,
         #[\SensitiveParameter]
-        string $nonce,
-        #[\SensitiveParameter]
-        string $ciphertext,
-        #[\SensitiveParameter]
-        string $tag,
-        #[\SensitiveParameter]
-        string $header,
+        string $sealed,
     ): string {
-        if (strlen($tag) !== Format::GCM_TAG_BYTES) {
-            throw new TamperedException();
+        $tag = substr($sealed, -Format::TAG_BYTES);
+        if (strlen($tag) !== Format::TAG_BYTES) {
+            throw new Rejection();
         }
-        $plaintext = openssl_decrypt($ciphertext, Format::GCM_CIPHER, $subkey, OPENSSL_RAW_DATA, $nonce, $tag, $header);
-        if ($plaintext === false) {
-            throw new TamperedException();
+        $ciphertext = substr($sealed, 0, -Format::TAG_BYTES);
+        [$key, $nonce] = self::deriveKeyAndNonce($mainKey, $random, $purpose);
+        self::forgetErrors();
+        $content = openssl_decrypt($ciphertext, Format::CIPHER, $key, OPENSSL_RAW_DATA, $nonce, $tag, Format::VERSION_BYTE);
+        if ($content !== false) {
+            return $content;
         }
+        $error = openssl_error_string();
 
-        return $plaintext;
+        throw $error === false ? new Rejection() : new \RuntimeException(Messages::OPENSSL . $error);
     }
 
-    public static function newNonce(): string
+    /**
+     * @return array{string, string}
+     */
+    private static function deriveKeyAndNonce(
+        #[\SensitiveParameter]
+        string $mainKey,
+        string $random,
+        string $purpose,
+    ): array {
+        $keyAndNonce = hash_hkdf(
+            Format::HASH,
+            $mainKey,
+            Format::KEY_BYTES + Format::NONCE_BYTES,
+            Format::LABEL . Format::LABEL_END . $purpose,
+            $random,
+        );
+
+        return [substr($keyAndNonce, 0, Format::KEY_BYTES), substr($keyAndNonce, Format::KEY_BYTES)];
+    }
+
+    /**
+     * Empties the queue, where an error of the application would pass for one of the next call.
+     */
+    private static function forgetErrors(): void
     {
-        return random_bytes(Format::NONCE_BYTES);
+        do {
+            $error = openssl_error_string();
+        } while ($error !== false);
+    }
+
+    private static function failure(): \RuntimeException
+    {
+        return new \RuntimeException(Messages::OPENSSL . openssl_error_string());
     }
 }

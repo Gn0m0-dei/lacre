@@ -1,12 +1,12 @@
 {
   "name": "gn0m0-dei/lacre",
-  "description": "PHP port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens.",
+  "description": "PHP port of lacre: any value encrypted with a passphrase in a compact, URL-safe token.",
   "license": "MIT",
   "type": "library",
   "keywords": [
     "token",
-    "signed",
-    "encrypted",
+    "encryption",
+    "passphrase",
     "url-safe",
     "tamper-proof"
   ],

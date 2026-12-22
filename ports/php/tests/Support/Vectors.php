@@ -4,44 +4,27 @@ declare(strict_types=1);
 
 namespace Lacre\Tests\Support;
 
-use Lacre\BytesCodec;
 use Lacre\ExpiredException;
-use Lacre\IdSetCodec;
-use Lacre\Mode;
-use Lacre\StaticKeyring;
-use Lacre\TamperedException;
-use Lacre\UnknownCodecException;
-use Lacre\UnknownKeyException;
+use Lacre\InvalidTokenException;
 use Lacre\VersionException;
 
 final class Vectors
 {
-    public const string ID_SET = 'idSet';
-    public const string BYTES = 'bytes';
-    private const string FILE = __DIR__ . '/../../../../spec/vectors/v1.json';
-    private const array FILE_FIELDS = ['version', 'keys', 'positive', 'negative'];
-    private const array POSITIVE_FIELDS = [
-        'name', 'mode', 'purpose', 'now', 'token', 'activeKeyId', 'codec', 'input', 'expiresIn', 'pad', 'nonce',
-    ];
-    private const array NEGATIVE_FIELDS = ['name', 'mode', 'purpose', 'now', 'token', 'codecs', 'error', 'clockTolerance'];
+    private const string FILE = __DIR__ . '/../../../../spec/vectors/v2.json';
+    private const int FILE_LEVELS = 128;
+    private const array POSITIVE_FIELDS = ['name', 'passphrase', 'purpose', 'value', 'expiresAt', 'random', 'content', 'token'];
+    private const array NEGATIVE_FIELDS = ['name', 'passphrase', 'purpose', 'now', 'token', 'error'];
     private const array ERRORS = [
-        'TamperedError' => TamperedException::class,
+        'InvalidTokenError' => InvalidTokenException::class,
         'ExpiredError' => ExpiredException::class,
-        'UnknownKeyError' => UnknownKeyException::class,
-        'UnknownCodecError' => UnknownCodecException::class,
         'VersionError' => VersionException::class,
     ];
-    private const array CODECS = [self::ID_SET, self::BYTES];
-    private const int NO_CLOCK_TOLERANCE = 0;
 
-    /**
-     * @var array{version: int, keys: array<int, string>, positive: list<PositiveVector>, negative: list<NegativeVector>}|null
-     */
-    private static ?array $file = null;
+    private static ?\stdClass $file = null;
 
-    public static function version(): int
+    public static function version(): mixed
     {
-        return self::file()['version'];
+        return self::file()->version;
     }
 
     /**
@@ -49,7 +32,20 @@ final class Vectors
      */
     public static function positive(): array
     {
-        return self::file()['positive'];
+        return array_map(static function (array $fields): PositiveVector {
+            self::assertKnown($fields, self::POSITIVE_FIELDS);
+
+            return new PositiveVector(
+                self::text($fields, 'name'),
+                self::text($fields, 'passphrase'),
+                self::optionalText($fields, 'purpose'),
+                array_key_exists('value', $fields) ? $fields['value'] : throw new \UnexpectedValueException('no value'),
+                self::optionalInteger($fields, 'expiresAt'),
+                Hex::bytes(self::text($fields, 'random')),
+                Hex::bytes(self::text($fields, 'content')),
+                self::text($fields, 'token'),
+            );
+        }, self::list('positive'));
     }
 
     /**
@@ -57,216 +53,87 @@ final class Vectors
      */
     public static function negative(): array
     {
-        return self::file()['negative'];
+        return array_map(static function (array $fields): NegativeVector {
+            self::assertKnown($fields, self::NEGATIVE_FIELDS);
+
+            return new NegativeVector(
+                self::text($fields, 'name'),
+                self::text($fields, 'passphrase'),
+                self::optionalText($fields, 'purpose'),
+                self::optionalInteger($fields, 'now'),
+                self::text($fields, 'token'),
+                self::ERRORS[self::text($fields, 'error')] ?? throw new \UnexpectedValueException('unknown error'),
+            );
+        }, self::list('negative'));
     }
 
-    public static function keyring(int $active): StaticKeyring
-    {
-        return StaticKeyring::of(active: $active, keys: self::file()['keys']);
-    }
-
-    public static function anyKeyId(): int
-    {
-        $keyIds = array_keys(self::file()['keys']);
-        if ($keyIds === []) {
-            throw new \UnexpectedValueException('the vector file holds no keys');
-        }
-
-        return min($keyIds);
-    }
-
-    public static function codec(string $name): IdSetCodec|BytesCodec
-    {
-        return match ($name) {
-            self::ID_SET => new IdSetCodec(),
-            self::BYTES => new BytesCodec(),
-            default => throw new \UnexpectedValueException(sprintf('unknown vector codec %s', $name)),
-        };
-    }
-
-    /**
-     * @return array{version: int, keys: array<int, string>, positive: list<PositiveVector>, negative: list<NegativeVector>}
-     */
-    private static function file(): array
+    private static function file(): \stdClass
     {
         return self::$file ??= self::read();
     }
 
-    /**
-     * @return array{version: int, keys: array<int, string>, positive: list<PositiveVector>, negative: list<NegativeVector>}
-     */
-    private static function read(): array
+    private static function read(): \stdClass
     {
         $text = file_get_contents(self::FILE);
-        if ($text === false) {
-            throw new \UnexpectedValueException(sprintf('cannot read %s', self::FILE));
-        }
-        $file = self::object(json_decode($text, true, flags: JSON_THROW_ON_ERROR), 'the vector file', self::FILE_FIELDS);
-        $keys = [];
-        foreach (self::object(self::field($file, 'keys'), 'keys', null) as $keyId => $hex) {
-            if (!is_int($keyId) || !is_string($hex)) {
-                throw new \UnexpectedValueException('keys must map decimal key ids to hex text');
-            }
-            $keys[$keyId] = Hex::bytes($hex);
-        }
+        $file = $text === false ? null : json_decode($text, false, self::FILE_LEVELS, JSON_THROW_ON_ERROR);
 
-        return [
-            'version' => self::int($file, 'version'),
-            'keys' => $keys,
-            'positive' => array_map(self::positiveVector(...), self::list(self::field($file, 'positive'), 'positive')),
-            'negative' => array_map(self::negativeVector(...), self::list(self::field($file, 'negative'), 'negative')),
-        ];
-    }
-
-    private static function positiveVector(mixed $value): PositiveVector
-    {
-        $vector = self::object($value, 'a positive vector', self::POSITIVE_FIELDS);
-        $codec = self::codecName(self::string($vector, 'codec'));
-        $input = self::field($vector, 'input');
-
-        return new PositiveVector(
-            name: self::string($vector, 'name'),
-            mode: self::mode($vector),
-            purpose: self::string($vector, 'purpose'),
-            now: self::int($vector, 'now'),
-            token: self::string($vector, 'token'),
-            activeKeyId: self::int($vector, 'activeKeyId'),
-            codec: $codec,
-            input: $codec === self::ID_SET ? self::ints($input, 'input') : Hex::bytes(self::text($input, 'input')),
-            expiresIn: array_key_exists('expiresIn', $vector) ? self::int($vector, 'expiresIn') : null,
-            pad: array_key_exists('pad', $vector) ? self::ints($vector['pad'], 'pad') : null,
-            nonce: array_key_exists('nonce', $vector) ? Hex::bytes(self::string($vector, 'nonce')) : null,
-        );
-    }
-
-    private static function negativeVector(mixed $value): NegativeVector
-    {
-        $vector = self::object($value, 'a negative vector', self::NEGATIVE_FIELDS);
-        $error = self::string($vector, 'error');
-        if (!array_key_exists($error, self::ERRORS)) {
-            throw new \UnexpectedValueException(sprintf('unknown vector error %s', $error));
-        }
-
-        return new NegativeVector(
-            name: self::string($vector, 'name'),
-            mode: self::mode($vector),
-            purpose: self::string($vector, 'purpose'),
-            now: self::int($vector, 'now'),
-            token: self::string($vector, 'token'),
-            codecs: array_map(
-                static fn(mixed $name): string => self::codecName(self::text($name, 'codecs')),
-                self::list(self::field($vector, 'codecs'), 'codecs'),
-            ),
-            error: self::ERRORS[$error],
-            clockTolerance: array_key_exists('clockTolerance', $vector)
-                ? self::int($vector, 'clockTolerance')
-                : self::NO_CLOCK_TOLERANCE,
-        );
+        return $file instanceof \stdClass ? $file : throw new \UnexpectedValueException('the vectors cannot be read');
     }
 
     /**
-     * @param list<string>|null $fields
-     *
-     * @return array<array-key, mixed>
+     * @return list<array<array-key, mixed>>
      */
-    private static function object(mixed $value, string $what, ?array $fields): array
+    private static function list(string $name): array
     {
-        if (!is_array($value) || ($value !== [] && array_is_list($value))) {
-            throw new \UnexpectedValueException(sprintf('%s must be an object', $what));
-        }
-        if ($fields !== null) {
-            $unknown = array_diff(array_map(strval(...), array_keys($value)), $fields);
-            if ($unknown !== []) {
-                throw new \UnexpectedValueException(sprintf('%s has unknown fields: %s', $what, implode(', ', $unknown)));
-            }
+        $vectors = self::file()->{$name};
+        if (!is_array($vectors)) {
+            throw new \UnexpectedValueException(sprintf('%s is not a list', $name));
         }
 
-        return $value;
+        return array_map(static fn(mixed $vector): array => (array) $vector, array_values($vectors));
     }
 
     /**
-     * @return list<mixed>
+     * @param array<array-key, mixed> $fields
+     * @param list<string> $known
      */
-    private static function list(mixed $value, string $what): array
+    private static function assertKnown(array $fields, array $known): void
     {
-        if (!is_array($value) || !array_is_list($value)) {
-            throw new \UnexpectedValueException(sprintf('%s must be an array', $what));
+        $unknown = array_diff(array_keys($fields), $known);
+        if ($unknown !== []) {
+            throw new \UnexpectedValueException(sprintf('unknown vector fields: %s', implode(', ', $unknown)));
         }
-
-        return $value;
     }
 
     /**
-     * @return list<int>
+     * @param array<array-key, mixed> $fields
      */
-    private static function ints(mixed $value, string $what): array
+    private static function text(array $fields, string $name): string
     {
-        return array_map(static function (mixed $element) use ($what): int {
-            if (!is_int($element)) {
-                throw new \UnexpectedValueException(sprintf('%s must hold integers', $what));
-            }
-
-            return $element;
-        }, self::list($value, $what));
+        return self::optionalText($fields, $name) ?? throw new \UnexpectedValueException(sprintf('%s is missing', $name));
     }
 
     /**
-     * @param array<array-key, mixed> $object
+     * @param array<array-key, mixed> $fields
      */
-    private static function field(array $object, string $key): mixed
+    private static function optionalText(array $fields, string $name): ?string
     {
-        if (!array_key_exists($key, $object)) {
-            throw new \UnexpectedValueException(sprintf('missing field %s', $key));
-        }
+        $text = $fields[$name] ?? null;
 
-        return $object[$key];
+        return $text === null || is_string($text)
+            ? $text
+            : throw new \UnexpectedValueException(sprintf('%s is not text', $name));
     }
 
     /**
-     * @param array<array-key, mixed> $object
+     * @param array<array-key, mixed> $fields
      */
-    private static function string(array $object, string $key): string
+    private static function optionalInteger(array $fields, string $name): ?int
     {
-        return self::text(self::field($object, $key), $key);
-    }
+        $integer = $fields[$name] ?? null;
 
-    private static function text(mixed $value, string $what): string
-    {
-        if (!is_string($value)) {
-            throw new \UnexpectedValueException(sprintf('%s must be text', $what));
-        }
-
-        return $value;
-    }
-
-    /**
-     * @param array<array-key, mixed> $object
-     */
-    private static function int(array $object, string $key): int
-    {
-        $value = self::field($object, $key);
-        if (!is_int($value)) {
-            throw new \UnexpectedValueException(sprintf('%s must be an integer', $key));
-        }
-
-        return $value;
-    }
-
-    /**
-     * @param array<array-key, mixed> $object
-     */
-    private static function mode(array $object): Mode
-    {
-        return Mode::tryFrom(self::string($object, 'mode'))
-            ?? throw new \UnexpectedValueException('mode must be sign or seal');
-    }
-
-    private static function codecName(string $name): string
-    {
-        if (!in_array($name, self::CODECS, true)) {
-            throw new \UnexpectedValueException(sprintf('unknown vector codec %s', $name));
-        }
-
-        return $name;
+        return $integer === null || is_int($integer)
+            ? $integer
+            : throw new \UnexpectedValueException(sprintf('%s is not an integer', $name));
     }
 }

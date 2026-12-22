@@ -1,18 +1,15 @@
 # lacre for PHP
 
-The PHP port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
-
-Status: in this repository, not yet published.
+lacre encrypts any value with one passphrase into a token, a short text that is safe in a URL, and opens it again. It needs no database. Tokens made with the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/) and the other ports open here, and the other way round: all of them pass the same [test vectors](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v2.json).
 
 ## Requirements
 
-- PHP 8.3 or later, 64-bit (`PHP_INT_SIZE` 8).
-- The `openssl` extension, for AES-256-GCM. HKDF-SHA256, HMAC-SHA256, the constant-time tag comparison and the random nonces come from PHP itself (`hash_hkdf`, `hash_hmac`, `hash_equals` and `random_bytes`).
-- No Composer runtime dependencies.
+- PHP 8.3 or later, 64-bit, with the `openssl` extension.
+- No Composer dependencies.
 
 ## Install
 
-There is no Packagist release yet. Clone the repository next to your project's directory and add the port to your project as a path repository, and keep the clone where it is:
+There is no release on Packagist yet. Clone the repository next to your project, and keep the clone where it is:
 
 ```sh
 git clone https://github.com/Gn0m0-dei/lacre
@@ -21,46 +18,45 @@ composer config repositories.lacre path ../lacre/ports/php
 composer require gn0m0-dei/lacre:@dev
 ```
 
+Its tokens follow the v2 format and pass the same test vectors as the other languages, but its API may change before 1.0. Tokens of version 1 do not open.
+
 ## Quick start
 
-At startup, load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Generate a passphrase once:
+
+<!-- example: generate-passphrase -->
+
+```php
+echo rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '='), PHP_EOL;
+```
+
+Keep what it prints with the other secrets of your application, here in the environment variable `LACRE_PASSPHRASE`. Then seal a value, put the token in a link, and open it when the link comes back:
 
 <!-- example: quick-start -->
 
 ```php
 declare(strict_types=1);
 
-use Lacre\IdSetCodec;
 use Lacre\Lacre;
-use Lacre\Mode;
-use Lacre\StaticKeyring;
 
-$encodedKey = getenv('LACRE_MASTER_KEY');
-$masterKey = is_string($encodedKey) ? base64_decode(strtr($encodedKey, '-_', '+/'), true) : false;
-if ($masterKey === false || strlen($masterKey) !== 32) {
-    throw new \RuntimeException('LACRE_MASTER_KEY must hold a 32-byte key as base64url');
-}
-$keys = StaticKeyring::of(active: 1, keys: [1 => $masterKey]);
+$lacre = new Lacre(getenv('LACRE_PASSPHRASE'));
 
-$token = Lacre::encode(
-    mode: Mode::Seal,
-    value: [5, 12, 87],
-    codec: new IdSetCodec(),
-    keys: $keys,
-    purpose: 'favorites',
-);
+$token = $lacre->seal([
+    'status' => ['active', 'pending'],
+    'minPrice' => 20,
+    'search' => 'lamp',
+    'page' => 3,
+]);
 
-$result = Lacre::decode(
-    mode: Mode::Seal,
-    token: $token,
-    codecs: ['favorites' => new IdSetCodec()],
-    keys: $keys,
-    purpose: 'favorites',
-);
+$value = $lacre->open($token)->value;
 ```
 
-The result holds the ids, `[5, 12, 87]`. A valid token only proves that your application issued it: before using the ids, still check that they exist and that the current user may see them. The [quick start](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/) shows how to generate the key.
+The examples go after `<?php`. Making the object is slow on purpose, and PHP does it again in every request: make it once, and only in the requests that use a token.
+
+A token that opens proves that your application made it, and not who is using it: still check that this user may see what it names.
 
 ## Documentation
 
-The [PHP page](https://gn0m0-dei.github.io/lacre/languages/php/) covers where its API differs from TypeScript, why it is synchronous only, key stores, strict types, how it keeps tokens out of logs and stack traces, and how to run its tests. The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the guides, the threat model and the specification, and every guide applies to this port.
+- [The PHP page](https://gn0m0-dei.github.io/lacre/languages/php/): the values that it takes and gives back, its errors and its notes.
+- [The documentation site](https://gn0m0-dei.github.io/lacre/): [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/).
+- [The specification](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) of the token.

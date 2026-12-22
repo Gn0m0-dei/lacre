@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@gn0m0-dei/lacre": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "vite-plus": "1.10.0"
   }
 }

@@ -1,41 +1,29 @@
-import { Mode, type SubkeyUse, WireMode } from './lacre.model.js'
+import type { ArgumentForm } from './lacre.model.js'
 
-const CRYPTO = Object.freeze({
-  hash: 'SHA-256',
-  hkdf: 'HKDF',
-  hmac: 'HMAC',
-  aesGcm: 'AES-GCM',
-  keyFormat: 'raw',
-  usage: Object.freeze({
-    deriveKey: 'deriveKey',
-    sign: 'sign',
-    encrypt: 'encrypt',
-    decrypt: 'decrypt',
-  }),
-  subkeyBits: 256,
-  gcmTagBits: 128,
-  infoPrefix: 'lacre-v1',
-  infoSeparator: 0x00,
-})
-
-const SIGN_SUBKEY: SubkeyUse = Object.freeze({
-  algorithm: { name: CRYPTO.hmac, hash: CRYPTO.hash, length: CRYPTO.subkeyBits },
-  usages: [CRYPTO.usage.sign],
-})
-
-const SEAL_SUBKEY: SubkeyUse = Object.freeze({
-  algorithm: { name: CRYPTO.aesGcm, length: CRYPTO.subkeyBits },
-  usages: [CRYPTO.usage.encrypt, CRYPTO.usage.decrypt],
-})
+const ARGUMENT_FORMS: readonly ArgumentForm[] = Object.freeze([
+  { info: 24, length: 1, minimum: 24 },
+  { info: 25, length: 2, minimum: 256 },
+  { info: 26, length: 4, minimum: 65_536 },
+  { info: 27, length: 8, minimum: 4_294_967_296 },
+])
 
 export const LACRE = Object.freeze({
   errorMessages: Object.freeze({
-    tampered: 'lacre: invalid token',
+    invalidToken: 'lacre: invalid token',
     expired: 'lacre: token expired',
-    unknownKey: 'lacre: unknown key',
-    unknownCodec: 'lacre: codec not allowed',
     version: 'lacre: unsupported token version',
-    paddingOverflow: 'lacre: payload larger than the largest padding bucket',
+  }),
+  argumentMessages: Object.freeze({
+    passphraseType:
+      'lacre: the passphrase is missing or is not text; it must be text of at least 16 characters',
+    passphraseLength:
+      'lacre: the passphrase must be well-formed Unicode text of at least 16 characters',
+    purposeType: 'lacre: the purpose must be text',
+    purposeLength: 'lacre: the purpose must be well-formed Unicode text of 1 to 255 UTF-8 bytes',
+    lifetime:
+      'lacre: expiresIn must be a whole number of seconds, at least 1, that ends by the year 9999',
+    optionsType: 'lacre: the options must be an object, such as { purpose: "invoice" }',
+    tokenType: 'lacre: the token must be text',
   }),
   base64url: Object.freeze({
     alphabet: /^[A-Za-z0-9_-]*$/,
@@ -47,45 +35,70 @@ export const LACRE = Object.freeze({
     urlMinus: '-',
     urlUnderscore: '_',
   }),
-  varint: Object.freeze({
-    base: 128,
-    continuationBit: 0x80,
-    payloadMask: 0x7f,
-    maxBytes: 8,
-    maxId: Number.MAX_SAFE_INTEGER,
-  }),
-  padding: Object.freeze({ marker: 0x80, markerLength: 1, maxBucketSize: 65_536 }),
-  format: Object.freeze({
-    version: 1,
-    baseHeaderLength: 3,
-    expiryLength: 4,
-    tagLength: 16,
-    keyLength: 32,
-    minKeyId: 0,
-    maxKeyId: 255,
-    minPurposeBytes: 1,
-    maxPurposeBytes: 255,
-    minCodecId: 1,
-    maxCodecId: 255,
-    maxExpiry: 0xffffffff,
-  }),
-  layout: Object.freeze({
-    first: 0,
-    keyId: 1,
-    codecId: 2,
-    expiry: 3,
+  passphrase: Object.freeze({ minCodePoints: 16 }),
+  purpose: Object.freeze({ minBytes: 1, maxBytes: 255 }),
+  expiry: Object.freeze({ max: 253_402_300_799, millisecondsPerSecond: 1000 }),
+  token: Object.freeze({
+    version: 2,
     versionShift: 4,
-    modeShift: 2,
-    modeMask: 0b11,
+    versionByte: 0x20,
+    randomOffset: 1,
+    randomLength: 16,
+    sealedOffset: 17,
+    minLength: 35,
   }),
-  modes: Object.freeze({
-    [Mode.Sign]: Object.freeze({ wireMode: WireMode.Sign, nonceLength: 0, subkey: SIGN_SUBKEY }),
-    [Mode.Seal]: Object.freeze({ wireMode: WireMode.Seal, nonceLength: 12, subkey: SEAL_SUBKEY }),
+  crypto: Object.freeze({
+    hash: 'SHA-256',
+    pbkdf2: 'PBKDF2',
+    hkdf: 'HKDF',
+    aesGcm: 'AES-GCM',
+    keyFormat: 'raw',
+    usage: Object.freeze({ deriveBits: 'deriveBits', encrypt: 'encrypt', decrypt: 'decrypt' }),
+    label: 'lacre-v2',
+    labelEnd: 0x00,
+    iterations: 600_000,
+    mainKeyBits: 256,
+    keyLength: 32,
+    keyAndNonceBits: 352,
+    tagBits: 128,
+    authenticationFailure: 'OperationError',
   }),
-  crypto: CRYPTO,
-  envelope: Object.freeze({
-    millisecondsPerSecond: 1000,
-    defaultClockTolerance: 0,
+  value: Object.freeze({
+    argumentForms: ARGUMENT_FORMS,
+    majorShift: 5,
+    infoMask: 0b11111,
+    byteBase: 256,
+    floatLength: 8,
+    maxLevels: 64,
+    initialCapacity: 256,
+    capacityGrowth: 2,
+    minEntryBytes: 2,
     loneSurrogate: /\p{Surrogate}/u,
+    textEncoding: 'utf-8',
+    fieldName: /^[A-Za-z_$][\w$]*$/,
+    longKey: /^(.{64}).+$/su,
+    shortenedKey: '$1...',
+    basePrototypeMethod: 'isPrototypeOf',
+    root: 'the value',
+    messages: Object.freeze({
+      type: 'must be null, a boolean, a number, text, a list or a plain object; a date goes as text',
+      finite: 'must be a finite number',
+      text: 'must be well-formed Unicode text',
+      symbolKey: 'has a key that is not text',
+      malformedKey: 'has a key that is not well-formed Unicode text',
+      levels: 'is nested deeper than 64 levels',
+      malformedContent: 'lacre: malformed content',
+    }),
+  }),
+  uuid: Object.freeze({
+    text: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    digitGroups: /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+    hyphenated: '$1-$2-$3-$4-$5',
+    hyphen: '-',
+    tag: 37,
+    length: 16,
+    radix: 16,
+    digitsPerByte: 2,
+    zero: '0',
   }),
 })

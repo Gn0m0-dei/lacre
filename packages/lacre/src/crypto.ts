@@ -1,88 +1,55 @@
 import { concatBytes } from './concat-bytes.js'
-import { TamperedError } from './errors.js'
-import { wireMode } from './format.js'
+import { InvalidTokenError } from './errors.js'
 import { LACRE } from './lacre.config.js'
-import { Mode } from './lacre.model.js'
-import { ownBytes } from './own-bytes.js'
+import type { TokenCipher } from './lacre.model.js'
 
-const textEncoder = new TextEncoder()
+const tokenInfo = concatBytes(
+  new TextEncoder().encode(LACRE.crypto.label),
+  Uint8Array.of(LACRE.crypto.labelEnd),
+)
 
-const gcmParams = (nonce: Uint8Array, additionalData: Uint8Array) => {
-  const params: AesGcmParams = {
-    name: LACRE.crypto.aesGcm,
-    iv: ownBytes(nonce),
-    additionalData: ownBytes(additionalData),
-    tagLength: LACRE.crypto.gcmTagBits,
-  }
-  return params
-}
+export const drawRandom = () => crypto.getRandomValues(new Uint8Array(LACRE.token.randomLength))
 
-export const subkeyInfo = (mode: Mode, purpose: Uint8Array) =>
-  concatBytes(
-    textEncoder.encode(LACRE.crypto.infoPrefix),
-    Uint8Array.of(LACRE.crypto.infoSeparator, wireMode(mode)),
-    purpose,
-  )
-
-export const deriveSubkey = async (masterKey: Uint8Array, mode: Mode, info: Uint8Array) => {
-  const params: HkdfParams = {
-    name: LACRE.crypto.hkdf,
-    hash: LACRE.crypto.hash,
-    salt: new Uint8Array(),
-    info: ownBytes(info),
-  }
-  const { algorithm, usages } = LACRE.modes[mode].subkey
-  const baseKey = await crypto.subtle.importKey(
-    LACRE.crypto.keyFormat,
-    ownBytes(masterKey),
-    LACRE.crypto.hkdf,
-    false,
-    [LACRE.crypto.usage.deriveKey],
-  )
-  return crypto.subtle.deriveKey(params, baseKey, algorithm, false, [...usages])
-}
-
-export const hmacTag = async (subkey: CryptoKey, data: Uint8Array) =>
-  new Uint8Array(await crypto.subtle.sign(LACRE.crypto.hmac, subkey, ownBytes(data))).slice(
-    0,
-    LACRE.format.tagLength,
-  )
-
-export const sealBytes = async (
-  subkey: CryptoKey,
-  nonce: Uint8Array,
-  plaintext: Uint8Array,
-  additionalData: Uint8Array,
-) =>
-  new Uint8Array(
-    await crypto.subtle.encrypt(gcmParams(nonce, additionalData), subkey, ownBytes(plaintext)),
-  )
-
-export const openBytes = async (
-  subkey: CryptoKey,
-  nonce: Uint8Array,
-  sealed: Uint8Array,
-  additionalData: Uint8Array,
+export const deriveTokenCipher = async (
+  mainKey: CryptoKey,
+  random: Uint8Array<ArrayBuffer>,
+  purpose: Uint8Array,
+  version: Uint8Array<ArrayBuffer>,
 ) => {
-  const params = gcmParams(nonce, additionalData)
-  const ownSealed = ownBytes(sealed)
-  try {
-    return new Uint8Array(await crypto.subtle.decrypt(params, subkey, ownSealed))
-  } catch {
-    throw new TamperedError()
+  const { hkdf, hash, aesGcm, keyFormat, usage, keyLength, keyAndNonceBits, tagBits } = LACRE.crypto
+  const params: HkdfParams = {
+    name: hkdf,
+    hash,
+    salt: random,
+    info: concatBytes(tokenInfo, purpose),
   }
+  const keyAndNonce = await crypto.subtle.deriveBits(params, mainKey, keyAndNonceBits)
+  const cipher: TokenCipher = {
+    key: await crypto.subtle.importKey(keyFormat, keyAndNonce.slice(0, keyLength), aesGcm, false, [
+      usage.encrypt,
+      usage.decrypt,
+    ]),
+    params: {
+      name: aesGcm,
+      iv: keyAndNonce.slice(keyLength),
+      additionalData: version,
+      tagLength: tagBits,
+    },
+  }
+  return cipher
 }
 
-export const randomNonce = () =>
-  crypto.getRandomValues(new Uint8Array(LACRE.modes[Mode.Seal].nonceLength))
+export const encryptContent = async (
+  { key, params }: TokenCipher,
+  content: Uint8Array<ArrayBuffer>,
+) => new Uint8Array(await crypto.subtle.encrypt(params, key, content))
 
-export const constantTimeEqual = (left: Uint8Array, right: Uint8Array) => {
-  if (left.length !== right.length) {
-    return false
-  }
-  const rightView = new DataView(right.buffer, right.byteOffset, right.byteLength)
-  return !left.reduce(
-    (difference, byte, index) => difference | (byte ^ rightView.getUint8(index)),
-    0,
-  )
+export const decryptContent = async (
+  { key, params }: TokenCipher,
+  sealed: Uint8Array<ArrayBuffer>,
+) => {
+  const content = await crypto.subtle.decrypt(params, key, sealed).catch((error: Error) => {
+    throw error.name === LACRE.crypto.authenticationFailure ? new InvalidTokenError() : error
+  })
+  return new Uint8Array(content)
 }

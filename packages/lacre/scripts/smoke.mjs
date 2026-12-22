@@ -1,13 +1,23 @@
-import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
+import { createLacre, InvalidTokenError } from '@gn0m0-dei/lacre'
 
-const keys = keyring({ active: 1, keys: { 1: crypto.getRandomValues(new Uint8Array(32)) } })
+const lacre = createLacre({ passphrase: 'test-vectors-only-passphrase' })
 
-for (const mode of [Mode.Sign, Mode.Seal]) {
-  const token = await encode([87, 5, 12], { codec: idSet, mode, keys, purpose: 'smoke' })
-  const result = await decode(token, { codecs: { ids: idSet }, mode, keys, purpose: 'smoke' })
-  if (result.value.join(',') !== '5,12,87') {
-    throw new Error(`lacre smoke test failed in ${mode} mode`)
+const check = (condition, what) => {
+  if (!condition) {
+    throw new Error(`lacre smoke test failed: ${what}`)
   }
 }
+
+const known = await lacre.open('IAmOYwrQrKhMunX_3oeb46wekatCtBwHDl1RNrH-e6VQ2gY')
+check(known.value === true, 'the known token')
+
+const filters = { search: 'lamp', status: ['active', 'pending'] }
+const token = await lacre.seal(filters, { expiresIn: 60, purpose: 'smoke' })
+const opened = await lacre.open(token, { purpose: 'smoke' })
+check(JSON.stringify(opened.value) === JSON.stringify(filters), 'the round trip')
+check(opened.expiresAt > new Date(), 'the expiry')
+
+const failure = await lacre.open(token).catch((error) => error)
+check(failure instanceof InvalidTokenError, 'the purpose')
 
 console.log('lacre smoke test passed')

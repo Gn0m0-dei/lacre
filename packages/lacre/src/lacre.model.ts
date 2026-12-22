@@ -1,147 +1,145 @@
-export enum Mode {
-  Sign = 'sign',
-  Seal = 'seal',
-}
-
-export enum BuiltinCodecId {
-  IdSet = 0x01,
-  Bytes = 0x02,
-}
-
 export enum LacreErrorName {
   Lacre = 'LacreError',
-  Tampered = 'TamperedError',
+  InvalidToken = 'InvalidTokenError',
   Expired = 'ExpiredError',
-  UnknownKey = 'UnknownKeyError',
-  UnknownCodec = 'UnknownCodecError',
   Version = 'VersionError',
-  PaddingOverflow = 'PaddingOverflowError',
 }
 
-export type BucketSizes = number | readonly number[]
-
-export interface Codec<Value> {
-  readonly id: number
-  readonly encode: (value: Value) => Uint8Array
-  readonly decode: (bytes: Uint8Array) => Value
+export interface LacreOptions {
+  readonly passphrase: string | undefined
 }
 
-export interface VarintReading {
-  values: number[]
-  readonly value: number
-  readonly scale: number
-  readonly length: number
+export interface OpenOptions {
+  readonly purpose?: string
 }
 
-export interface IdGaps {
-  gaps: number[]
-  readonly next: number
-}
-
-export type CodecRecord<Values> = {
-  readonly [Name in keyof Values]: Codec<Values[Name]>
-}
-
-export interface AllowedCodec<Values, Name extends keyof Values> {
-  readonly name: Name
-  readonly codec: Codec<Values[Name]>
-}
-
-export type AllowedCodecMap<Values> = {
-  readonly [Name in keyof Values]: AllowedCodec<Values, Name>
-}
-
-export type CodecName<Values> = Extract<keyof Values, string>
-
-export type AllowedCodecEntry<Values> = AllowedCodecMap<Values>[CodecName<Values>]
-
-export interface KeyLookup {
-  readonly key?: Uint8Array
-}
-
-export interface Keyring {
-  readonly activeKeyId: number
-  readonly resolve: (keyId: number) => Promise<KeyLookup>
-}
-
-export interface KeyringConfig {
-  readonly active: number
-  readonly keys: Readonly<Record<number, Uint8Array>>
-}
-
-export interface EncodeOptions<Value> {
-  readonly codec: Codec<Value>
-  readonly mode: Mode
-  readonly keys: Keyring
-  readonly purpose: string
+export interface SealOptions extends OpenOptions {
   readonly expiresIn?: number
-  readonly pad?: BucketSizes
 }
 
-export interface DecodeOptions<Values> {
-  readonly codecs: CodecRecord<Values>
-  readonly mode: Mode
-  readonly keys: Keyring
-  readonly purpose: string
-  readonly clockTolerance?: number
-}
-
-export interface DecodedEntry<Name, Value> {
-  readonly codec: Name
-  readonly value: Value
-  readonly keyId: number
+export interface Opened {
+  readonly value: LacreValue
   readonly expiresAt?: Date
 }
 
-export type DecodedCodecName<Name> = `${Name & Exclude<PropertyKey, symbol>}`
-
-export type DecodedMap<Values> = {
-  [Name in keyof Values]: DecodedEntry<DecodedCodecName<Name>, Values[Name]>
+export interface Lacre {
+  readonly seal: <Value>(value: Sealable<Value>, options?: SealOptions) => Promise<string>
+  readonly open: (token: string, options?: OpenOptions) => Promise<Opened>
 }
 
-export type Decoded<Values> = DecodedMap<Values>[keyof Values]
-
-export enum WireMode {
-  Sign = 0,
-  Seal = 1,
-}
-
-export enum HeaderFlag {
-  Padded = 0b01,
-  Expires = 0b10,
-}
-
-export interface Header {
-  readonly mode: Mode
-  readonly keyId: number
-  readonly codecId: number
-  readonly padded: boolean
-  readonly expiresAt?: number
-}
-
-export type HeaderExpiry = Pick<Header, 'expiresAt'>
-
-export interface ParsedHeader extends Header {
-  readonly length: number
-}
-
-export interface EncodeContext {
-  readonly drawNonce: () => Uint8Array
+export interface OpenContext {
+  readonly mainKey: Promise<CryptoKey>
   readonly now: number
 }
 
-export interface SubkeyUse {
-  readonly algorithm: HmacImportParams | AesDerivedKeyParams
-  readonly usages: readonly KeyUsage[]
+export interface SealContext extends OpenContext {
+  readonly random: Uint8Array<ArrayBuffer>
 }
 
-export interface Protection {
-  readonly nonceOf: (drawNonce: () => Uint8Array) => Uint8Array
-  readonly protect: (
-    subkey: CryptoKey,
-    header: Uint8Array,
-    body: Uint8Array,
-    nonce: Uint8Array,
-  ) => Promise<Uint8Array>
-  readonly open: (subkey: CryptoKey, header: Uint8Array, rest: Uint8Array) => Promise<Uint8Array>
+export interface TokenParts {
+  readonly version: Uint8Array<ArrayBuffer>
+  readonly random: Uint8Array<ArrayBuffer>
+  readonly sealed: Uint8Array<ArrayBuffer>
 }
+
+export interface TokenCipher {
+  readonly key: CryptoKey
+  readonly params: AesGcmParams
+}
+
+export interface Content {
+  readonly expiry: number | null
+  readonly value: LacreValue
+}
+
+export type LacreValue = null | boolean | number | string | readonly LacreValue[] | LacreObject
+
+export interface LacreObject {
+  readonly [key: string]: LacreValue
+}
+
+export type SealableValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly SealableValue[]
+  | SealableObject
+
+export interface SealableObject {
+  readonly [key: string]: SealableValue | undefined
+}
+
+export type Callable = (...parameters: never[]) => void
+
+export type SealableField<Value> = Value extends undefined ? Value : SealableShape<Value>
+
+export type SealableShape<Value> = Value extends null | boolean | number | string
+  ? Value
+  : Value extends readonly (infer Item)[]
+    ? readonly SealableShape<Item>[]
+    : Value extends Callable | Date
+      ? never
+      : Value extends object
+        ? { readonly [Key in keyof Value]: Key extends symbol ? never : SealableField<Value[Key]> }
+        : never
+
+export type Sealable<Value> = Value extends SealableShape<Value> ? Value : SealableShape<Value>
+
+export type SealableEntry = readonly [key: string, value: SealableValue]
+
+export type LacreEntry = readonly [key: string, value: LacreValue]
+
+export interface ListRecognizer {
+  isArray(value: SealableValue): value is readonly SealableValue[]
+}
+
+export interface PrototypeReader {
+  getPrototypeOf(value: object): object | null
+}
+
+export enum MajorType {
+  Unsigned = 0,
+  Negative = 1,
+  Bytes = 2,
+  Text = 3,
+  List = 4,
+  Object = 5,
+  Tag = 6,
+}
+
+export enum FixedByte {
+  False = 0xf4,
+  True = 0xf5,
+  Null = 0xf6,
+  Float = 0xfb,
+}
+
+export interface ArgumentForm {
+  readonly info: number
+  readonly length: number
+  readonly minimum: number
+}
+
+export interface Head {
+  readonly major: number
+  readonly argument: number
+}
+
+export interface ContentWriter {
+  bytes: Uint8Array<ArrayBuffer>
+  length: number
+}
+
+export interface ContentReader {
+  readonly bytes: Uint8Array
+  offset: number
+}
+
+export interface EncodedField {
+  readonly key: string
+  readonly keyBytes: Uint8Array
+  readonly value: SealableValue
+}
+
+export type Place = () => string

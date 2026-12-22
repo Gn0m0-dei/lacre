@@ -1,20 +1,18 @@
 // #region errors
-import { decode, idSet, LacreError, Mode } from '@gn0m0-dei/lacre'
+import { ExpiredError, LacreError } from '@gn0m0-dei/lacre'
 // #endregion
-import type { Keyring } from '@gn0m0-dei/lacre'
+import type { Lacre } from '@gn0m0-dei/lacre'
 
-export const errors = (keys: Keyring) => {
+export const errors = (lacre: Lacre) => {
   // #region errors
-  const openFavorites = async (token: string) => {
+  const openFilters = async (token: string) => {
     try {
-      const { value } = await decode(token, {
-        codecs: { favorites: idSet },
-        mode: Mode.Seal,
-        keys,
-        purpose: 'favorites',
-      })
+      const { value } = await lacre.open(token)
       return Response.json(value)
     } catch (error) {
+      if (error instanceof ExpiredError) {
+        return new Response('This link has expired', { status: 410 })
+      }
       if (error instanceof LacreError) {
         return new Response('Not found', { status: 404 })
       }
@@ -22,5 +20,5 @@ export const errors = (keys: Keyring) => {
     }
   }
   // #endregion
-  return openFavorites
+  return openFilters
 }

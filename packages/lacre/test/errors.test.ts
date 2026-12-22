@@ -1,30 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { LacreError } from '#lacre/errors.js'
-import type { ErrorCase } from './fixtures.model.js'
-import { FIXTURES } from './lacre.fixtures.js'
+import { ExpiredError, InvalidTokenError, LacreError, VersionError } from '#lacre/errors.js'
 
-const cause = new RangeError('bad varint')
+const cases = [
+  { error: new InvalidTokenError(), name: 'InvalidTokenError', message: 'lacre: invalid token' },
+  { error: new ExpiredError(new Date(0)), name: 'ExpiredError', message: 'lacre: token expired' },
+  {
+    error: new VersionError(),
+    name: 'VersionError',
+    message: 'lacre: unsupported token version',
+  },
+]
 
-const createWithCause = ({ create }: ErrorCase) => create({ cause })
-
-describe('lacre errors', () => {
-  it.each(FIXTURES.errors)('$name is a LacreError', (errorCase) => {
-    expect(createWithCause(errorCase)).toBeInstanceOf(LacreError)
-  })
-
-  it.each(FIXTURES.errors)('$name is an Error', (errorCase) => {
-    expect(createWithCause(errorCase)).toBeInstanceOf(Error)
-  })
-
-  it.each(FIXTURES.errors)('$name has its fixed name', (errorCase) => {
-    expect(createWithCause(errorCase).name).toBe(errorCase.name)
-  })
-
-  it.each(FIXTURES.errors)('$name has its fixed message', (errorCase) => {
-    expect(createWithCause(errorCase).message).toBe(errorCase.message)
-  })
-
-  it.each(FIXTURES.errors)('$name keeps its cause', (errorCase) => {
-    expect(createWithCause(errorCase).cause).toBe(cause)
+describe('the errors', () => {
+  it.each(cases)('$name has its name, its message and the shared base', (errorCase) => {
+    const { error, name, message } = errorCase
+    expect(error).toBeInstanceOf(LacreError)
+    expect(String(error)).toBe(`${name}: ${message}`)
   })
 })

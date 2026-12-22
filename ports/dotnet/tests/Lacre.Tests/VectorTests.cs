@@ -1,155 +1,109 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Threading.Tasks;
-using Lacre.Tests.Shared;
+using Gn0m0Dei.Tests.Shared;
 using Xunit;
 
-namespace Lacre.Tests;
+namespace Gn0m0Dei.Tests;
 
 public sealed class VectorTests
 {
-    public static IEnumerable<TheoryDataRow<ApiVariant, string>> PositiveVectors =>
-        Variants.Shared.SelectMany(_ => Vectors.File.Positive, (variant, vector) => new TheoryDataRow<ApiVariant, string>(variant, vector.Name));
-
-    public static IEnumerable<TheoryDataRow<string>> PositiveVectorNames =>
+    public static IEnumerable<TheoryDataRow<string>> PositiveNames =>
         Vectors.File.Positive.Select(vector => new TheoryDataRow<string>(vector.Name));
 
-    public static IEnumerable<TheoryDataRow<ApiVariant, string>> NegativeVectors =>
-        Variants.Shared.SelectMany(_ => Vectors.File.Negative, (variant, vector) => new TheoryDataRow<ApiVariant, string>(variant, vector.Name));
+    public static IEnumerable<TheoryDataRow<string>> NegativeNames =>
+        Vectors.File.Negative.Select(vector => new TheoryDataRow<string>(vector.Name));
 
     [Fact]
-    public void TheVectorFileIsVersion1() =>
-        Assert.Equal(TestData.SpecSection11.FileVersion, Vectors.File.Version);
-
-    [Fact]
-    public void TheVectorFileHoldsAtLeastTheV1Vectors()
+    public void TheFileHoldsTheVectorsThatThisPortWasBuiltWith()
     {
-        Assert.InRange(Vectors.File.Positive.Count, TestData.SpecSection11.PositiveVectorMinimum, int.MaxValue);
-        Assert.InRange(Vectors.File.Negative.Count, TestData.SpecSection11.NegativeVectorMinimum, int.MaxValue);
-    }
-
-    [Fact]
-    public void VectorNamesAreUniqueAndNotEmpty()
-    {
-        var names = Vectors.File.Positive.Select(vector => vector.Name).Concat(Vectors.File.Negative.Select(vector => vector.Name)).ToList();
-        Assert.All(names, name => Assert.False(string.IsNullOrEmpty(name)));
-        Assert.Equal(names.Count, names.Distinct(StringComparer.Ordinal).Count());
-    }
-
-    [Fact]
-    public void NoAllowedCodecsIsPresentWithAnEmptyCodecsList()
-    {
-        var vector = Vectors.Negative(TestData.SpecSection11.NoAllowedCodecs);
-        Assert.Empty(vector.Codecs);
-        Assert.Equal(typeof(UnknownCodecException), Vectors.ErrorType(vector.Error));
-    }
-
-    [Fact]
-    public void TheVectorKeysAre32ByteMasterKeysUnderByteKeyIds()
-    {
-        Assert.NotEmpty(Vectors.File.Keys);
-        Assert.All(Vectors.File.Keys, entry =>
-        {
-            Assert.True(byte.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out _), entry.Key);
-            Assert.Equal(TestData.SpecSection11.MasterKeyHexLength, entry.Value.Length);
-        });
-        Assert.Equal(Vectors.File.Keys.Count, Vectors.Keys().Count);
+        Assert.Equal(2, Vectors.File.Version);
+        Assert.Equal(28, PositiveNames.Select(row => row.Data).Distinct().Count());
+        Assert.Equal(81, NegativeNames.Select(row => row.Data).Distinct().Count());
+        Assert.Equal(4, Vectors.File.Positive.Select(vector => vector.Passphrase)
+            .Concat(Vectors.File.Negative.Select(vector => vector.Passphrase)).Distinct().Count());
     }
 
     [Theory]
-    [MemberData(nameof(PositiveVectorNames))]
-    public void PositiveVectorHasTheSpecSection11Fields(string name)
+    [MemberData(nameof(PositiveNames))]
+    public void PositiveVectorHasItsContentFromJsonAndFromNativeValues(string name)
     {
         var vector = Vectors.Positive(name);
-        Assert.Contains(vector.ActiveKeyId, Vectors.Keys().Keys);
-        Assert.Contains(vector.Codec, new[] { TestData.SpecSection11.IdSet, TestData.SpecSection11.Bytes });
-        Assert.Equal(Vectors.ModeOf(vector.Mode) == Mode.Seal, vector.Nonce is not null);
-        Assert.True(vector.Nonce is null || vector.Nonce.Length == TestData.SpecSection11.NonceHexLength, vector.Nonce);
+        Assert.Equal(vector.Content, Convert.ToHexStringLower(ContentWriter.Write(vector.ExpiresAt, vector.Value)));
+        Assert.Equal(vector.Content, Convert.ToHexStringLower(ContentWriter.Write(vector.ExpiresAt, Samples.AsNativeValue(vector.Value))));
     }
 
     [Theory]
-    [MemberData(nameof(PositiveVectors))]
-    public async Task PositiveVectorEncodesToItsTokenDrawingANonceOnlyInSealMode(ApiVariant variant, string name)
+    [MemberData(nameof(PositiveNames))]
+    public void PositiveVectorSealsToItsToken(string name)
     {
         var vector = Vectors.Positive(name);
-        var mode = Vectors.ModeOf(vector.Mode);
-        var nonce = new RecordingNonceSource(vector.Nonce is null ? [] : Platform.Hex(vector.Nonce));
-        var keys = Fixtures.VectorKeyring(vector.ActiveKeyId);
-        TimeSpan? expiresIn = vector.ExpiresIn is long lifetime ? TimeSpan.FromSeconds(lifetime) : null;
-        IReadOnlyCollection<int>? pad = vector.Pad is null ? null : [.. vector.Pad];
-        var token = vector.Codec switch
+        var options = new SealOptions
         {
-            TestData.SpecSection11.IdSet => await Variants.EncodeToken<IReadOnlyList<long>, StaticKeyring>(
-                variant, vector.IdSetInput(), Codecs.IdSet, mode, keys, vector.Purpose, expiresIn, pad, nonce.Fill, vector.Now,
-                TestContext.Current.CancellationToken),
-            TestData.SpecSection11.Bytes => await Variants.EncodeToken(
-                variant, vector.BytesInput(), Codecs.Bytes, mode, keys, vector.Purpose, expiresIn, pad, nonce.Fill, vector.Now,
-                TestContext.Current.CancellationToken),
-            _ => throw new InvalidOperationException(vector.Codec),
+            Purpose = vector.Purpose,
+            ExpiresIn = vector.ExpiresAt is null ? null : TimeSpan.FromSeconds(1),
         };
-        int[] nonceLengths = mode == Mode.Seal ? [TestData.SpecSection5.NonceLength] : [];
-        Assert.Equal(vector.Token, token);
-        Assert.Equal(nonceLengths, nonce.Lengths);
+        var now = vector.ExpiresAt - 1 ?? Samples.Now;
+        Assert.Equal(
+            vector.Token,
+            Token.Seal(Samples.MainKeyOf(vector.Passphrase), vector.Value, options, Convert.FromHexString(vector.Random), now));
     }
 
     [Theory]
-    [MemberData(nameof(PositiveVectors))]
-    public async Task PositiveVectorDecodesToItsInputKeyIdAndExpiry(ApiVariant variant, string name)
+    [MemberData(nameof(PositiveNames))]
+    public void PositiveVectorOpensThroughTheSecondOfItsExpiry(string name)
     {
         var vector = Vectors.Positive(name);
-        var mode = Vectors.ModeOf(vector.Mode);
-        var keys = Fixtures.VectorKeyring(vector.ActiveKeyId);
-        switch (vector.Codec)
-        {
-            case TestData.SpecSection11.IdSet:
-                var ids = await Variants.DecodeToken(
-                    variant, vector.Token, new Dictionary<string, IDecoder<IReadOnlyList<long>>> { [vector.Codec] = Codecs.IdSet },
-                    mode, keys, vector.Purpose, TimeSpan.Zero, vector.Now, TestContext.Current.CancellationToken);
-                Assert.Equal(vector.IdSetInput(), ids.Value);
-                AssertDecoded(vector, ids.Codec, ids.KeyId, ids.ExpiresAt);
-                break;
-            case TestData.SpecSection11.Bytes:
-                var bytes = await Variants.DecodeToken(
-                    variant, vector.Token, new Dictionary<string, IDecoder<byte[]>> { [vector.Codec] = Codecs.Bytes },
-                    mode, keys, vector.Purpose, TimeSpan.Zero, vector.Now, TestContext.Current.CancellationToken);
-                Assert.Equal(vector.BytesInput(), bytes.Value);
-                AssertDecoded(vector, bytes.Codec, bytes.KeyId, bytes.ExpiresAt);
-                break;
-            default:
-                Assert.Fail(vector.Codec);
-                break;
-        }
+        var opened = Token.Open(
+            Samples.MainKeyOf(vector.Passphrase),
+            vector.Token,
+            new OpenOptions { Purpose = vector.Purpose },
+            vector.ExpiresAt ?? Samples.Now);
+        Samples.AssertSame(vector.Value, opened.Value);
+        Assert.Equal(vector.ExpiresAt, opened.ExpiresAt?.ToUnixTimeSeconds());
+        Assert.Equal(TimeSpan.Zero, opened.ExpiresAt?.Offset ?? TimeSpan.Zero);
     }
 
     [Theory]
-    [MemberData(nameof(NegativeVectors))]
-    public async Task NegativeVectorThrowsItsMappedExceptionWithAnInnerExceptionOnlyFromAFailedCodec(ApiVariant variant, string name)
+    [MemberData(nameof(PositiveNames))]
+    public void PositiveVectorOpensWithItsPassphraseThroughThePublicClassUnlessItHasExpired(string name)
     {
-        var vector = Vectors.Negative(name);
-        var failures = new List<Exception>();
-        var codecs = vector.Codecs.ToDictionary(
-            codec => codec,
-            codec => (IDecoder<object>)new FailureRecordingDecoder(Fixtures.VectorDecoder(codec), failures));
-        var exception = await Assert.ThrowsAnyAsync<LacreException>(async () => await Variants.DecodeToken(
-            variant, vector.Token, codecs, Vectors.ModeOf(vector.Mode), Fixtures.VectorKeyring(Vectors.LowestKeyId()),
-            vector.Purpose, vector.Tolerance(), vector.Now, TestContext.Current.CancellationToken));
-        Assert.Equal(Vectors.ErrorType(vector.Error), exception.GetType());
-        if (failures.Count == 0)
+        var vector = Vectors.Positive(name);
+        var lacre = new Lacre(vector.Passphrase);
+        var options = new OpenOptions { Purpose = vector.Purpose };
+        if (vector.ExpiresAt < DateTimeOffset.UtcNow.ToUnixTimeSeconds())
         {
-            Assert.Null(exception.InnerException);
+            var failure = Assert.Throws<ExpiredException>(() => lacre.Open(vector.Token, options));
+            Assert.Equal(vector.ExpiresAt, failure.ExpiresAt.ToUnixTimeSeconds());
             return;
         }
-        Assert.IsType<TamperedException>(exception);
-        Assert.Same(Assert.Single(failures), exception.InnerException);
+        var opened = lacre.Open(vector.Token, options);
+        Samples.AssertSame(vector.Value, opened.Value);
+        Assert.Equal(vector.ExpiresAt, opened.ExpiresAt?.ToUnixTimeSeconds());
     }
 
-    private static void AssertDecoded(PositiveVector vector, string codec, byte keyId, DateTimeOffset? expiresAt)
+    [Theory]
+    [MemberData(nameof(PositiveNames))]
+    public void PositiveVectorOpensToAValueThatSealsToTheSameToken(string name)
     {
-        Assert.Equal(vector.Codec, codec);
-        Assert.Equal(vector.ActiveKeyId, keyId);
-        Assert.Equal(vector.ExpectedExpiresAt(), expiresAt);
-        Assert.Equal(TimeSpan.Zero, expiresAt?.Offset ?? TimeSpan.Zero);
+        var vector = Vectors.Positive(name);
+        var mainKey = Samples.MainKeyOf(vector.Passphrase);
+        var opened = Token.Open(mainKey, vector.Token, new OpenOptions { Purpose = vector.Purpose }, vector.ExpiresAt ?? Samples.Now);
+        Assert.Equal(vector.Content, Convert.ToHexStringLower(ContentWriter.Write(vector.ExpiresAt, opened.Value)));
+    }
+
+    [Theory]
+    [MemberData(nameof(NegativeNames))]
+    public void NegativeVectorFailsWithItsKindAndNoCause(string name)
+    {
+        var vector = Vectors.Negative(name);
+        var failure = Assert.ThrowsAny<LacreException>(() => Token.Open(
+            Samples.MainKeyOf(vector.Passphrase),
+            vector.Token,
+            new OpenOptions { Purpose = vector.Purpose },
+            vector.Now ?? Samples.Now));
+        Assert.Equal(vector.ErrorType(), failure.GetType());
+        Assert.Null(failure.InnerException);
+        Assert.Empty(failure.Data);
     }
 }

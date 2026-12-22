@@ -1,7 +1,7 @@
-namespace Lacre;
+namespace Gn0m0Dei;
 
 /// <summary>
-/// Reports a token produced by an unsupported format version.
+/// Reports a token of another version of the format.
 /// </summary>
 public sealed class VersionException : LacreException
 {
@@ -9,7 +9,7 @@ public sealed class VersionException : LacreException
     /// Creates the exception with its fixed message.
     /// </summary>
     public VersionException()
-        : base(Messages.Version, null)
+        : base(Messages.Version)
     {
     }
 }

@@ -2,13 +2,14 @@
   <PropertyGroup>
     <AnalysisLevel>10.0-all</AnalysisLevel>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>Gn0m0Dei</RootNamespace>
     <PackageId>Lacre</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Gn0m0-dei</Authors>
-    <Description>.NET port of the lacre v1 token format: signed or sealed, compact, URL-safe tokens.</Description>
+    <Description>Encrypts any value into a URL-safe token with one passphrase, and opens it in seven languages.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>token;signed;encrypted;url-safe;tamper-proof</PackageTags>
+    <PackageTags>token;encrypted;url-safe;tamper-proof;passphrase</PackageTags>
     <PackageProjectUrl>https://gn0m0-dei.github.io/lacre/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Gn0m0-dei/lacre</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

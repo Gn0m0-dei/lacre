@@ -1,14 +1,14 @@
 using System;
 
-namespace Lacre;
+namespace Gn0m0Dei;
 
 /// <summary>
-/// The base of every lacre token error. Catch it to answer every invalid, expired or unusable token the same way.
+/// The base of every token error. Catch it to answer every token that does not open the same way.
 /// </summary>
 public abstract class LacreException : Exception
 {
-    private protected LacreException(string message, Exception? innerException)
-        : base(message, innerException)
+    private protected LacreException(string message)
+        : base(message)
     {
     }
 }

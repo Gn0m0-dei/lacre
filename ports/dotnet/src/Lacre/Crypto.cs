@@ -1,57 +1,46 @@
 using System;
 using System.Security.Cryptography;
-using System.Text;
 
-namespace Lacre;
+namespace Gn0m0Dei;
 
 internal static class Crypto
 {
-    internal static byte[] SubkeyInfo(WireMode wireMode, ReadOnlySpan<byte> purpose) =>
-        [.. Encoding.UTF8.GetBytes(Rules.Crypto.InfoPrefix), Rules.Crypto.InfoSeparator, (byte)wireMode, .. purpose];
+    internal static byte[] DeriveMainKey(ReadOnlySpan<byte> password) => Rfc2898DeriveBytes.Pbkdf2(
+        password, Rules.Crypto.Label, Rules.Crypto.Iterations, HashAlgorithmName.SHA256, Rules.Crypto.MainKeyLength);
 
-    internal static byte[] HkdfSha256(ReadOnlySpan<byte> keyMaterial, ReadOnlySpan<byte> info)
+    internal static byte[] DeriveKeyAndNonce(ReadOnlySpan<byte> mainKey, ReadOnlySpan<byte> random, ReadOnlySpan<byte> purpose)
     {
-        var output = new byte[Rules.Crypto.SubkeyLength];
-        HKDF.DeriveKey(HashAlgorithmName.SHA256, keyMaterial, output, ReadOnlySpan<byte>.Empty, info);
-        return output;
+        byte[] info = [.. Rules.Crypto.Label, Rules.Crypto.LabelEnd, .. purpose];
+        var keyAndNonce = new byte[Rules.Crypto.KeyLength + Rules.Crypto.NonceLength];
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, mainKey, keyAndNonce, random, info);
+        return keyAndNonce;
     }
 
-    internal static byte[] DeriveSubkey(ReadOnlySpan<byte> masterKey, WireMode wireMode, ReadOnlySpan<byte> purpose) =>
-        HkdfSha256(masterKey, SubkeyInfo(wireMode, purpose));
-
-    internal static byte[] SignTag(ReadOnlySpan<byte> subkey, ReadOnlySpan<byte> signed)
+    internal static byte[] Encrypt(ReadOnlySpan<byte> keyAndNonce, ReadOnlySpan<byte> content, ReadOnlySpan<byte> version)
     {
-        Span<byte> mac = stackalloc byte[HMACSHA256.HashSizeInBytes];
-        HMACSHA256.HashData(subkey, signed, mac);
-        return mac[..Rules.Crypto.TagLength].ToArray();
+        using var cipher = CipherOf(keyAndNonce);
+        var sealedContent = new byte[content.Length + Rules.Crypto.TagLength];
+        cipher.Encrypt(NonceOf(keyAndNonce), content, sealedContent.AsSpan(0, content.Length), sealedContent.AsSpan(content.Length), version);
+        return sealedContent;
     }
 
-    internal static bool TagMatches(ReadOnlySpan<byte> subkey, ReadOnlySpan<byte> signed, ReadOnlySpan<byte> tag) =>
-        CryptographicOperations.FixedTimeEquals(SignTag(subkey, signed), tag);
-
-    internal static byte[] Seal(
-        ReadOnlySpan<byte> subkey, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext, ReadOnlySpan<byte> header)
+    internal static byte[] Decrypt(ReadOnlySpan<byte> keyAndNonce, ReadOnlySpan<byte> sealedContent, ReadOnlySpan<byte> version)
     {
-        using var aesGcm = new AesGcm(subkey, Rules.Crypto.TagLength);
-        var sealedBody = new byte[plaintext.Length + Rules.Crypto.TagLength];
-        aesGcm.Encrypt(nonce, plaintext, sealedBody.AsSpan(0, plaintext.Length), sealedBody.AsSpan(plaintext.Length), header);
-        return sealedBody;
-    }
-
-    internal static byte[] OpenSealed(
-        ReadOnlySpan<byte> subkey, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> sealedBody, ReadOnlySpan<byte> header)
-    {
-        using var aesGcm = new AesGcm(subkey, Rules.Crypto.TagLength);
-        var ciphertextLength = sealedBody.Length - Rules.Crypto.TagLength;
-        var plaintext = new byte[ciphertextLength];
+        using var cipher = CipherOf(keyAndNonce);
+        var content = new byte[sealedContent.Length - Rules.Crypto.TagLength];
         try
         {
-            aesGcm.Decrypt(nonce, sealedBody[..ciphertextLength], sealedBody[ciphertextLength..], plaintext, header);
+            cipher.Decrypt(NonceOf(keyAndNonce), sealedContent[..content.Length], sealedContent[content.Length..], content, version);
         }
         catch (AuthenticationTagMismatchException)
         {
-            throw new TamperedException();
+            throw new InvalidTokenException();
         }
-        return plaintext;
+        return content;
     }
+
+    private static AesGcm CipherOf(ReadOnlySpan<byte> keyAndNonce) =>
+        new(keyAndNonce[..Rules.Crypto.KeyLength], Rules.Crypto.TagLength);
+
+    private static ReadOnlySpan<byte> NonceOf(ReadOnlySpan<byte> keyAndNonce) => keyAndNonce[Rules.Crypto.KeyLength..];
 }

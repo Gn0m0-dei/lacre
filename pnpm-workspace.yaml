@@ -3,3 +3,5 @@ packages:
   - bench
   - lint
   - site
+overrides:
+  css-what: 8.1.0

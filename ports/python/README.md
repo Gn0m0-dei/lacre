@@ -1,59 +1,61 @@
 # lacre for Python
 
-The Python port of lacre: tamper-proof, compact links with no database. It issues and opens the same tokens as the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/), byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json), the test vectors of [SPEC.md](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md).
-
-Status: published at 0.x; v1 is frozen.
+lacre encrypts any value with one passphrase into a token, a short text that is safe in a URL, and opens it again. It needs no database. Tokens made with the [TypeScript package](https://gn0m0-dei.github.io/lacre/languages/typescript/) and the other ports open here, and the other way round: all of them pass the same [test vectors](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v2.json).
 
 ## Requirements
 
 - Python 3.11 or later.
-- One dependency, [`cryptography`](https://cryptography.io) 50.0.0 or later, for HKDF-SHA256 and AES-256-GCM. HMAC-SHA256 and the constant-time tag comparison come from the standard library.
+- [`cryptography`](https://cryptography.io) 50.0.0 or later, which is its only dependency.
 
 ## Install
-
-Install the package from PyPI:
 
 ```sh
 pip install lacre
 ```
 
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
+The port is at 0.x. Its tokens follow the v2 format and pass the same test vectors as the other languages, but its API may change in a minor release before 1.0. Tokens of version 1 do not open.
 
 ## Quick start
 
-At startup, load a 32-byte master key from the `LACRE_MASTER_KEY` environment variable, seal a set of favorite ids into a token, and open it when it comes back:
+Generate a passphrase once:
+
+<!-- example: generate-passphrase -->
+
+```python
+import secrets
+
+print(secrets.token_urlsafe(32))
+```
+
+Keep what it prints with the other secrets of your application, here in the environment variable `LACRE_PASSPHRASE`. Then seal a value, put the token in a link, and open it when the link comes back:
 
 <!-- example: quick-start -->
 
 ```python
-import base64
 import os
 
-from lacre import ID_SET, Mode, decode, encode, keyring
+from lacre import Lacre
 
-encoded_key = os.environ["LACRE_MASTER_KEY"]
-master_key = base64.urlsafe_b64decode(encoded_key + "=" * (-len(encoded_key) % 4))
-keys = keyring(active=1, keys={1: master_key})
+lacre = Lacre(os.environ["LACRE_PASSPHRASE"])
 
-token = encode(
-    [5, 12, 87],
-    codec=ID_SET,
-    mode=Mode.SEAL,
-    keys=keys,
-    purpose="favorites",
+token = lacre.seal(
+    {
+        "status": ["active", "pending"],
+        "minPrice": 20,
+        "search": "lamp",
+        "page": 3,
+    }
 )
 
-result = decode(
-    token,
-    codecs={"favorites": ID_SET},
-    mode=Mode.SEAL,
-    keys=keys,
-    purpose="favorites",
-)
+value = lacre.open(token).value
 ```
 
-The result holds the ids, `[5, 12, 87]`. A valid token only proves that your application issued it: before using the ids, still check that they exist and that the current user may see them. The [quick start](https://gn0m0-dei.github.io/lacre/getting-started/quick-start/) shows how to generate the key.
+Make one `Lacre` when your application starts, and use it for every token: making it is slow on purpose.
+
+A token that opens proves that your application made it, and not who is using it: still check that this user may see what it names.
 
 ## Documentation
 
-The [Python page](https://gn0m0-dei.github.io/lacre/languages/python/) covers where its API differs from TypeScript, the async calls, key stores, how it keeps keys and tokens out of tracebacks, and how to run its tests. The [documentation site](https://gn0m0-dei.github.io/lacre/) holds the guides, the threat model and the specification, and every guide applies to this port.
+- [The Python page](https://gn0m0-dei.github.io/lacre/languages/python/): the values that it takes and gives back, its errors and its notes.
+- [The documentation site](https://gn0m0-dei.github.io/lacre/): [expiry](https://gn0m0-dei.github.io/lacre/guides/expiry/), [purposes](https://gn0m0-dei.github.io/lacre/guides/purposes/), [errors](https://gn0m0-dei.github.io/lacre/guides/errors/), [what lacre cannot do](https://gn0m0-dei.github.io/lacre/concepts/limits/) and the [threat model](https://gn0m0-dei.github.io/lacre/concepts/threat-model/).
+- [The specification](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) of the token.

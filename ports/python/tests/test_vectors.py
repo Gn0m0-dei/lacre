@@ -1,124 +1,121 @@
-from collections.abc import Mapping
-from typing import Never, TypeVar
+import time
+from datetime import UTC, datetime
+from functools import cache
+from typing import Final
 
 import pytest
-from vector_cases import (
-    ERROR_CLASSES,
-    assert_vector_error,
-    expected_expiry,
-    recorded_codecs,
-    vector_keyring,
-    vector_nonce_source,
-)
+from shared_cases import MAX_EXPIRY, ciphers
 from vector_types import NegativeVector, PositiveVector, VectorFile
 
-from lacre import BYTES, ID_SET, Codec, Decoded, Mode
-from lacre._envelope import decode_token, encode_token
+from lacre import (
+    ExpiredError,
+    InvalidTokenError,
+    Lacre,
+    LacreError,
+    Opened,
+    VersionError,
+)
+from lacre._token import open_with, seal_with
+from lacre._value_reader import decode_content
+from lacre._value_writer import encode_value
 
-Value = TypeVar("Value")
+VECTOR_FILE_VERSION: Final = 2
+POSITIVE_VECTORS: Final = 28
+NEGATIVE_VECTORS: Final = 81
+PASSPHRASES: Final = 4
+NANOSECONDS_PER_SECOND: Final = 1_000_000_000
+ANY_CLOCKS: Final = (0, MAX_EXPIRY + 1)
 
-VECTOR_FILE_VERSION = 1
-V1_POSITIVE_VECTOR_MINIMUM = 14
-V1_NEGATIVE_VECTOR_MINIMUM = 37
+ERROR_CLASSES: Final[dict[str, type[LacreError]]] = {
+    "InvalidTokenError": InvalidTokenError,
+    "ExpiredError": ExpiredError,
+    "VersionError": VersionError,
+}
 
-
-def _encode_with(
-    value: Value,
-    codec: Codec[Value, object],
-    vector: PositiveVector,
-    keys: Mapping[int, bytes],
-) -> str:
-    return encode_token(
-        value,
-        codec=codec,
-        mode=Mode(vector["mode"]),
-        keys=vector_keyring(keys, vector["activeKeyId"]),
-        purpose=vector["purpose"],
-        expires_in=vector.get("expiresIn"),
-        pad=vector.get("pad"),
-        nonce_source=vector_nonce_source(vector),
-        now=vector["now"],
-    )
-
-
-def _decode_with(
-    codecs: Mapping[str, Codec[Never, Value]],
-    vector: PositiveVector,
-    keys: Mapping[int, bytes],
-) -> Decoded[Value]:
-    return decode_token(
-        vector["token"],
-        codecs=codecs,
-        mode=Mode(vector["mode"]),
-        keys=vector_keyring(keys, min(keys)),
-        purpose=vector["purpose"],
-        clock_tolerance=0,
-        now=vector["now"],
-    )
+MESSAGES: Final = {
+    "InvalidTokenError": "lacre: invalid token",
+    "ExpiredError": "lacre: token expired",
+    "VersionError": "lacre: unsupported token version",
+}
 
 
-def test_vector_file_is_version_1(vector_file: VectorFile) -> None:
+@cache
+def _public_lacre(passphrase: str) -> Lacre:
+    return Lacre(passphrase)
+
+
+def _expected(vector: PositiveVector) -> Opened:
+    expiry = vector.get("expiresAt")
+    expires_at = None if expiry is None else datetime.fromtimestamp(expiry, tz=UTC)
+    return Opened(value=vector["value"], expires_at=expires_at)
+
+
+def test_vector_file_is_complete(vector_file: VectorFile) -> None:
+    vectors = [*vector_file["positive"], *vector_file["negative"]]
     assert vector_file["version"] == VECTOR_FILE_VERSION
+    assert len(vector_file["positive"]) == POSITIVE_VECTORS
+    assert len(vector_file["negative"]) == NEGATIVE_VECTORS
+    assert len({vector["passphrase"] for vector in vectors}) == PASSPHRASES
 
 
-def test_vector_file_holds_at_least_the_v1_vectors(vector_file: VectorFile) -> None:
-    assert len(vector_file["positive"]) >= V1_POSITIVE_VECTOR_MINIMUM
-    assert len(vector_file["negative"]) >= V1_NEGATIVE_VECTOR_MINIMUM
-
-
-def test_vector_names_are_unique(vector_file: VectorFile) -> None:
-    names = [
-        vector["name"]
-        for vector in [*vector_file["positive"], *vector_file["negative"]]
-    ]
-    assert len(names) == len(set(names))
-
-
-def test_positive_vector_encodes_to_its_token(
-    positive_vector: PositiveVector, vector_keys: dict[int, bytes]
-) -> None:
-    value = positive_vector["input"]
-    if isinstance(value, str):
-        token = _encode_with(bytes.fromhex(value), BYTES, positive_vector, vector_keys)
-    else:
-        token = _encode_with(value, ID_SET, positive_vector, vector_keys)
+def test_positive_vector_seals_to_its_token(positive_vector: PositiveVector) -> None:
+    expiry = positive_vector.get("expiresAt")
+    token = seal_with(
+        positive_vector["value"],
+        cipher_for=ciphers(positive_vector["passphrase"]),
+        expires_in=None if expiry is None else 1,
+        purpose=positive_vector.get("purpose"),
+        random=bytes.fromhex(positive_vector["random"]),
+        now=0 if expiry is None else expiry - 1,
+    )
     assert token == positive_vector["token"]
 
 
-def test_positive_vector_decodes_to_its_input_key_id_and_expiry(
-    positive_vector: PositiveVector, vector_keys: dict[int, bytes]
-) -> None:
-    value = positive_vector["input"]
-    name = positive_vector["codec"]
-    key_id = positive_vector["activeKeyId"]
-    expires_at = expected_expiry(positive_vector)
-    if isinstance(value, str):
-        decoded_bytes = _decode_with({name: BYTES}, positive_vector, vector_keys)
-        assert decoded_bytes == Decoded(
-            codec=name,
-            value=bytes.fromhex(value),
-            key_id=key_id,
-            expires_at=expires_at,
-        )
-    else:
-        decoded_ids = _decode_with({name: ID_SET}, positive_vector, vector_keys)
-        assert decoded_ids == Decoded(
-            codec=name, value=value, key_id=key_id, expires_at=expires_at
-        )
+def test_positive_vector_has_its_content(positive_vector: PositiveVector) -> None:
+    expiry = positive_vector.get("expiresAt")
+    content = bytes.fromhex(positive_vector["content"])
+    assert encode_value(expiry) + encode_value(positive_vector["value"]) == content
+    decoded = decode_content(content)
+    assert decoded is not None
+    assert (decoded.expiry, decoded.value) == (expiry, positive_vector["value"])
 
 
-def test_negative_vector_fails_with_its_error_kind(
-    negative_vector: NegativeVector, vector_keys: dict[int, bytes]
+def test_positive_vector_opens_until_the_second_of_its_expiry(
+    positive_vector: PositiveVector,
 ) -> None:
-    recorded = recorded_codecs(negative_vector)
-    with pytest.raises(ERROR_CLASSES[negative_vector["error"]]) as raised:
-        decode_token(
-            negative_vector["token"],
-            codecs=recorded.codecs,
-            mode=Mode(negative_vector["mode"]),
-            keys=vector_keyring(vector_keys, min(vector_keys)),
-            purpose=negative_vector["purpose"],
-            clock_tolerance=negative_vector.get("clockTolerance", 0),
-            now=negative_vector["now"],
+    last_second = positive_vector.get("expiresAt", MAX_EXPIRY)
+    for now in (0, last_second):
+        opened = open_with(
+            positive_vector["token"],
+            cipher_for=ciphers(positive_vector["passphrase"]),
+            purpose=positive_vector.get("purpose"),
+            now=now,
         )
-    assert_vector_error(raised.value, negative_vector, recorded)
+        assert opened == _expected(positive_vector)
+
+
+def test_positive_vector_opens_through_the_public_class(
+    positive_vector: PositiveVector, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = positive_vector.get("expiresAt", 0)
+    monkeypatch.setattr(time, "time_ns", lambda: now * NANOSECONDS_PER_SECOND)
+    opened = _public_lacre(positive_vector["passphrase"]).open(
+        positive_vector["token"], purpose=positive_vector.get("purpose")
+    )
+    assert opened == _expected(positive_vector)
+
+
+def test_negative_vector_fails_with_its_error(negative_vector: NegativeVector) -> None:
+    clock = negative_vector.get("now")
+    for now in ANY_CLOCKS if clock is None else (clock,):
+        with pytest.raises(LacreError) as raised:
+            open_with(
+                negative_vector["token"],
+                cipher_for=ciphers(negative_vector["passphrase"]),
+                purpose=negative_vector.get("purpose"),
+                now=now,
+            )
+        assert type(raised.value) is ERROR_CLASSES[negative_vector["error"]]
+        assert str(raised.value) == MESSAGES[negative_vector["error"]]
+        assert raised.value.__cause__ is None
+        assert raised.value.__context__ is None

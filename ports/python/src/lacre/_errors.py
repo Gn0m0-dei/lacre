@@ -1,53 +1,51 @@
+from datetime import datetime
 from typing import ClassVar, Self
 
 from lacre._config import LACRE
 
 
 class LacreError(Exception):
-    """Base of the six lacre token errors, each raised with its fixed message."""
+    """Base of the three lacre token errors, each raised with its fixed message."""
 
     message: ClassVar[str]
 
     def __init__(self) -> None:
         if not hasattr(self, "message"):
-            raise TypeError(LACRE.programming_error_messages.subclass_required)
+            raise TypeError(LACRE.argument_messages.subclass_required)
         super().__init__(self.message)
 
-    def __reduce__(self) -> tuple[type[Self], tuple[()], dict[str, object]]:
+    def __reduce__(self) -> tuple[type[Self], tuple[object, ...], dict[str, object]]:
         return (type(self), (), self.__dict__)
 
 
-class TamperedError(LacreError):
-    """The token is not a canonical, authentic lacre token."""
+class InvalidTokenError(LacreError):
+    """The token does not open.
 
-    message: ClassVar[str] = LACRE.error_messages.tampered
+    A wrong passphrase, a wrong purpose, an altered token and text that is not a
+    token all give this same error, with nothing that tells them apart.
+    """
+
+    message: ClassVar[str] = LACRE.error_messages.unopened
 
 
 class ExpiredError(LacreError):
-    """The token's expiry, plus the clock tolerance, has passed."""
+    """The token is genuine and its time has passed.
+
+    ``expires_at`` is its expiry, as an aware UTC ``datetime``.
+    """
 
     message: ClassVar[str] = LACRE.error_messages.expired
+    expires_at: datetime
 
+    def __init__(self, expires_at: datetime) -> None:
+        super().__init__()
+        self.expires_at = expires_at
 
-class UnknownKeyError(LacreError):
-    """The keyring has no master key for the token's key id."""
-
-    message: ClassVar[str] = LACRE.error_messages.unknown_key
-
-
-class UnknownCodecError(LacreError):
-    """The token's codec id is not among the allowed codecs."""
-
-    message: ClassVar[str] = LACRE.error_messages.unknown_codec
+    def __reduce__(self) -> tuple[type[Self], tuple[object, ...], dict[str, object]]:
+        return (type(self), (self.expires_at,), self.__dict__)
 
 
 class VersionError(LacreError):
-    """The token was produced by an unsupported format version."""
+    """The token was made in another version of the format."""
 
     message: ClassVar[str] = LACRE.error_messages.version
-
-
-class PaddingOverflowError(LacreError):
-    """The payload and its marker do not fit the largest padding bucket."""
-
-    message: ClassVar[str] = LACRE.error_messages.padding_overflow

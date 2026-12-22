@@ -3,7 +3,7 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from typing import Final
 
 from lacre._config import LACRE
-from lacre._errors import TamperedError
+from lacre._errors import InvalidTokenError
 
 _RULES: Final = LACRE.base64url
 
@@ -14,10 +14,10 @@ def encode(data: bytes) -> str:
 
 def decode(text: str) -> bytes:
     if not _has_canonical_shape(text):
-        raise TamperedError() from None
+        raise InvalidTokenError() from None
     data = urlsafe_b64decode(text + _RULES.padding_character * _missing_padding(text))
     if encode(data) != text:
-        raise TamperedError() from None
+        raise InvalidTokenError() from None
     return data
 
 

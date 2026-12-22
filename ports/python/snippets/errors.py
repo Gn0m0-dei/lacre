@@ -1,27 +1,18 @@
 # region errors
-from lacre import ID_SET, LacreError, Mode, decode
+from lacre import ExpiredError, LacreError
 
 # endregion
 # isort: split
-from collections.abc import Callable
-
-from lacre import Keyring
+from lacre import Lacre, LacreValue
 
 
-def errors(keys: Keyring) -> Callable[[str], list[int] | None]:
+def errors(lacre: Lacre, token: str) -> tuple[int, LacreValue]:
     # region errors
-    def open_favorites(token: str) -> list[int] | None:
-        try:
-            result = decode(
-                token,
-                codecs={"favorites": ID_SET},
-                mode=Mode.SEAL,
-                keys=keys,
-                purpose="favorites",
-            )
-        except LacreError:
-            return None
-        return result.value
-
+    try:
+        status, body = 200, lacre.open(token).value
+    except ExpiredError:
+        status, body = 410, "This link has expired"
+    except LacreError:
+        status, body = 404, "Not found"
     # endregion
-    return open_favorites
+    return status, body

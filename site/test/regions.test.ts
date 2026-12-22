@@ -10,26 +10,31 @@ describe('regionsOf', () => {
     const source = lines(
       'fn main() {',
       '    // #region quick-start',
-      '    let keys = load();',
-      '    let token = encode(&keys);',
+      '    let lacre = Lacre::new(&passphrase);',
+      '    let token = lacre.seal(&value);',
       '    // #endregion',
       '}',
     )
 
     expect(regionsOf(source, RUST_FILE)).toEqual(
-      new Map([['quick-start', lines('let keys = load();', 'let token = encode(&keys);')]]),
+      new Map([
+        [
+          'quick-start',
+          lines('let lacre = Lacre::new(&passphrase);', 'let token = lacre.seal(&value);'),
+        ],
+      ]),
     )
   })
 
   it('joins the segments of one id in file order with one blank line', () => {
     const source = lines(
       '// #region quick-start',
-      "import { encode } from '@gn0m0-dei/lacre'",
+      "import { createLacre } from '@gn0m0-dei/lacre'",
       '// #endregion',
       '',
       'export const run = async () => {',
       '  // #region quick-start',
-      '  const token = await encode([5, 12, 87], options)',
+      '  const token = await lacre.seal(filters)',
       '  // #endregion',
       '  return token',
       '}',
@@ -37,16 +42,16 @@ describe('regionsOf', () => {
 
     expect(regionsOf(source, 'quick-start.ts').get('quick-start')).toBe(
       lines(
-        "import { encode } from '@gn0m0-dei/lacre'",
+        "import { createLacre } from '@gn0m0-dei/lacre'",
         '',
-        'const token = await encode([5, 12, 87], options)',
+        'const token = await lacre.seal(filters)',
       ),
     )
   })
 
   it('keeps the indentation inside a region and removes only what every line shares', () => {
     const source = lines(
-      'func ExampleEncode() {',
+      'func ExampleSeal() {',
       '\t// #region quick-start',
       '\tif err != nil {',
       '\t\tpanic(err)',
@@ -64,13 +69,11 @@ describe('regionsOf', () => {
     const source = lines(
       'def quick_start() -> None:',
       '    # region quick-start',
-      '    keys = keyring(active=1, keys={1: master_key})',
+      '    lacre = Lacre(passphrase)',
       '    # endregion',
     )
 
-    expect(regionsOf(source, 'quick_start.py').get('quick-start')).toBe(
-      'keys = keyring(active=1, keys={1: master_key})',
-    )
+    expect(regionsOf(source, 'quick_start.py').get('quick-start')).toBe('lacre = Lacre(passphrase)')
   })
 
   it('drops the blank lines at the edges of a segment', () => {

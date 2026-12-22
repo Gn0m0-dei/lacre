@@ -1,94 +1,55 @@
 ---
 title: .NET
-description: The .NET port of lacre, where its API differs from TypeScript, async calls and key stores.
+description: Use lacre in .NET.
 ---
 
 import LanguageExample from '#components/LanguageExample.astro'
 import LanguageInstall from '#components/LanguageInstall.astro'
 import { Language } from '#config/languages.model.ts'
 
-The .NET port issues and opens the same tokens as the TypeScript package, byte for byte, and its tests run every vector in [`spec/vectors/v1.json`](https://github.com/Gn0m0-dei/lacre/blob/main/spec/vectors/v1.json). It lives in [`ports/dotnet`](https://github.com/Gn0m0-dei/lacre/tree/main/ports/dotnet) and is published at 0.x. Its API keeps the names of the TypeScript package in .NET's style, and every guide applies to it.
-
-## Requirements
-
-- .NET 10 or later. The library targets `net10.0`, so the project that references it needs the .NET 10 SDK or a later one.
-- No package outside the base class library, which provides HKDF-SHA256, HMAC-SHA256, AES-256-GCM, the constant-time tag comparison and the nonces.
+The `Lacre` package, with no dependencies.
 
 ## Install
 
-Add the package from NuGet:
-
 <LanguageInstall language={Language.DotNet} />
 
-Every public type is in the `Lacre` namespace, and the examples assume `using Lacre;` next to the `System` namespaces they use. `LacreToken` issues and opens tokens.
+It needs .NET 10 or later. The namespace is `Gn0m0Dei`.
 
-The port is at 0.x: its tokens follow the v1 format and pass every test vector, but its API may change in a minor release before 1.0.
+## Quick start
 
-## API differences from TypeScript
+Put a [generated passphrase](/lacre/guides/passphrases/) in `LACRE_PASSPHRASE`. Make one object when your application starts: making it is slow on purpose.
 
-### Names and types
+<LanguageExample id="quick-start" language={Language.DotNet} />
 
-- `LacreToken.Encode` and `LacreToken.Decode` take the mode, the keys and the purpose as arguments, and `expiresIn`, `clockTolerance` and `pad` as named optional ones. The built-in codecs are `Codecs.IdSet` and `Codecs.Bytes`, and the modes `Mode.Seal` and `Mode.Sign`.
-- `Decode` takes the allowed codecs as a dictionary of `IDecoder<TValue>` and returns a `Decoded<TValue>` with `Value`, `Codec`, `KeyId` and `ExpiresAt`. `ExpiresAt` is a `DateTimeOffset` at a whole second in UTC, or `null` for a token that never expires, and `Decode` accepts the token through the whole of that second.
-- `expiresIn` is a `TimeSpan` of whole seconds, at least one. Without it, or with `null`, the token never expires. `clockTolerance` is a `TimeSpan` of whole seconds, zero by default.
-- `pad` lists bucket sizes in bytes. `null`, the default, means no padding, and an empty list throws `ArgumentException`.
-- `new StaticKeyring(active, keys)` builds a keyring from a dictionary of key ids and keys, and throws `ArgumentException` when a key is not 32 bytes, as with an unset variable, which decodes to no bytes.
+| What                  | How                                                                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| Seal                  | `lacre.Seal(value, new SealOptions { ExpiresIn = …, Purpose = "…" })`, with `ExpiresIn` a `TimeSpan` |
+| Open                  | `lacre.Open(token, new OpenOptions { Purpose = "…" })`, which gives `Value` and `ExpiresAt`          |
+| Errors of a token     | `InvalidTokenException`, `ExpiredException` and `VersionException`, all of them `LacreException`     |
+| Mistakes in your code | `ArgumentException`                                                                                  |
 
-`Decoded<TValue>` is a record, so its `ToString` prints `Value` through the value's own `ToString`: for a record, a string or a number, that is the very data a sealed token hides. Never log a decoded result, or anything that formats it.
+The guides have the examples of [expiry](/lacre/guides/expiry/), [purposes](/lacre/guides/purposes/) and [errors](/lacre/guides/errors/) in this language.
 
-### Async
+## Values
 
-`EncodeAsync` and `DecodeAsync` take the same arguments plus a `CancellationToken`, issue the same tokens and throw the same exceptions; the only difference is that they await the key from an `IAsyncKeyring`. `StaticKeyring` serves both forms:
+| You seal                                                    | You get back                  |
+| ----------------------------------------------------------- | ----------------------------- |
+| `string`, `bool`, `null`, a whole number, `double`, `float` | the same, in a `JsonElement`  |
+| `Guid`                                                      | text, which `GetGuid()` reads |
+| an array, a `List<T>` or another `IList`                    | a JSON array                  |
+| a `Dictionary<string, T>` or another `IDictionary`          | a JSON object                 |
+| `JsonElement`                                               | `JsonElement`                 |
 
-<LanguageExample id="dotnet-async" language={Language.DotNet} />
+[What a token can carry](/lacre/guides/values/) has the limits that every language shares: whole numbers go up to 2^53 - 1, and larger ones go as text.
 
-Keep in mind:
+`DateTime` and `decimal` are refused. Seal them as text.
 
-- Await each `ValueTask` that `EncodeAsync` and `DecodeAsync` return once, as above, or turn it once into a `Task` with `AsTask()`; never await it twice, and never read `.Result` from the `ValueTask` itself.
-- Every exception, an argument exception included, is thrown when the `ValueTask` is awaited, never by the call itself.
-- Use `await`. A blocking `Wait()` or `.Result` on the task wraps a failure in an `AggregateException`, and replaces the resolver's `OperationCanceledException` with a `TaskCanceledException` of the platform's own.
-- lacre never reads the cancellation token: it passes it to `ResolveAsync` unchanged, and observing it is the keyring's job. `StaticKeyring` never waits and ignores it, so an already-cancelled token does not stop a call.
-- The key is awaited with `ConfigureAwait(false)`: when the keyring completes asynchronously, the rest of the call, the codec's `Decode` included, runs off the caller's synchronization context.
+Your own types go through the JSON serializer, on the way in and on the way out:
 
-### Key stores
+<LanguageExample id="own-types" language={Language.DotNet} />
 
-To read keys from a live store, implement `IKeyring`, an `ActiveKeyId` property and a `Resolve` method, or, for a store that performs I/O, `IAsyncKeyring`, with `ResolveAsync` in place of `Resolve`, as in [Keys and rotation](/lacre/guides/keys-and-rotation/). The resolver returns the 32-byte master key, or `null` for an unknown or revoked key id, which makes `Encode` and `Decode` throw `UnknownKeyException`. Only `null` means no key: an array of any other length, the empty array included, throws `ArgumentException`.
+## Good to know
 
-When your store's client throws `KeyNotFoundException` for a key id it does not hold, catch it and return `null`. When the store cannot be reached, throw: lacre lets that exception through unchanged, the same object. Pass the cancellation token on to your store; the `OperationCanceledException` it throws reaches the caller as is. Never answer a cancelled lookup with `null`: lacre would then throw `UnknownKeyException`, a token error, for a request that was cancelled.
-
-`StaticKeyring` is a snapshot: it copies the keys when it is built, so later changes to the dictionary or to the key arrays have no effect. A `StaticKeyring` never prints or serializes its keys: `ToString`, the debugger display and `System.Text.Json` show at most the active key id, and two keyrings are equal only when they are the same object. The garbage collector may move and copy arrays, so lacre makes no promise to erase key bytes from memory.
-
-### Codecs
-
-`IDecoder<TValue>` is covariant, so a decoder of any reference type is also an `IDecoder<object>`: allow codecs with different value types together as `IDecoder<object>`, and switch on the type of the value, as [Codecs](/lacre/guides/codecs/#several-codecs-in-one-decode) does. A decoder of a value type, such as a `struct`, needs an adapter class to join them. An empty dictionary of codecs is valid: every token that gets as far as the codec check then throws `UnknownCodecException`.
-
-A class that implements `ICodec<TValue>`, an `Id`, an `Encode` method and a `Decode` method, serves both `LacreToken.Encode` and `LacreToken.Decode`; one that only opens tokens can implement `IDecoder<TValue>` alone. A codec id of `0x00` throws `ArgumentOutOfRangeException`.
-
-- An exception that the codec's `Encode` throws reaches the caller of `LacreToken.Encode` unchanged, and no token is issued. An `Encode` that returns `null` makes `LacreToken.Encode` throw `ArgumentException`.
-- The codec's `Decode` runs only after the token's tag has verified. When it throws, `LacreToken.Decode` throws a `TamperedException`, with the same message as every other, whose `InnerException` is the codec's exception, unchanged.
-
-### Errors
-
-Every failure caused by the token itself throws a subclass of `LacreException`: `TamperedException`, `ExpiredException`, `UnknownKeyException`, `UnknownCodecException`, `VersionException` and `PaddingOverflowException`, with the TypeScript messages. A `TamperedException`'s stack trace, which its `ToString()` includes, still names the method inside lacre that threw it, and so which check failed: like every exception detail, keep it in your logs and out of your responses.
-
-Everything else means a bug or an outage, not a bad token, and is never a `LacreException`. lacre checks its arguments, the mode first, before it reads the token or calls the resolver. A wrong type does not compile, and key ids and codec ids are `byte`, so they cannot leave 0 to 255. The other argument errors throw .NET's own argument exceptions, each with the name of the parameter it rejects:
-
-| Exception                     | Thrown for                                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ArgumentNullException`       | a null `purpose`, `token`, `codec`, `codecs`, decoder among the `codecs` or `keys`; a null dictionary or key in the `StaticKeyring` constructor; a null list for `Codecs.IdSet` or a null array for `Codecs.Bytes`                                                                                                                                           |
-| `ArgumentOutOfRangeException` | a `mode` other than `Mode.Sign` or `Mode.Seal`, `default(Mode)` included; an `expiresIn` that is zero, negative, not whole seconds or past 32-bit time; a `clockTolerance` that is negative or not whole seconds; a `pad` size outside 1 to 65,536; a codec id of 0, on encode or among the codecs of decode; an id outside 0 to 2^53 - 1 for `Codecs.IdSet` |
-| `ArgumentException`           | a `purpose` that is empty, longer than 255 UTF-8 bytes or not well-formed Unicode, such as a lone surrogate; an empty `pad`; two allowed codecs that share an id; a codec whose `Encode` returns `null`; a master key that is not 32 bytes, in the `StaticKeyring` constructor or from a resolver; an active key id missing from the keys of `StaticKeyring` |
-| any other exception           | thrown by your keyring's `ActiveKeyId`, `Resolve` or `ResolveAsync`, or by a codec's `Encode`, passed through unchanged, the same object                                                                                                                                                                                                                     |
-
-## Running the tests
-
-From `ports/dotnet`, with the .NET 10 SDK that `global.json` selects (10.0.100 or a later 10.0 SDK), restore the packages against the committed lock files, check the formatting, build with warnings as errors and run the tests, which read the shared vectors from `../../spec/vectors/v1.json` and run every documented example:
-
-```sh
-dotnet restore --locked-mode
-dotnet format --verify-no-changes --no-restore
-dotnet build --no-restore -warnaserror
-dotnet test --no-build
-```
-
-`dotnet restore --locked-mode` fails, instead of rewriting them, when the `packages.lock.json` files no longer match the projects. CI runs these commands on the latest .NET 10 SDK and on the latest .NET 11 SDK, after pinning `global.json` in its checkout to the SDK it installed; with .NET 11, the `net10.0` tests run on the .NET 11 runtime.
+- Any number of threads can share one `Lacre`, and there is nothing to dispose.
+- `ExpiresAt` is null when the token never expires.
+- `ExpiresIn` takes whole seconds.

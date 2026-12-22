@@ -1,0 +1,36 @@
+---
+title: What a token can carry
+description: The values that lacre accepts, and how they come back.
+---
+
+Anything that you would write as JSON: objects, lists, text, numbers, booleans and null, one inside another as you need. There is nothing to declare or to choose.
+
+| You seal               | You get back                                           |
+| ---------------------- | ------------------------------------------------------ |
+| text                   | the same text                                          |
+| a whole number         | the same number, from -(2^53 - 1) to 2^53 - 1          |
+| a number with decimals | the same 64-bit number                                 |
+| true, false or null    | the same                                               |
+| a list                 | the same list, in the same order                       |
+| an object              | the same fields, perhaps in another order              |
+| a UUID in lowercase    | the same text, and it takes half the room in the token |
+
+## What needs care
+
+- **Dates** have no type of their own. Seal them as text, such as `2026-01-31T09:00:00Z`.
+- **Larger whole numbers**, such as some database ids, go as text too.
+- **A decimal that is whole comes back as an integer:** `3.0` comes back as `3`.
+- **Files and raw bytes** do not fit. Seal the id of the file.
+- **Depth:** up to 64 lists or objects, one inside another.
+
+lacre refuses what it cannot carry with an error that says where it is, such as `filters.from`.
+
+Each language has its own types for these values: see the page of [yours](/lacre/languages/typescript/).
+
+## Check what you open
+
+The value is exactly what your server sealed, but maybe months ago, by an older version of your code. Check that it has the fields that you expect before you use it.
+
+## Keep it small
+
+The more you seal, the longer the link. Seal ids and not whole records. The page [how it works](/lacre/concepts/how-it-works/#how-long-a-token-is) has the sizes of some examples.

@@ -1,0 +1,40 @@
+---
+import type { HTMLAttributes } from 'astro/types'
+import { controlIdOf, problemIdOf } from '#playground/page.config.ts'
+import type { SectionName } from '#playground/page.model.ts'
+import type { FormPlace } from '#playground/playground.model.ts'
+
+interface Props {
+  readonly section: SectionName
+  readonly place: FormPlace
+  readonly label: string
+  readonly type?: HTMLAttributes<'input'>['type']
+  readonly rows?: number
+  readonly hintId?: string
+}
+
+const { section, place, label, type = 'text', rows, hintId } = Astro.props
+const id = controlIdOf(section, place)
+const attributes = {
+  id,
+  'data-place': place,
+  'aria-describedby': [problemIdOf(id), hintId].filter(Boolean).join(' '),
+  autocapitalize: 'none',
+  autocomplete: 'off',
+  autocorrect: 'off',
+  spellcheck: false,
+  'data-1p-ignore': '',
+  'data-bwignore': '',
+  'data-lpignore': 'true',
+  'data-form-type': 'other',
+}
+---
+
+<div class="field">
+  <div class="field-head">
+    <label for={id}>{label}</label>
+    <slot />
+  </div>
+  {rows ? <textarea {rows} translate="no" {...attributes} /> : <input {type} translate="no" {...attributes} />}
+  <p id={problemIdOf(id)} class="problem" data-problem={place} translate="no"></p>
+</div>

@@ -1,5 +1,6 @@
 {
   "extends": "astro/tsconfigs/strictest",
+  "compilerOptions": { "paths": { "#repo/*": ["../*"] } },
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": ["dist"]
 }

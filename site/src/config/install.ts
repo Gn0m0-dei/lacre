@@ -9,6 +9,11 @@ const CLONE = `git clone ${SITE.repository}`
 
 const lines = (...text: readonly string[]) => text.join(NEWLINE)
 
+export const RUST_DEV_PROFILE: InstallBlock = Object.freeze({
+  code: lines('[profile.dev.package."*"]', 'opt-level = 1'),
+  format: InstallFormat.Toml,
+})
+
 export const INSTALL: Readonly<Record<Language, readonly InstallBlock[]>> = Object.freeze({
   [Language.TypeScript]: [{ code: 'pnpm add @gn0m0-dei/lacre', format: InstallFormat.Shell }],
   [Language.Python]: [{ code: 'pip install lacre', format: InstallFormat.Shell }],
@@ -18,7 +23,7 @@ export const INSTALL: Readonly<Record<Language, readonly InstallBlock[]>> = Obje
   [Language.DotNet]: [{ code: 'dotnet add package Lacre', format: InstallFormat.Shell }],
   [Language.Rust]: [
     {
-      code: lines('[dependencies]', 'lacre = "0.1"', 'base64 = "0.23.1"'),
+      code: lines('[dependencies]', 'lacre = "0.2"'),
       format: InstallFormat.Toml,
     },
   ],
@@ -28,7 +33,7 @@ export const INSTALL: Readonly<Record<Language, readonly InstallBlock[]>> = Obje
         '<dependency>',
         '  <groupId>io.github.gn0m0-dei</groupId>',
         '  <artifactId>lacre</artifactId>',
-        '  <version>0.1.0</version>',
+        '  <version>0.2.0</version>',
         '</dependency>',
       ),
       format: InstallFormat.Xml,

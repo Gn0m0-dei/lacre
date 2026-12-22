@@ -1,20 +1,23 @@
 ---
 import Default from '@astrojs/starlight/components/SocialIcons.astro'
-import { DOCS_LINK } from '#config/header.ts'
+import { DOCS_LINK, PLAYGROUND_LINK } from '#config/header.ts'
 ---
 
 <a class="docs-link" href={DOCS_LINK.href}>{DOCS_LINK.label}</a>
+<a class="playground-link" href={PLAYGROUND_LINK.href}>{PLAYGROUND_LINK.label}</a>
 <Default><slot /></Default>
 
 <style>
-  .docs-link {
+  .docs-link,
+  .playground-link {
     color: var(--sl-color-gray-2);
     font-family: 'Space Grotesk Variable', var(--__sl-font);
     font-weight: 600;
     text-decoration: none;
   }
 
-  .docs-link:hover {
+  .docs-link:hover,
+  .playground-link:hover {
     color: var(--sl-color-white);
   }
 </style>

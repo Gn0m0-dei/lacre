@@ -1,20 +1,23 @@
 ---
 title: Purposes
-description: Bind each token to the one use it was issued for.
+description: Keep a token made for one thing from working in another.
 ---
 
-Every `encode` and `decode` takes a purpose: a short text that names what the token is for, such as `'favorites'` or `'next-page:orders'`. A token opens only with the purpose it was issued with. Decoding it with another purpose fails with `TamperedError`, as a changed byte does.
+import Example from '#components/Example.astro'
 
-The purpose is never in the token. lacre derives one subkey per master key, mode and purpose with HKDF-SHA256, with the purpose in the derivation's info, so one master key serves every purpose and both modes, and one key never serves both HMAC and AES.
+A purpose is a word that says what a token is for. A token sealed with one opens only with the same one:
 
-## One purpose per use
+<Example id="purpose" />
 
-A token opens wherever `decode` is called with its mode and purpose. If every listing of your application uses the purpose `'next-page'`, a cursor issued for one list replays on any other: give each listing its own purpose, as [Writing a codec](/lacre/guides/writing-a-codec/) does with `'next-page:orders'`.
+## When you need it
 
-Seal mode's per-key limit counts per purpose too: rotate the active key before it seals about 2^32 tokens for any one purpose, across all your instances. See [Keys and rotation](/lacre/guides/keys-and-rotation/#the-seal-limit).
+As soon as you use lacre for two things. Imagine that the link to an order and the link to delete an account both carry `{ id: 1042 }`. Without a purpose, somebody can take the token of the first and put it in the second, and it opens. With `'order'` in one and `'delete-account'` in the other, it does not.
 
-## What a purpose may be
+If you use lacre for one thing only, you can leave it out.
 
-A purpose is well-formed Unicode of 1 to 255 bytes in UTF-8: bytes, not characters. Anything else is an argument error on `encode` and on `decode`, a `RangeError` in TypeScript, not a token error.
+## Good to know
 
-lacre never normalizes a purpose: it encodes it to UTF-8 as is and compares it byte for byte, so two purposes that look the same but are written with different code points, such as the NFC and NFD forms of one word, are different purposes.
+- The purpose is not in the token. Whoever opens it has to know it already.
+- With another purpose, or without it, the token fails with the [same error](/lacre/guides/errors/) as a changed one.
+- It is text of 1 to 255 bytes. Write it in the code, and do not take it from the request.
+- An unset setting counts as no purpose: in TypeScript, `purpose: undefined` is the same as leaving it out.

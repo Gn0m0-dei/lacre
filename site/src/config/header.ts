@@ -5,3 +5,8 @@ export const DOCS_LINK: HeaderLink = Object.freeze({
   href: `${SITE.base}/getting-started/quick-start/`,
   label: 'Docs',
 })
+
+export const PLAYGROUND_LINK: HeaderLink = Object.freeze({
+  href: `${SITE.base}/playground/`,
+  label: 'Playground',
+})

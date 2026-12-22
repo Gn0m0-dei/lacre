@@ -51,7 +51,7 @@ describe('examplesFrom', () => {
 
 describe('languageExampleFrom', () => {
   it('returns the region of one language', () => {
-    const example = languageExampleFrom(regionsFor('python-async'), Language.Python, 'python-async')
+    const example = languageExampleFrom(regionsFor('own-types'), Language.Python, 'own-types')
 
     expect(example).toEqual({
       code: 'python code',
@@ -65,14 +65,14 @@ describe('languageExampleFrom', () => {
 describe('languageRegions', () => {
   it('merges the regions of every file of one language', () => {
     const regions = languageRegions({
-      'quick_start.py': '# region quick-start\nkeys = load()\n# endregion',
-      'expiry.py': '# region expiry\ntoken = encode()\n# endregion',
+      'quick_start.py': '# region quick-start\nlacre = Lacre(passphrase)\n# endregion',
+      'expiry.py': '# region expiry\ntoken = lacre.seal(value)\n# endregion',
     })
 
     expect(regions).toEqual(
       new Map([
-        ['quick-start', 'keys = load()'],
-        ['expiry', 'token = encode()'],
+        ['quick-start', 'lacre = Lacre(passphrase)'],
+        ['expiry', 'token = lacre.seal(value)'],
       ]),
     )
   })

@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { assert, describe, expect, it } from 'vite-plus/test'
-import { HOW_IT_WORKS_ALT } from '#config/home.ts'
 import { INSTALL } from '#config/install.ts'
 import type { InstallBlock } from '#config/install.model.ts'
 import { Language } from '#config/languages.model.ts'
@@ -14,6 +13,7 @@ import {
   BUILD_FIRST,
   BUILT_SITE,
   builtSite,
+  INFOGRAPHIC_SOURCE,
   REPOSITORY_ROOT,
   TEXT_ENCODING,
 } from '#test/built-site.fixtures.ts'
@@ -21,6 +21,8 @@ import {
 const ROOT_README = 'README.md'
 
 const QUICK_START = 'quick-start'
+
+const PORT_EXAMPLES = ['generate-passphrase', QUICK_START]
 
 const FENCE = '```'
 
@@ -33,8 +35,8 @@ const SITE_ROOT = `${SITE.origin}${SITE.base}`
 const languagePage = (language: Language) => `${SITE_ROOT}/languages/${language}/`
 
 const QUICK_START_LINES = [
-  'const token = await encode([5, 12, 87], options)',
-  'const result = await decode(token, options)',
+  'const token = await lacre.seal(filters)',
+  'const { value } = await lacre.open(token)',
 ]
 
 const LINE_BREAKS = [
@@ -70,24 +72,32 @@ const REPOSITORY_ASSETS = 'https://raw.githubusercontent.com/Gn0m0-dei/lacre/mai
 
 const INFOGRAPHIC = `${REPOSITORY_ASSETS}how-it-works.svg`
 
+const SVG_TITLE = /<title[^>]*>([^<]*)</
+
+const SCRIPT_TAG = '<script'
+
+const REDUCED_MOTION = /@media \(prefers-reduced-motion: ?reduce\)/
+
+const infographic = () => readFileSync(INFOGRAPHIC_SOURCE, TEXT_ENCODING)
+
 const NO_DATABASE = /no database/i
 
 const TABLE_ROW = '|'
 
 const DETAIL_PAGES = [
+  'playground/',
   'getting-started/use-cases/',
   'guides/expiry/',
-  'guides/keys-and-rotation/',
-  'guides/constant-length/',
+  'guides/purposes/',
+  'guides/passphrases/',
   'guides/errors/',
-  'guides/writing-a-codec/',
   'concepts/threat-model/',
   'concepts/limits/',
   'concepts/compared-with/',
   'specification/',
 ]
 
-const REPOSITORY_LINKS = ['SPEC.md', 'spec/vectors/v1.json', 'LICENSE'].map(
+const REPOSITORY_LINKS = ['SPEC.md', 'spec/vectors/v2.json', 'LICENSE'].map(
   (path) => `](${REPOSITORY_FILES}${path})`,
 )
 
@@ -150,7 +160,11 @@ const sectionsOf = (markdown: string) =>
 
 const repositoryFindings = () => {
   assert.isTrue(existsSync(BUILT_SITE), BUILD_FIRST)
-  const sources: ReadmeSources = { examples: EXAMPLE_SOURCES, install: INSTALL, site: builtSite() }
+  const sources: ReadmeSources = {
+    examples: EXAMPLE_SOURCES,
+    install: INSTALL,
+    site: builtSite(),
+  }
   return repositoryReadmes().flatMap((readme) => readmeFindings(readme, sources))
 }
 
@@ -180,7 +194,7 @@ describe('readmeFindings', () => {
           FENCE,
           '',
           `${FENCE}text`,
-          'FgEBbPlhGjGXQtY-BG3sDfmFbPEu3vdJE6Y-BWtV8wj5gVzjCQo',
+          'IAmOYwrQrKhMunX_3oeb46wekatCtBwHDl1RNrH-e6VQ2gY',
           FENCE,
           '',
           FENCE,
@@ -201,7 +215,7 @@ describe('readmeFindings', () => {
         [
           `<!-- example: ${QUICK_START} -->`,
           `${FENCE}ts`,
-          'const token = await encode([5, 12], options)',
+          'const token = await lacre.seal(favorites)',
           FENCE,
           '',
           '<!-- example: quick-stat -->',
@@ -223,7 +237,7 @@ describe('readmeFindings', () => {
     const readme = rootReadme(
       [
         `${FENCE}python`,
-        'token = encode([5, 12, 87], ID_SET, Mode.SEAL, keys, "favorites")',
+        'token = lacre.seal(filters)',
         FENCE,
         '',
         `${FENCE}sh`,
@@ -231,12 +245,12 @@ describe('readmeFindings', () => {
         FENCE,
         '',
         `${FENCE}toml`,
-        'lacre = "0.1"',
+        'lacre = "0.2"',
         FENCE,
         '',
         `<!-- example: ${QUICK_START} -->`,
         '',
-        'Then decode it:',
+        'Then open it:',
         '',
         `${FENCE}ts`,
         ...QUICK_START_LINES,
@@ -259,7 +273,7 @@ describe('readmeFindings', () => {
         '| Language | Install | Guide |',
         '| --- | --- | --- |',
         `| Python | \`pip install lacre\` | [Python](${languagePage(Language.Python)}) |`,
-        `| Rust | \`lacre = "0.1"\` under \`[dependencies]\` | [Rust](${languagePage(Language.Rust)}) |`,
+        `| Rust | \`lacre = "0.2"\` under \`[dependencies]\` | [Rust](${languagePage(Language.Rust)}) |`,
         `| Go | \`go get github.com/Gn0m0-dei/lacre/ports/go@v1\` | [Go](${languagePage(Language.Go)}) |`,
       ],
       LF,
@@ -278,7 +292,7 @@ describe('readmeFindings', () => {
     const readme = pythonReadme([
       'The Python port of lacre.',
       '',
-      `It follows [SPEC.md](${SPEC_FROM_A_PORT}) and runs [the vectors](${SITE.repository}/blob/main/spec/vectors/v1.json).`,
+      `It follows [SPEC.md](${SPEC_FROM_A_PORT}) and runs [the vectors](${SITE.repository}/blob/main/spec/vectors/v2.json).`,
       `<a href="${SPEC_FROM_A_PORT}">SPEC.md</a>`,
       `[spec]: ${SPEC_FROM_A_PORT}`,
     ])
@@ -302,7 +316,7 @@ describe('readmeFindings', () => {
     const readme = rootReadme(
       [
         '![lacre](.github/assets/cover.svg)',
-        'See [SPEC.md](SPEC.md) and [the vectors](spec/vectors/v1.json).',
+        'See [SPEC.md](SPEC.md) and [the vectors](spec/vectors/v2.json).',
         '[MIT](LICENSE).',
         `[Install](#install), [the repository](${SITE.repository}) and [SPEC.md](${REPOSITORY_FILES}SPEC.md).`,
         `![How lacre works](${INFOGRAPHIC})`,
@@ -319,7 +333,7 @@ describe('readmeFindings', () => {
     expect(readmeFindings(readme, fixtureSources)).toEqual([
       findingAt(1, ReadmeProblem.RelativeLink, '.github/assets/cover.svg'),
       findingAt(2, ReadmeProblem.RelativeLink, 'SPEC.md'),
-      findingAt(2, ReadmeProblem.RelativeLink, 'spec/vectors/v1.json'),
+      findingAt(2, ReadmeProblem.RelativeLink, 'spec/vectors/v2.json'),
       findingAt(3, ReadmeProblem.RelativeLink, 'LICENSE'),
       findingAt(6, ReadmeProblem.RelativeLink, SPEC_FROM_A_PORT),
       findingAt(7, ReadmeProblem.RelativeLink, 'docs/cover.svg'),
@@ -358,8 +372,16 @@ describe('the root README', () => {
     expect(sectionsOf(rootReadmeText())).toEqual(ROOT_SECTIONS)
   })
 
-  it('shows the infographic with the alt text of the home page', () => {
-    expect(rootReadmeText()).toContain(`![${HOW_IT_WORKS_ALT}](${INFOGRAPHIC})`)
+  it('shows the infographic, with the title of the image as its alt text', () => {
+    const [, title = ''] = SVG_TITLE.exec(infographic()) ?? []
+
+    expect(title).not.toBe('')
+    expect(rootReadmeText()).toContain(`![${title}](${INFOGRAPHIC})`)
+  })
+
+  it('draws the infographic with no script, and still for readers who ask for reduced motion', () => {
+    expect(infographic()).not.toContain(SCRIPT_TAG)
+    expect(infographic()).toMatch(REDUCED_MOTION)
   })
 
   it('writes its reasons in text, no database among them', () => {
@@ -396,8 +418,10 @@ describe.each(PORTS)('the README of the %s port', (language) => {
     expect(sectionsOf(readmeText(language))).toEqual(PORT_SECTIONS)
   })
 
-  it('quotes the quick start example', () => {
-    expect(readmeText(language)).toContain(`<!-- example: ${QUICK_START} -->`)
+  it('quotes the examples that make a passphrase and that use it', () => {
+    const text = readmeText(language)
+
+    expect(PORT_EXAMPLES.filter((id) => !text.includes(`<!-- example: ${id} -->`))).toEqual([])
   })
 
   it('shows the install of its language', () => {

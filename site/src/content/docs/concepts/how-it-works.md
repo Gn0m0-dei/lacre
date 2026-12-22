@@ -1,53 +1,55 @@
 ---
 title: How it works
-description: What a token is made of, and how small it gets.
+description: What a token is made of, how long it gets and how fast it is.
 ---
 
-A token is a header and a body, written as base64url text: the URL-safe alphabet of RFC 4648, with no `=` padding. Decoding accepts only that canonical text, so every token has exactly one text form. The [specification](https://github.com/Gn0m0-dei/lacre/blob/main/SPEC.md) gives every byte; this page shows the shape.
+The [playground](/lacre/playground/) shows a real token with each part in its own color. These are the parts:
 
-## The header
+| Part           | Bytes    | What it is                                                             |
+| -------------- | -------- | ---------------------------------------------------------------------- |
+| Version        | 1        | Which format the token follows                                         |
+| Random part    | 16       | New in every token, so the same value never gives the same token twice |
+| Encrypted data | the rest | The value and its expiry, which nobody can read without the passphrase |
+| Seal           | 16       | Breaks if anybody changes a single bit of the token                    |
 
-| Byte | Bits | Field                                                                        |
-| ---- | ---- | ---------------------------------------------------------------------------- |
-| 0    | 7-4  | version: `1`                                                                 |
-| 0    | 3-2  | wire mode: `0` sign, `1` seal; `2` and `3` are reserved                      |
-| 0    | 1    | expires flag (`0b10`)                                                        |
-| 0    | 0    | padded flag (`0b01`)                                                         |
-| 1    |      | key id, 0 to 255                                                             |
-| 2    |      | codec id                                                                     |
-| 3-6  |      | only when the expires flag is set: `expiresAt`, uint32, Unix time in seconds |
+It is all written as text that is safe in a URL.
 
-The header is 3 bytes, or 7 with an expiry, and it is authenticated in both modes. For example, `10 02 01` is sign, key 2, codec 1, no flags; `12 01 01 6955b93c` is sign, key 1, codec 1, expiring at 1767225660; `17 09 80 01020304` is seal, padded, key 9, codec `80`, expiring at `0x01020304`.
+## From the passphrase to the token
 
-## The body
+1. When you make the lacre object, it turns your passphrase into a key. This is slow on purpose, 600,000 rounds of PBKDF2, so that guessing passphrases is slow too. It happens once.
+2. Each token gets its own key, made from that one, the random part and the purpose.
+3. That key encrypts the value with AES-256-GCM, which also makes the seal.
 
-The payload is what the codec made of the value, padded when you ask for [constant length](/lacre/guides/constant-length/). The body depends on the mode:
+All of it is standard cryptography, from each language's own library or a well-known one. The [specification](/lacre/specification/) has every byte.
 
-| Mode | Body                                                                                                                        | Overhead |
-| ---- | --------------------------------------------------------------------------------------------------------------------------- | -------- |
-| sign | the payload, then the first 16 bytes of HMAC-SHA256 over the header and the payload                                         | 19 bytes |
-| seal | a 12-byte random nonce, then the payload encrypted with AES-256-GCM and its 16-byte tag, with the header as associated data | 31 bytes |
+## How long a token is
 
-The overhead counts the token bytes beyond the payload, with no expiry and no padding. The key that signs or seals is never the master key itself: lacre derives one subkey per master key, mode and [purpose](/lacre/guides/purposes/) with HKDF-SHA256. [Errors](/lacre/guides/errors/#the-order-of-the-checks) lists the order in which `decode` checks a token.
-
-## How small
-
-[`bench/sizes.ts`](https://github.com/Gn0m0-dei/lacre/blob/main/bench/sizes.ts) measures these lengths, in characters, on N sorted ids that a seeded generator draws without repetition from a catalog of M, with the `idSet` codec, a fixed demo key and no expiry or padding; regenerate the table from the repository root with:
-
-```sh
-vp run -r build && vp run --filter ./bench sizes
-```
+In characters, with no expiry, next to the same value as plain JSON in a URL, which anybody can read and change:
 
 <!-- sizes:start -->
 
-| Ids              | Comma list | JSON + base64url | gzip + base64url | lz-string | Sqids (obfuscation only) | lacre sign | lacre seal | Theoretical minimum |
-| ---------------- | ---------- | ---------------- | ---------------- | --------- | ------------------------ | ---------- | ---------- | ------------------- |
-| 10 of 10,000     | 48         | 67               | 80               | 53        | 35                       | 52         | 68         | 19                  |
-| 50 of 100,000    | 292        | 392              | 228              | 237       | 198                      | 155        | 171        | 103                 |
-| 200 of 1,000,000 | 1,376      | 1,838            | 860              | 987       | 945                      | 562        | 578        | 457                 |
+| Value                 | JSON, percent-encoded | JSON, in base64url | lacre token |
+| --------------------- | --------------------- | ------------------ | ----------- |
+| The filters of a grid | 345                   | 287                | 256         |
+| A list of 10 UUIDs    | 453                   | 522                | 300         |
+| A list of 50 UUIDs    | 2,253                 | 2,602              | 1,315       |
+| A list of 10 integers | 82                    | 80                 | 95          |
+| A list of 50 integers | 396                   | 392                | 295         |
 
 <!-- sizes:end -->
 
-The gzip and lz-string columns compress the JSON array. gzip adds an 18-byte header and trailer that a URL does not need, and its lengths come from the zlib bundled with Node, so another zlib build may give slightly different numbers. Sqids obfuscates the numbers and does not protect them: only the two lacre columns are authenticated. That costs a fixed overhead, 19 bytes of header and tag in a signed token and 31 in a sealed one, which adds a 12-byte random nonce; with the same options, the length of a sealed token depends only on its payload. For a handful of ids the overhead dominates: in the first row the comma list (48) and Sqids (35) are shorter than lacre sign (52), and lacre seal (68) is longer than the comma list, JSON + base64url (67), lz-string and Sqids. In the rows with 50 and 200 ids, both lacre columns are the shortest after the theoretical minimum, log2 C(M, N) / 6 rounded up: the number of base64url characters it takes to tell every set of N ids out of M apart, before any header, tag or nonce.
+- A token has at least 47 characters, so a very short value gets longer. In a list of UUIDs, each one takes 19 bytes in place of the 39 of JSON.
+- An expiry adds 5 or 6 characters, and a purpose adds none.
+- The standard for HTTP recommends that servers and browsers accept [addresses of at least 8,000 bytes](https://www.rfc-editor.org/rfc/rfc9110#section-4.1), but not every program does. If your links are long, try them where people will use them.
 
-[`bench/latency.ts`](https://github.com/Gn0m0-dei/lacre/blob/main/bench/latency.ts) times `encode` and `decode` in both modes, and the subkey derivation and import on its own, on the set of 50 ids out of 100,000, and prints the mean time per operation; run it with `vp run -r build && vp run --filter ./bench latency`. Its timings vary from machine to machine, so they are not recorded here.
+## How fast it is
+
+On a laptop with an Apple M3 Pro and Node.js 22, making the object takes about 60 milliseconds, once. Sealing or opening the filters of a grid, or 50 UUIDs, takes 0.2 milliseconds or less.
+
+To measure it on your computer, and to make the table again, run this in the [repository](https://github.com/Gn0m0-dei/lacre):
+
+```sh
+vp run -r build
+vp run --filter ./bench latency
+vp run --filter ./bench sizes
+```

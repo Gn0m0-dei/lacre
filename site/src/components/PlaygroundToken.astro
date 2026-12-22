@@ -1,0 +1,125 @@
+---
+import { PART_TEXTS } from '#playground/parts.config.ts'
+import { PartKind } from '#playground/playground.model.ts'
+
+interface Props {
+  readonly id: string
+  readonly label: string
+}
+
+const { id, label } = Astro.props
+---
+
+<div class="token-view">
+  <p id={id} class="token" role="group" aria-label={label} tabindex="0" translate="no"></p>
+  <slot />
+  <ul class="legend">
+    {
+      Object.values(PartKind).map((kind) => (
+        <li data-part={kind} tabindex="0">
+          <strong>{PART_TEXTS[kind].label}</strong>
+          <span>{PART_TEXTS[kind].description}</span>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style is:global>
+  .playground {
+    .token-view {
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .token {
+      max-height: 13rem;
+      padding: 0.7rem 0.9rem;
+      overflow: auto;
+      border: 1px solid var(--sl-color-gray-3);
+      border-radius: 0.6rem;
+      background-color: var(--sl-color-bg);
+      font-family: var(--__sl-font-mono);
+      font-size: 1rem;
+      font-weight: 500;
+      font-variant-ligatures: none;
+      line-height: 1.75;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    [data-part='version'] {
+      --part-color: var(--lacre-part-version);
+      --part-line: double;
+    }
+
+    [data-part='random'] {
+      --part-color: var(--lacre-part-random);
+      --part-line: dotted;
+    }
+
+    [data-part='data'] {
+      --part-color: var(--lacre-part-data);
+      --part-line: solid;
+    }
+
+    [data-part='seal'] {
+      --part-color: var(--lacre-part-seal);
+      --part-line: dashed;
+    }
+
+    .token [data-part],
+    .legend strong {
+      color: var(--part-color);
+      text-decoration: underline var(--part-line) 2px;
+      text-underline-offset: 0.3em;
+      text-decoration-skip-ink: none;
+    }
+
+    .legend {
+      display: grid;
+      gap: 0.1rem;
+      margin-inline: -0.5rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .legend li {
+      display: grid;
+      grid-template-columns: 8.2rem minmax(0, 1fr);
+      gap: 0.75rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .legend strong {
+      font-weight: 600;
+    }
+
+    .legend span {
+      color: var(--sl-color-gray-2);
+    }
+
+    .token-view:has([data-part='version']:is(:hover, :focus)) [data-part='version'],
+    .token-view:has([data-part='random']:is(:hover, :focus)) [data-part='random'],
+    .token-view:has([data-part='data']:is(:hover, :focus)) [data-part='data'],
+    .token-view:has([data-part='seal']:is(:hover, :focus)) [data-part='seal'] {
+      background-color: color-mix(in srgb, var(--part-color) 13%, transparent);
+    }
+
+    [data-stale] .token,
+    .result[data-stale] {
+      opacity: 0.5;
+      transition: opacity 0s 120ms;
+    }
+
+    @media (max-width: 30rem) {
+      .legend li {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.35rem;
+      }
+    }
+  }
+</style>

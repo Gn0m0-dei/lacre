@@ -4,10 +4,13 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from shared_cases import PASSPHRASE
 from vector_types import VectorFile
 
+from lacre import Lacre
+
 VECTOR_FILE_PATH: Final = Path(__file__).parent.joinpath(
-    "..", "..", "..", "spec", "vectors", "v1.json"
+    "..", "..", "..", "spec", "vectors", "v2.json"
 )
 
 
@@ -23,10 +26,8 @@ def vector_file() -> VectorFile:
 
 
 @pytest.fixture(scope="session")
-def vector_keys(vector_file: VectorFile) -> dict[int, bytes]:
-    return {
-        int(key_id): bytes.fromhex(key) for key_id, key in vector_file["keys"].items()
-    }
+def lacre() -> Lacre:
+    return Lacre(PASSPHRASE)
 
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
@@ -34,16 +35,10 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "positive_vector" in metafunc.fixturenames:
         metafunc.parametrize(
             "positive_vector",
-            [
-                pytest.param(vector, id=f"v1-vectors-{vector['name']}")
-                for vector in vectors["positive"]
-            ],
+            [pytest.param(vector, id=vector["name"]) for vector in vectors["positive"]],
         )
     if "negative_vector" in metafunc.fixturenames:
         metafunc.parametrize(
             "negative_vector",
-            [
-                pytest.param(vector, id=f"v1-vectors-{vector['name']}")
-                for vector in vectors["negative"]
-            ],
+            [pytest.param(vector, id=vector["name"]) for vector in vectors["negative"]],
         )

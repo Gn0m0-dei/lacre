@@ -1,156 +1,87 @@
 import time
 from collections.abc import Mapping, Sequence
-from typing import Final, Never
+from typing import NoReturn, Self
 
+from lacre._arguments import encoded_passphrase
 from lacre._config import LACRE
-from lacre._crypto import new_nonce
-from lacre._envelope import adecode_token, aencode_token, decode_token, encode_token
-from lacre._model import AsyncKeyring, Codec, Decoded, Keyring, Mode, Value
-
-_RULES: Final = LACRE.envelope
+from lacre._crypto import cipher_source, new_random
+from lacre._model import CipherSource, Opened, SealableValue
+from lacre._token import open_with, seal_with
 
 
-def encode(
-    value: Value,
-    *,
-    codec: Codec[Value, object],
-    mode: Mode,
-    keys: Keyring,
-    purpose: str,
-    expires_in: int | None = None,
-    pad: int | Sequence[int] | None = None,
-) -> str:
-    """Encode a value into a signed or sealed lacre v1 token.
+class Lacre:
+    """Seals values into URL-safe tokens and opens them, with one passphrase.
 
-    ``codec`` turns the value into the payload and its id travels in the token.
-    ``mode`` is ``Mode.SIGN`` (readable, authenticated) or ``Mode.SEAL``
-    (encrypted, authenticated). ``purpose`` is 1 to 255 UTF-8 bytes of text that
-    binds the token to one use without appearing in it. ``keys.resolve`` is called
-    once, for ``keys.active_key_id``, whose id the token carries. ``expires_in``
-    sets a lifetime in whole seconds, at least 1; ``pad`` is one bucket size or a
-    list of them, each 1 to 65,536 bytes, and pads the payload to the smallest
-    bucket that holds it.
+    ``passphrase`` is text of at least 16 characters, better a generated one with
+    256 bits of randomness, such as ``secrets.token_urlsafe(32)``. A wrong one
+    raises ``TypeError`` or ``ValueError`` here.
 
-    Raises ``UnknownKeyError`` when the resolver has no key for the active key id,
-    ``PaddingOverflowError`` when no bucket holds the payload, and any exception
-    the resolver raises, unchanged. A wrong argument raises ``TypeError`` for a
-    wrong type and ``ValueError`` for a wrong value, never a ``LacreError``.
+    Building the object runs a slow key derivation, once, so build one at startup
+    and share it: every thread can use it at the same time. It keeps the derived
+    key and not the passphrase, its ``repr`` shows neither, and it cannot be
+    pickled.
     """
-    return encode_token(
-        value,
-        codec=codec,
-        mode=mode,
-        keys=keys,
-        purpose=purpose,
-        expires_in=expires_in,
-        pad=pad,
-        nonce_source=new_nonce,
-        now=_now(),
-    )
 
+    __slots__ = ("_cipher_for",)
 
-def decode(
-    token: str,
-    *,
-    codecs: Mapping[str, Codec[Never, Value]],
-    mode: Mode,
-    keys: Keyring,
-    purpose: str,
-    clock_tolerance: int = _RULES.default_clock_tolerance,
-) -> Decoded[Value]:
-    """Decode a lacre v1 token issued with the same mode and purpose.
+    _cipher_for: CipherSource
 
-    ``codecs`` names the codecs allowed for this token; the result carries the name
-    of the one that matched, its value, the key id the token was issued under and
-    its expiry. ``keys.resolve`` is called for the token's key id once the token's
-    header is well formed. ``clock_tolerance`` is a number of whole seconds, at
-    least 0, that a token stays valid past its expiry.
+    def __init__(self, passphrase: str) -> None:
+        try:
+            encoded = encoded_passphrase(passphrase)
+        finally:
+            del passphrase
+        self._cipher_for = cipher_source(encoded)
 
-    Raises a ``LacreError`` subclass for a token that cannot be trusted:
-    ``TamperedError``, ``ExpiredError``, ``UnknownKeyError``, ``UnknownCodecError``
-    or ``VersionError``. An exception the resolver raises passes through unchanged.
-    A wrong argument raises ``TypeError`` for a wrong type and ``ValueError`` for a
-    wrong value, before the token is read and never as a ``LacreError``.
-    """
-    return decode_token(
-        token,
-        codecs=codecs,
-        mode=mode,
-        keys=keys,
-        purpose=purpose,
-        clock_tolerance=clock_tolerance,
-        now=_now(),
-    )
+    def seal(
+        self,
+        value: SealableValue | Sequence[object] | Mapping[str, object],
+        *,
+        expires_in: int | None = None,
+        purpose: str | None = None,
+    ) -> str:
+        """Encrypt a value into a token.
 
+        ``value`` is ``None``, a ``bool``, an ``int``, a ``float``, a ``str``, a
+        ``uuid.UUID``, or a list, tuple or mapping with ``str`` keys of them, up to
+        64 levels deep. A type checker refuses other types at the top of the value;
+        inside it, they are refused when the call runs. ``expires_in`` is a lifetime
+        in whole seconds, at least 1. ``purpose``, 1 to 255 bytes of UTF-8, is not
+        stored in the token, which opens only with the same one.
 
-async def aencode(
-    value: Value,
-    *,
-    codec: Codec[Value, object],
-    mode: Mode,
-    keys: AsyncKeyring,
-    purpose: str,
-    expires_in: int | None = None,
-    pad: int | Sequence[int] | None = None,
-) -> str:
-    """Encode a value into a signed or sealed lacre v1 token, awaiting the key.
+        Raises ``TypeError`` for an argument of a wrong type and ``ValueError`` for
+        a wrong one, with the place in the value where the problem is.
+        """
+        return seal_with(
+            value,
+            cipher_for=self._cipher_for,
+            expires_in=expires_in,
+            purpose=purpose,
+            random=new_random(),
+            now=_now(),
+        )
 
-    Takes the options of ``encode``, issues the same tokens and raises the same
-    errors; ``keys`` is an ``AsyncKeyring`` instead, and ``keys.aresolve`` is
-    awaited once, for ``keys.active_key_id``, after every option is checked.
+    def open(self, token: str, *, purpose: str | None = None) -> Opened:
+        """Decrypt a token and return its value and its expiry.
 
-    Raises ``UnknownKeyError`` when the resolver has no key for the active key id,
-    ``PaddingOverflowError`` when no bucket holds the payload, and any exception
-    the resolver raises, ``asyncio.CancelledError`` included, unchanged. A wrong
-    argument raises ``TypeError`` for a wrong type and ``ValueError`` for a wrong
-    value, never a ``LacreError``.
-    """
-    return await aencode_token(
-        value,
-        codec=codec,
-        mode=mode,
-        keys=keys,
-        purpose=purpose,
-        expires_in=expires_in,
-        pad=pad,
-        nonce_source=new_nonce,
-        now=_now(),
-    )
+        Raises a ``LacreError`` for a token that does not open:
+        ``InvalidTokenError``, ``ExpiredError`` or ``VersionError``. A wrong
+        ``purpose``, or a token that is not a ``str``, raises ``TypeError`` or
+        ``ValueError`` instead, before the token is read.
+        """
+        return open_with(
+            token, cipher_for=self._cipher_for, purpose=purpose, now=_now()
+        )
 
+    def __reduce__(self) -> NoReturn:
+        raise TypeError(LACRE.argument_messages.not_picklable)
 
-async def adecode(
-    token: str,
-    *,
-    codecs: Mapping[str, Codec[Never, Value]],
-    mode: Mode,
-    keys: AsyncKeyring,
-    purpose: str,
-    clock_tolerance: int = _RULES.default_clock_tolerance,
-) -> Decoded[Value]:
-    """Decode a lacre v1 token issued with the same mode and purpose, awaiting the key.
+    def __copy__(self) -> Self:
+        return self
 
-    Takes the options of ``decode``, returns the same result and raises the same
-    errors; ``keys`` is an ``AsyncKeyring`` instead, and ``keys.aresolve`` is
-    awaited once, for the token's key id, once the options are checked and the
-    token's header is well formed.
-
-    Raises a ``LacreError`` subclass for a token that cannot be trusted:
-    ``TamperedError``, ``ExpiredError``, ``UnknownKeyError``, ``UnknownCodecError``
-    or ``VersionError``. An exception the resolver raises, ``asyncio.CancelledError``
-    included, passes through unchanged. A wrong argument raises ``TypeError`` for a
-    wrong type and ``ValueError`` for a wrong value, before the token is read and
-    never as a ``LacreError``.
-    """
-    return await adecode_token(
-        token,
-        codecs=codecs,
-        mode=mode,
-        keys=keys,
-        purpose=purpose,
-        clock_tolerance=clock_tolerance,
-        now=_now(),
-    )
+    def __deepcopy__(self, memo: dict[int, object]) -> Self:
+        return self
 
 
 def _now() -> int:
-    return time.time_ns() // _RULES.nanoseconds_per_second
+    return time.time_ns() // LACRE.arguments.nanoseconds_per_second

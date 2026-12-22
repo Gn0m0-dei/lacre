@@ -5,7 +5,7 @@ from hypothesis import example, given, reject
 from hypothesis import strategies as st
 
 from lacre._base64url import decode, encode
-from lacre._errors import TamperedError
+from lacre._errors import InvalidTokenError
 
 URL_ALPHABET = string.ascii_letters + string.digits + "-_"
 LENIENT_DECODER_CHARACTERS = "=+/ \n\r\t\N{FULLWIDTH DIGIT NINE}\N{KELVIN SIGN}"
@@ -21,22 +21,22 @@ RFC_4648_SECTION_10 = [
 ]
 
 CANONICAL_ACCEPTED = [
-    pytest.param("", b"", id="spec-section2-empty-text"),
+    pytest.param("", b"", id="empty-text"),
     pytest.param("_w", b"\xff", id="rfc4648-section5-underscore-is-63"),
     pytest.param("-w", b"\xfb", id="rfc4648-section5-hyphen-is-62"),
 ]
 
-SPEC_SECTION_2_REJECTED = [
-    pytest.param("Zg==", id="spec-section2-padding"),
-    pytest.param("Zh", id="spec-section2-non-zero-four-trailing-bits"),
-    pytest.param("Zm9", id="spec-section2-non-zero-two-trailing-bits"),
-    pytest.param("Z", id="spec-section2-length-one-mod-four"),
-    pytest.param("Zm9v\n", id="spec-section2-trailing-line-break"),
-    pytest.param("Zm 9v", id="spec-section2-inner-space"),
-    pytest.param("+w", id="spec-section2-standard-plus"),
-    pytest.param("/w", id="spec-section2-standard-slash"),
-    pytest.param("Zm\N{FULLWIDTH DIGIT NINE}v", id="spec-section2-fullwidth-digit"),
-    pytest.param("\N{KELVIN SIGN}w", id="spec-section2-kelvin-sign"),
+NOT_CANONICAL = [
+    pytest.param("Zg==", id="padding"),
+    pytest.param("Zh", id="non-zero-four-trailing-bits"),
+    pytest.param("Zm9", id="non-zero-two-trailing-bits"),
+    pytest.param("Z", id="length-one-mod-four"),
+    pytest.param("Zm9v\n", id="trailing-line-break"),
+    pytest.param("Zm 9v", id="inner-space"),
+    pytest.param("+w", id="standard-plus"),
+    pytest.param("/w", id="standard-slash"),
+    pytest.param("Zm\N{FULLWIDTH DIGIT NINE}v", id="fullwidth-digit"),
+    pytest.param("\N{KELVIN SIGN}w", id="kelvin-sign"),
 ]
 
 
@@ -59,9 +59,9 @@ def test_decode_accepts_canonical_text(text: str, data: bytes) -> None:
     assert decode(text) == data
 
 
-@pytest.mark.parametrize("text", SPEC_SECTION_2_REJECTED)
-def test_decode_rejects_spec_section2_non_canonical_text(text: str) -> None:
-    with pytest.raises(TamperedError) as raised:
+@pytest.mark.parametrize("text", NOT_CANONICAL)
+def test_decode_rejects_text_that_is_not_canonical(text: str) -> None:
+    with pytest.raises(InvalidTokenError) as raised:
         decode(text)
     assert str(raised.value) == "lacre: invalid token"
     assert raised.value.__cause__ is None
@@ -95,6 +95,6 @@ def test_encode_emits_only_the_url_alphabet_without_padding(data: bytes) -> None
 def test_accepted_text_re_encodes_to_itself(text: str) -> None:
     try:
         data = decode(text)
-    except TamperedError:
+    except InvalidTokenError:
         reject()
     assert encode(data) == text

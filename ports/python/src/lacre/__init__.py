@@ -1,38 +1,16 @@
-"""Signed or sealed, compact, URL-safe tokens in the lacre v1 format."""
+"""Any value in a URL, encrypted with one passphrase, in the lacre v2 format."""
 
-from lacre._api import adecode, aencode, decode, encode
-from lacre._codecs import BYTES, ID_SET
-from lacre._errors import (
-    ExpiredError,
-    LacreError,
-    PaddingOverflowError,
-    TamperedError,
-    UnknownCodecError,
-    UnknownKeyError,
-    VersionError,
-)
-from lacre._keyring import StaticKeyring, keyring
-from lacre._model import AsyncKeyring, Codec, Decoded, Keyring, Mode
+from lacre._api import Lacre
+from lacre._errors import ExpiredError, InvalidTokenError, LacreError, VersionError
+from lacre._model import LacreValue, Opened, SealableValue
 
 __all__ = [
-    "BYTES",
-    "ID_SET",
-    "AsyncKeyring",
-    "Codec",
-    "Decoded",
     "ExpiredError",
-    "Keyring",
+    "InvalidTokenError",
+    "Lacre",
     "LacreError",
-    "Mode",
-    "PaddingOverflowError",
-    "StaticKeyring",
-    "TamperedError",
-    "UnknownCodecError",
-    "UnknownKeyError",
+    "LacreValue",
+    "Opened",
+    "SealableValue",
     "VersionError",
-    "adecode",
-    "aencode",
-    "decode",
-    "encode",
-    "keyring",
 ]

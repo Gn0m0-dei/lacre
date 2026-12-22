@@ -1,6 +1,6 @@
-import hmac
 import secrets
 from contextlib import suppress
+from hashlib import pbkdf2_hmac
 from typing import Final
 
 from cryptography.exceptions import InvalidTag
@@ -9,43 +9,54 @@ from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from lacre._config import LACRE
-from lacre._model import WireMode
+from lacre._model import CipherSource, Secret, TokenCipher
 
 _RULES: Final = LACRE.crypto
+_VERSION: Final = LACRE.token.version_byte
 
 
-def subkey_info(wire_mode: WireMode, purpose: bytes) -> bytes:
-    return _RULES.info_prefix + bytes((_RULES.info_separator, wire_mode)) + purpose
+def cipher_source(passphrase: Secret) -> CipherSource:
+    """Run the slow derivation once and keep its key inside a function.
+
+    Nothing that prints an object or lists its attributes shows what a function
+    has captured, but a traceback keeps it with the local variables, so every
+    key in one is a ``Secret``.
+    """
+    main_key = Secret(
+        pbkdf2_hmac(
+            _RULES.digest,
+            passphrase.data,
+            _RULES.label,
+            _RULES.iterations,
+            _RULES.main_key_length,
+        )
+    )
+
+    def cipher_for(random: bytes, purpose: bytes) -> TokenCipher:
+        key_derivation = HKDF(
+            SHA256(),
+            _RULES.key_length + _RULES.nonce_length,
+            salt=random,
+            info=_RULES.label + _RULES.label_end + purpose,
+        )
+        key_and_nonce = Secret(key_derivation.derive(main_key.data))
+        return TokenCipher(
+            cipher=AESGCM(key_and_nonce.data[: _RULES.key_length]),
+            nonce=key_and_nonce.data[_RULES.key_length :],
+        )
+
+    return cipher_for
 
 
-def hkdf_sha256(key_material: bytes, info: bytes) -> bytes:
-    kdf = HKDF(SHA256(), _RULES.subkey_length, salt=None, info=info)
-    return kdf.derive(key_material)
+def encrypt(token_cipher: TokenCipher, content: bytes) -> bytes:
+    return token_cipher.cipher.encrypt(token_cipher.nonce, content, _VERSION)
 
 
-def derive_subkey(master_key: bytes, wire_mode: WireMode, purpose: bytes) -> bytes:
-    return hkdf_sha256(master_key, subkey_info(wire_mode, purpose))
-
-
-def sign_tag(subkey: bytes, signed: bytes) -> bytes:
-    return hmac.digest(subkey, signed, _RULES.hmac_digest)[: _RULES.tag_length]
-
-
-def tag_matches(subkey: bytes, signed: bytes, tag: bytes) -> bool:
-    return hmac.compare_digest(sign_tag(subkey, signed), tag)
-
-
-def seal(subkey: bytes, nonce: bytes, plaintext: bytes, header: bytes) -> bytes:
-    return AESGCM(subkey).encrypt(nonce, plaintext, header)
-
-
-def open_sealed(
-    subkey: bytes, nonce: bytes, sealed: bytes, header: bytes
-) -> bytes | None:
+def decrypt(token_cipher: TokenCipher, sealed: bytes) -> bytes | None:
     with suppress(InvalidTag):
-        return AESGCM(subkey).decrypt(nonce, sealed, header)
+        return token_cipher.cipher.decrypt(token_cipher.nonce, sealed, _VERSION)
     return None
 
 
-def new_nonce() -> bytes:
-    return secrets.token_bytes(_RULES.nonce_length)
+def new_random() -> bytes:
+    return secrets.token_bytes(_RULES.random_length)

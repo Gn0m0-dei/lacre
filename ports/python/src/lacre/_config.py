@@ -4,44 +4,48 @@ from typing import Final, Literal
 
 @dataclass(frozen=True, slots=True)
 class ErrorMessages:
-    tampered: str = "lacre: invalid token"
+    unopened: str = "lacre: invalid token"
     expired: str = "lacre: token expired"
-    unknown_key: str = "lacre: unknown key"
-    unknown_codec: str = "lacre: codec not allowed"
     version: str = "lacre: unsupported token version"
-    padding_overflow: str = "lacre: payload larger than the largest padding bucket"
 
 
 @dataclass(frozen=True, slots=True)
-class ProgrammingErrorMessages:
+class ArgumentMessages:
     subclass_required: str = (
         "lacre: raise one of the LacreError subclasses, which define the message"
     )
-    ids_out_of_range: str = "lacre: ids must be integers from 0 to 2^53 - 1"
-    key_ids_out_of_range: str = "lacre: key ids must be integers from 0 to 255"
-    master_key_length: str = "lacre: master keys must be 32 bytes"
-    active_key_missing: str = "lacre: the active key must be in the keyring"
-    immutable_keyring: str = "lacre: keyrings are immutable"
-    keyring_not_picklable: str = (
-        "lacre: keyrings hold master keys and cannot be pickled"
+    not_picklable: str = "lacre: a Lacre object holds a key and cannot be pickled"
+    passphrases_missing: str = (
+        "lacre: the passphrase is missing: it needs at least 16 characters"
     )
-    invalid_pad: str = "lacre: pad must be one or more whole byte sizes from 1 to 65536"
-    invalid_mode: str = "lacre: mode must be Mode.SIGN or Mode.SEAL"
-    invalid_purpose: str = (
-        "lacre: purpose must be well-formed Unicode of 1 to 255 UTF-8 bytes"
+    passphrases_refused: str = (
+        "lacre: the passphrase must be well-formed Unicode text"
+        " of at least 16 characters"
     )
-    invalid_expires_in: str = (
-        "lacre: expires_in must be a positive whole number of seconds"
-        " within 32-bit time"
+    purpose: str = (
+        "lacre: the purpose must be well-formed Unicode text of 1 to 255 UTF-8 bytes"
     )
-    invalid_clock_tolerance: str = (
-        "lacre: clock_tolerance must be a non-negative whole number of seconds"
+    lifetime: str = (
+        "lacre: expires_in must be a whole number of seconds, at least 1,"
+        " that ends by the year 9999"
     )
-    codec_ids_out_of_range: str = "lacre: codec ids must be integers from 1 to 255"
-    duplicate_codec_ids: str = "lacre: two allowed codecs share the same id"
-    codecs_not_mapping: str = "lacre: codecs must be a mapping of names to codecs"
-    codec_output_not_bytes: str = "lacre: a codec must encode its value to bytes"
-    tokens_not_text: str = "lacre: token must be a str"
+    tokens_not_text: str = "lacre: the token must be a str"
+
+
+@dataclass(frozen=True, slots=True)
+class ValueMessages:
+    type: str = (
+        "must be None, a bool, an int, a float, a str, a UUID,"
+        " a list, a tuple or a mapping"
+    )
+    date: str = "must not be a date or a time: pass it as text, as isoformat() does"
+    integer: str = "must be an integer from -(2^53 - 1) to 2^53 - 1"
+    finite: str = "must be a finite number"
+    text: str = "must be well-formed Unicode text"
+    key_type: str = "has a key that is not text"
+    key_text: str = "has a key that is not well-formed Unicode text"
+    repeated_key: str = "has a repeated key"
+    levels: str = "is nested deeper than 64 levels"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,103 +57,79 @@ class Base64UrlRules:
 
 
 @dataclass(frozen=True, slots=True)
-class VarintRules:
-    group_bits: int = 7
-    group_mask: int = 0x7F
-    continuation_bit: int = 0x80
-    max_bytes: int = 8
-    max_value: int = 2**53 - 1
-
-
-@dataclass(frozen=True, slots=True)
-class CodecIds:
-    id_set: int = 0x01
-    bytes: int = 0x02
-
-
-@dataclass(frozen=True, slots=True)
-class CodecErrorMessages:
-    invalid_varint: str = "lacre: invalid varint"
-    non_minimal_varint: str = "lacre: non-minimal varint"
-    truncated_varint: str = "lacre: truncated varint"
-    id_above_max: str = "lacre: id above 2^53 - 1"
-
-
-@dataclass(frozen=True, slots=True)
-class KeyRules:
-    min_key_id: int = 0
-    max_key_id: int = 255
+class ArgumentRules:
+    min_passphrase_characters: int = 16
+    min_purpose_bytes: int = 1
+    max_purpose_bytes: int = 255
+    min_lifetime: int = 1
+    min_expiry: int = 0
+    max_expiry: int = 253_402_300_799
+    nanoseconds_per_second: int = 1_000_000_000
 
 
 @dataclass(frozen=True, slots=True)
 class CryptoRules:
-    info_prefix: bytes = b"lacre-v1"
-    info_separator: int = 0x00
-    hmac_digest: str = "sha256"
-    master_key_length: int = 32
-    subkey_length: int = 32
-    tag_length: int = 16
+    label: bytes = b"lacre-v2"
+    label_end: bytes = b"\x00"
+    digest: str = "sha256"
+    iterations: int = 600_000
+    main_key_length: int = 32
+    key_length: int = 32
     nonce_length: int = 12
-    gcm_tag_length: int = 16
+    random_length: int = 16
 
 
 @dataclass(frozen=True, slots=True)
-class HeaderLayout:
-    version: int = 1
+class TokenLayout:
+    version: int = 2
     version_shift: int = 4
-    mode_shift: int = 2
-    mode_mask: int = 0b11
-    first_index: int = 0
-    key_id_index: int = 1
-    codec_id_index: int = 2
-    base_length: int = 3
-    expiry_length: int = 4
+    version_byte: bytes = b"\x20"
+    sealed_offset: int = 17
+    min_length: int = 35
+
+
+@dataclass(frozen=True, slots=True)
+class ArgumentForm:
+    info: int
+    length: int
+    minimum: int
+
+
+@dataclass(frozen=True, slots=True)
+class ValueRules:
+    longest_first_forms: tuple[ArgumentForm, ...] = (
+        ArgumentForm(info=27, length=8, minimum=2**32),
+        ArgumentForm(info=26, length=4, minimum=2**16),
+        ArgumentForm(info=25, length=2, minimum=2**8),
+        ArgumentForm(info=24, length=1, minimum=24),
+    )
+    direct_arguments: int = 24
+    major_shift: int = 5
+    info_mask: int = 0b11111
     byte_order: Literal["big"] = "big"
-
-    @property
-    def expiring_length(self) -> int:
-        return self.base_length + self.expiry_length
-
-
-@dataclass(frozen=True, slots=True)
-class PaddingRules:
-    marker: int = 0x80
-    marker_length: int = 1
-    fill: int = 0x00
-    min_bucket_size: int = 1
-    max_bucket_size: int = 65_536
-
-
-@dataclass(frozen=True, slots=True)
-class EnvelopeRules:
-    purpose_encoding: str = "utf-8"
-    min_purpose_bytes: int = 1
-    max_purpose_bytes: int = 255
-    min_codec_id: int = 1
-    max_codec_id: int = 255
-    min_expires_in: int = 1
-    min_expiry: int = 0
-    max_expiry: int = 2**32 - 1
-    min_clock_tolerance: int = 0
-    default_clock_tolerance: int = 0
-    nanoseconds_per_second: int = 1_000_000_000
+    float_format: str = ">d"
+    float_length: int = 8
+    max_integer: int = 2**53 - 1
+    max_levels: int = 64
+    min_entry_bytes: int = 2
+    uuid_pattern: str = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    uuid_tag: int = 37
+    uuid_length: int = 16
+    field_name_pattern: str = r"[A-Za-z_][A-Za-z0-9_]*"
+    max_shown_key: int = 64
+    cut_mark: str = "..."
 
 
 @dataclass(frozen=True, slots=True)
 class LacreConfig:
     error_messages: ErrorMessages = field(default_factory=ErrorMessages)
-    programming_error_messages: ProgrammingErrorMessages = field(
-        default_factory=ProgrammingErrorMessages
-    )
+    argument_messages: ArgumentMessages = field(default_factory=ArgumentMessages)
+    value_messages: ValueMessages = field(default_factory=ValueMessages)
     base64url: Base64UrlRules = field(default_factory=Base64UrlRules)
-    varint: VarintRules = field(default_factory=VarintRules)
-    codec_ids: CodecIds = field(default_factory=CodecIds)
-    codec_error_messages: CodecErrorMessages = field(default_factory=CodecErrorMessages)
-    keys: KeyRules = field(default_factory=KeyRules)
+    arguments: ArgumentRules = field(default_factory=ArgumentRules)
     crypto: CryptoRules = field(default_factory=CryptoRules)
-    header: HeaderLayout = field(default_factory=HeaderLayout)
-    padding: PaddingRules = field(default_factory=PaddingRules)
-    envelope: EnvelopeRules = field(default_factory=EnvelopeRules)
+    token: TokenLayout = field(default_factory=TokenLayout)
+    value: ValueRules = field(default_factory=ValueRules)
 
 
 LACRE: Final = LacreConfig()

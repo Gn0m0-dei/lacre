@@ -1,20 +1,10 @@
-# region expiry
-from lacre import ID_SET, Mode, encode
-
-# endregion
-# isort: split
-from lacre import Keyring
+from lacre import Lacre, Opened
 
 
-def expiry(keys: Keyring) -> str:
+def expiry(lacre: Lacre) -> Opened:
     # region expiry
-    token = encode(
-        [5, 12, 87],
-        codec=ID_SET,
-        mode=Mode.SEAL,
-        keys=keys,
-        purpose="favorites",
-        expires_in=7 * 24 * 60 * 60,
-    )
+    token = lacre.seal({"invoice": 1042}, expires_in=7 * 24 * 60 * 60)
+
+    opened = lacre.open(token)
     # endregion
-    return token
+    return opened

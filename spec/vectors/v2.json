@@ -1,0 +1,730 @@
+{
+  "version": 2,
+  "positive": [
+    {
+      "name": "null",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": null,
+      "random": "e83c616374ea2b60cc704750b0cfda65",
+      "content": "f6f6",
+      "token": "IOg8YWN06itgzHBHULDP2mXEgveOWmFGkATtR6giPA9lc54"
+    },
+    {
+      "name": "true",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": true,
+      "random": "098e630ad0aca84cba75ffde879be3ac",
+      "content": "f6f5",
+      "token": "IAmOYwrQrKhMunX_3oeb46wekatCtBwHDl1RNrH-e6VQ2gY"
+    },
+    {
+      "name": "false",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": false,
+      "random": "7c678955abd193a5b03199895fd50cc2",
+      "content": "f6f4",
+      "token": "IHxniVWr0ZOlsDGZiV_VDMJ_41VEU8CGnKge2yqIe7qqN5k"
+    },
+    {
+      "name": "integers",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": [0, 23, 24, 255, 256, 65535, 65536, 4294967295, 4294967296, 9007199254740991, -1, -24, -25, -256, -257, -65536, -65537, -4294967296, -4294967297, -9007199254740991],
+      "random": "979c37b4a570c3ed275aaddba2780163",
+      "content": "f6940017181818ff19010019ffff1a000100001affffffff1b00000001000000001b001fffffffffffff2037381838ff39010039ffff3a000100003affffffff3b00000001000000003b001ffffffffffffe",
+      "token": "IJecN7SlcMPtJ1qt26J4AWNzBtrs_uvVVlkdgLd6qFTQuKw9zTkdWkrAhKqoM9qicZ1agAmJQrZ27urPnsqR3gQ5XEdDuwPSkklxUelIRgu9Z5X4WXNo84gwUO6v32OIK1_M8FbZQqK7s3hQFF5yqL-g3Q"
+    },
+    {
+      "name": "floats",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": [1.5, -0.1, 1e+300, 5e-324],
+      "random": "8b00d809a0da12ac3b9184dd138f29c3",
+      "content": "f684fb3ff8000000000000fbbfb999999999999afb7e37e43c8800759cfb0000000000000001",
+      "token": "IIsA2Amg2hKsO5GE3ROPKcNmKzAQJ9qWcnSL9RuXJEdVUbpr-a9CGmAJax7nojlhjhKKpJYvn4GL6PiRDCLzT7C-xmpEotM"
+    },
+    {
+      "name": "float-above-integers",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": 9007199254740992.0,
+      "random": "64d8f295c2d3d0a95a28c8105867d43b",
+      "content": "f6fb4340000000000000",
+      "token": "IGTY8pXC09CpWijIEFhn1Dt3Y_k5Ef-D18t5UpesKtohxhC1rOMJdJPF8g"
+    },
+    {
+      "name": "text",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": ["", "lamp", "\u00f1", "\ud83d\udd11", "aaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+      "random": "a770eaa9be456d977039c8dbaf986a46",
+      "content": "f68660646c616d7062c3b164f09f9491781861616161616161616161616161616161616161616161616179010062626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262",
+      "token": "IKdw6qm-RW2XcDnI26-Yakb5UWtGZcswCaCHTKhKmGe-WsMEXtPO6WXUBsn61PUK5LBEXzz-CtLrSQk423UWo8BtdChrf0OtkFR_iY7DKJQWpmXnX9hNf6GYv3vsuYIGM8RPOJ_0KIfX_tnIZYqk0qd6HSCJoR3LF9FTSVdQKTRlJMDtAM27Sz8OPTffRNBncaT5gezghX8ywziQYKWj_oirne3Oi-xYb3F12MdzBoQD61IRnQmWSypTrT5DEx9dfHIRFiYkck36PKslItrfmqWLHwyc4Q7T_S4fqjbXvflMmlpR77bXHETp4qRBA77NrcrHabvb8Nk08t1bvY2toLZF3YymPlS6l3eHKoXFsb8a6d5tHdYJZnBhRqskS-E3Jgcb-drK8hhyBP3P4B4bULVXri43TLd5pgBVWIXA9Ba-vgdpP8A4JTQkcRFGDQ"
+    },
+    {
+      "name": "text-kept-as-is",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": ["\ufefflamp", "\u0000", "e\u0301", "\u00e9", "\udbff\udfff"],
+      "random": "eb6a3aa56c24c61f215558d0bbe83237",
+      "content": "f68567efbbbf6c616d7061006365cc8162c3a964f48fbfbf",
+      "token": "IOtqOqVsJMYfIVVY0LvoMjdc7GFxjzOu5kxnozUyh2ZaJVhiYNP6R9gnX2SyPPpIyyyeDi_cVxIL"
+    },
+    {
+      "name": "uuids-fifty",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": ["2810a576-ffc7-1db6-909e-1e6e07563563", "0d96e753-8e07-6319-780e-78cfdf265520", "17231a6f-8dee-8ffa-86b1-f4ef0e208040", "923c10e5-42a9-451b-2f2e-1d18018dc735", "df12e1de-4387-551d-484b-a8981d90df39", "fe2404dd-2b37-7cbd-ddf9-03f3beef9147", "92c5d75e-e4de-4027-5f24-cad3b94c22ea", "8a049848-5c82-59c2-7b1c-7ea228c1cd2d", "f4152fc3-a646-409f-cb6f-df2c6d19d467", "80316392-61fe-5afe-75c0-2580644364cf", "cbf4bc91-1249-5d3b-f3e1-c193c6a5ae8e", "cd7e7a88-4668-610b-e7e6-aebb39df79d3", "a3c3d0b6-3524-78e8-10e4-ac57e02adfda", "5da672d2-6b86-fb1f-c34c-769cb0e78b77", "cec31b0c-4a41-678b-bc23-62ae76ab3422", "eb426dcd-7a3e-0ebd-1dac-aeaff34bf049", "99e779e2-1de0-fa21-2320-6a834476681e", "26d05e0a-1db1-a4a3-0079-c183d34fdf94", "446fb887-269c-5337-64aa-865153f07af9", "d30bd888-7718-3d63-706e-93b742d2a9f7", "a8673de1-8898-2d96-d798-ebc5f16bae68", "4227041d-5e8f-dfc7-d48b-f3ec6bedeeff", "0adab997-fc72-4dbe-7cc1-a58bcb0cb2e9", "13ccacf5-0f83-b0ff-8ee5-bb0cae51652c", "90bdfbcd-ae65-2fdb-a3b6-d3e900ce9bd4", "a42e07a9-fae7-356b-ea94-d6bb007e5abe", "bf99d396-9aff-ff49-75b5-59b518d76eed", "dc311cf9-4479-c776-3259-d374351c85f2", "4499c917-3c2e-842e-7591-f5ef4d737cb5", "b4102b95-dbf3-2fc2-8ede-8a58ed70756e", "afff7514-d3fb-d26b-53eb-78ced32d4567", "7c6018bf-6c9e-4d7e-6f73-6aecc91dccb9", "ba46d6c9-fc44-282f-5e7a-b514c2b172d8", "5bd070cf-fc09-a1f7-4842-1ff04b94d646", "e535627e-0c31-05c7-b47c-1b0d41b292ac", "835e0df3-4714-fa55-bef2-26680e92ff82", "c1bae6d8-08da-0f97-9f83-134426193954", "6c63dd1e-78ad-30ec-03e8-1362fa41a3fc", "4e178cf1-6c82-0336-b0d9-0c7c9463888a", "be0cdedf-1cfa-209d-a9b8-1313a5408ea3", "163457a5-5b23-4068-7bff-c0c9c6f54a82", "ffcf6ee8-d76d-11ba-b8d3-4054443a2e02", "786d25c1-d75e-5473-5f01-97667bea95b8", "16430f84-049b-24a9-d871-53dc0fd40ee4", "9a01606c-c244-ed79-7b4e-76527a6101aa", "628137bc-00f8-8578-06e7-2875ecd17727", "820f1dff-6f3d-a98c-cd80-c0209ba466a5", "e46efd17-e7de-be4d-8271-18e87adcf191", "c7eea4be-e348-88fc-2010-adde9a8acbcf", "c9ddf44e-0c99-46f5-48d2-047ced366479"],
+      "random": "fe241de6397c5ff0f301171589f7fcc7",
+      "content": "f69832d825502810a576ffc71db6909e1e6e07563563d825500d96e7538e076319780e78cfdf265520d8255017231a6f8dee8ffa86b1f4ef0e208040d82550923c10e542a9451b2f2e1d18018dc735d82550df12e1de4387551d484ba8981d90df39d82550fe2404dd2b377cbdddf903f3beef9147d8255092c5d75ee4de40275f24cad3b94c22ead825508a0498485c8259c27b1c7ea228c1cd2dd82550f4152fc3a646409fcb6fdf2c6d19d467d825508031639261fe5afe75c02580644364cfd82550cbf4bc9112495d3bf3e1c193c6a5ae8ed82550cd7e7a884668610be7e6aebb39df79d3d82550a3c3d0b6352478e810e4ac57e02adfdad825505da672d26b86fb1fc34c769cb0e78b77d82550cec31b0c4a41678bbc2362ae76ab3422d82550eb426dcd7a3e0ebd1dacaeaff34bf049d8255099e779e21de0fa2123206a834476681ed8255026d05e0a1db1a4a30079c183d34fdf94d82550446fb887269c533764aa865153f07af9d82550d30bd88877183d63706e93b742d2a9f7d82550a8673de188982d96d798ebc5f16bae68d825504227041d5e8fdfc7d48bf3ec6bedeeffd825500adab997fc724dbe7cc1a58bcb0cb2e9d8255013ccacf50f83b0ff8ee5bb0cae51652cd8255090bdfbcdae652fdba3b6d3e900ce9bd4d82550a42e07a9fae7356bea94d6bb007e5abed82550bf99d3969affff4975b559b518d76eedd82550dc311cf94479c7763259d374351c85f2d825504499c9173c2e842e7591f5ef4d737cb5d82550b4102b95dbf32fc28ede8a58ed70756ed82550afff7514d3fbd26b53eb78ced32d4567d825507c6018bf6c9e4d7e6f736aecc91dccb9d82550ba46d6c9fc44282f5e7ab514c2b172d8d825505bd070cffc09a1f748421ff04b94d646d82550e535627e0c3105c7b47c1b0d41b292acd82550835e0df34714fa55bef226680e92ff82d82550c1bae6d808da0f979f83134426193954d825506c63dd1e78ad30ec03e81362fa41a3fcd825504e178cf16c820336b0d90c7c9463888ad82550be0cdedf1cfa209da9b81313a5408ea3d82550163457a55b2340687bffc0c9c6f54a82d82550ffcf6ee8d76d11bab8d34054443a2e02d82550786d25c1d75e54735f0197667bea95b8d8255016430f84049b24a9d87153dc0fd40ee4d825509a01606cc244ed797b4e76527a6101aad82550628137bc00f8857806e72875ecd17727d82550820f1dff6f3da98ccd80c0209ba466a5d82550e46efd17e7debe4d827118e87adcf191d82550c7eea4bee34888fc2010adde9a8acbcfd82550c9ddf44e0c9946f548d2047ced366479",
+      "token": "IP4kHeY5fF_w8wEXFYn3_Mct9sV2LUFELvCAWLC8gpW8NmbvKsNzt-A3-p5mfZUs67vKXFYLRiRSrQdmcktta6e1neSSeP1iCWKiXAaiiW5DENxWDaP1lcB-MylJOcqxUDBf2QlZ0Vg0_ogTb-QexG2c5foODwN17hQnXcFazvrrYHZjbeZVDH4IiPyU-RmbZDRDrbDT24-ArUSUi29m4DCHs4HM49RA8EY-ZTSCKtTzaibgwFe6HQX-jaA6Z3KD9LNvi3xzSqu4FBkxE_5fSJw4EMPathhRjYaZRTY7K5fsQ_oHFOUe8KFkqGQxJJJxeP3KypZ5aqG3wT_Cy47ztHIVEiQ98JuqaZFtoa6VORJoG-xMvIAQnabYADtxLUHNu2MfRRMOxYATgoq8GMcBlH2JNy38EPuPUz_NjTEDqLNlywNv2tA-mHl8-rEOD6W6feOenl4UC9jk0RyynSFHvKDqCwlwESge3aqZ48MOkBEdRbchBvaL_GicO6uiU28W5rG_kRp09itDgImaGmib0E4roGis4QYRwZfGanf87nctlbtzanN90pW64E7CjvQd4VCe6LLgg_VPb-jEnJLra5W2Txlczon3Ga8-jEamapVJL3VTQVhxj4XTOUzKns66XQb3AxO4qTa2eOOb5nP37pN93_YpjNzqjEWSutGqiHBqw9oRS48uHjFX7kTDU6iVEMc9GGBrLkvR7eybbsJsASMWylog18YAW0t0ICAwU5RTl-2Ig84fiqnW7I5bCK_oGMpyQAifOQDnlt6oykH32z_mVnoY9UKguXVLYc76yPmoU8ajMtSUzvNYtKj2XU7DNsWNVhrfcwRpBItC6OwQI5ORIteETCmGoA9_bQ1vG8DU0p4Cmf73Fvav4D3dH-VsUlHnWlFtM8gH18b1b8uKUSDDEOvvZfX6cql_njs8UDhBRo_hkkehkQNqSVKCw3X04MLqiNBmz--mROqZer-GcY10qZWdaPuHtY2y-9-LjPGKhCW7BoGzOtkfQ3xOidla_16P0Vcd6jhVZPHa8dP9mC6Xxw5344lWH28Cy005CpQQbdB1NNUbl2pQ3H_Ph3OCZ8Wi7Iu0GRO4b8fYjIBo-NLnFoQDjS8VAq_1_VZMOJ1tX9Jl8ukfAR17dbz5hP9cpTGqMnb0JdEjg_zp4Xfcy3OX-tkcKpHZzWWzXnjGRm0giyGruj8MapGUFANe2JainlFe2y05vq0BvSMO6Q75rE3uUPYl7ZKLBRKAAHVxSc-yjMm0cz1xdj03mX2AZZQir_XZUifESqv_XIvfKOU9kfu1YzCf1aJsG9E"
+    },
+    {
+      "name": "uuid-uppercase-stays-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": "0190A6E2-7C3B-7D4E-8F50-61728394A5B6",
+      "random": "e326a8737b89975fc4c2c5910c7dfaf5",
+      "content": "f6782430313930413645322d374333422d374434452d384635302d363137323833393441354236",
+      "token": "IOMmqHN7iZdfxMLFkQx9-vXKrxahu1PBSeyyuK73zo5Kl_6f-bYWpMrFSLA0e5ZbkACb-3N7Iqvltlz-jng5yKkire_zL_cz"
+    },
+    {
+      "name": "uuid-lookalikes-stay-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": ["0190a6e27c3b7d4e8f5061728394a5b6", "{0190a6e2-7c3b-7d4e-8f50-61728394a5b6}", "0190a6e2-7c3b-7d4e-8f50-61728394a5b6\n"],
+      "random": "e6a935e37e633cd8bff37b93d14ec10f",
+      "content": "f6837820303139306136653237633362376434653866353036313732383339346135623678267b30313930613665322d376333622d376434652d386635302d3631373238333934613562367d782530313930613665322d376333622d376434652d386635302d3631373238333934613562360a",
+      "token": "IOapNeN-YzzYv_N7k9FOwQ-px51shFdRYt1xLB8thl82ftvJKxy9xVEw_QT_pf-kD-1bR8q31MCTFt6YXQozV-FEBRzTZoyv7-A56beGNkZ_DD6icKCGAwcQTM6NwxKKup6ZPCeX6_ng6A0Trr_OlKjATjVFu30hXxLQcNa-GsnIAoFr_KyB4Qs2rATbeX-85Lm1Lg"
+    },
+    {
+      "name": "uuid-as-key-stays-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": {"0190a6e2-7c3b-7d4e-8f50-61728394a5b6": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "random": "50ceefe871bc14a42417bf8df858c276",
+      "content": "f6a1782430313930613665322d376333622d376434652d386635302d363137323833393461356236d825500190a6e27c3b7d4e8f5061728394a5b6",
+      "token": "IFDO7-hxvBSkJBe_jfhYwnYA1N5y0eGzj82pTurahVq4YdxwIkC2tfxb1KH2wuh9J-DiYCNvMx-VMiuc17inMbJ5lA68X3W1gm63GwPcL87quE-wfb6qsA9HuvU"
+    },
+    {
+      "name": "grid-filters",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": {"status": ["active", "pending"], "price": {"min": 20, "max": 150.5}, "page": 3, "search": null, "inStock": true, "owner": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "random": "d96bc383c040f8c00c87701d5dbc339b",
+      "content": "f6a6647061676503656f776e6572d825500190a6e27c3b7d4e8f5061728394a5b6657072696365a2636d6178fb4062d00000000000636d696e1466736561726368f66673746174757382666163746976656770656e64696e6767696e53746f636bf5",
+      "token": "INlrw4PAQPjADIdwHV28M5uAuN7oT5T6-yQWiEMzij-Rj1foppAdYI8pZkIZaGT89pp3usDL6_5ameX9_iCa6g2r1PzTWPeBUxke2wkQf56KI1GoyGRL_-s9gOpdf8My8NIu-9rKzHYZsKe_1GTuK7C-FbR7rjSHc8StKwObikY92ls"
+    },
+    {
+      "name": "empty-list-and-object",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": [[], {}],
+      "random": "eabdf27e0968ba95e8593a7e5fd90ce4",
+      "content": "f68280a0",
+      "token": "IOq98n4JaLqV6Fk6fl_ZDOTPJe30oFr9NRYxJkZQQYvjTE4Cww"
+    },
+    {
+      "name": "keys-sorted",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": {"aa": 1, "b": 2, "": 3, "\u00e9": 4, "B": 5, "a": 6, "\ud83d\udd11": 7, "\uff5ea": 8, "kkkkkkkkkkkkkkkkkkkkkkkk": 9},
+      "random": "3eaeb5eb39fa58015c2b09043dc4749e",
+      "content": "f6a960036142056161066162026261610162c3a90464efbd9e610864f09f94910778186b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b09",
+      "token": "ID6utes5-lgBXCsJBD3EdJ5hhUMLqoNaJIZSMAU3yDvGBxtOJFr4hVLNcApt7tmK_50yN67-EtsGpeK0IHZ3e1UzuJw5Sv12wGg0BbDxTYw1YVXEQO4OICNceB_S"
+    },
+    {
+      "name": "keys-special",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": {"__proto__": {"a": 1}, "constructor": 2, "10": 3, "9": 4, "0": 5},
+      "random": "d32f459938c375b638282d5b58e65253",
+      "content": "f6a561300561390462313003695f5f70726f746f5f5fa16161016b636f6e7374727563746f7202",
+      "token": "INMvRZk4w3W2OCgtW1jmUlNOhIS56J4K2QK1nOmrf9LHrqVAVVYWwnidlAtv82GGQ9xUkI_-u8c3HurVp8DtsAfchuWT2tOF"
+    },
+    {
+      "name": "nested-64",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": [{"a": 1}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}],
+      "random": "38d8a8acf6eeff7ed7aed5919e3b99cb",
+      "content": "f681a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616181a1616101",
+      "token": "IDjYqKz27v9-167VkZ47mctE7ZZFye7msl_Fpn3uy9fD5NjGgjYYT1R8LeLlzPPYE_eA7BtOvaJw0a98IAM1IJxfzYvemMHSOuTss0pv2i_hmD2unI_MeWx8l63WHX-feI2f-qq16c33xV8ajz6QRac1TE3WlcO6Ro50HddlGSRVMEZcc-rwm8rfrZa9YjphbfVnnGYj1um_xXobP2ryf5vZzQ"
+    },
+    {
+      "name": "expiry",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": {"status": ["active", "pending"], "price": {"min": 20, "max": 150.5}, "page": 3, "search": null, "inStock": true, "owner": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "expiresAt": 1767229200,
+      "random": "4e46bd313837282146719da4285a411c",
+      "content": "1a6955c710a6647061676503656f776e6572d825500190a6e27c3b7d4e8f5061728394a5b6657072696365a2636d6178fb4062d00000000000636d696e1466736561726368f66673746174757382666163746976656770656e64696e6767696e53746f636bf5",
+      "token": "IE5GvTE4NyghRnGdpChaQRyR22dPgxX0yEeGeEd7DkdG_24K0Y8jYMt5XKUJLEFNEASiczm-q8pEXr1pYImNVnAk5gA8NvgVe7siQScoz28IsAVNLn1cy96AaDoUCgTjPOcOAtm7GRzCx4ZsHWMgx24uWGQWwDxpGz6eThANKTi0L0n_tCmg"
+    },
+    {
+      "name": "expiry-largest",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": 3,
+      "expiresAt": 253402300799,
+      "random": "8b203e7e2c4616c4a1f94f7e2b1646a9",
+      "content": "1b0000003afff4417f03",
+      "token": "IIsgPn4sRhbEoflPfisWRqlGGqs2p5zObA5Cq27Fd1S-bf89jnLog2tudg"
+    },
+    {
+      "name": "purpose",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "invoice",
+      "value": {"status": ["active", "pending"], "price": {"min": 20, "max": 150.5}, "page": 3, "search": null, "inStock": true, "owner": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "random": "b89556f642a1e9bf16741dc313fd2c99",
+      "content": "f6a6647061676503656f776e6572d825500190a6e27c3b7d4e8f5061728394a5b6657072696365a2636d6178fb4062d00000000000636d696e1466736561726368f66673746174757382666163746976656770656e64696e6767696e53746f636bf5",
+      "token": "ILiVVvZCoem_FnQdwxP9LJkkY-qiHhArrO3SrJ42cftHPGIOeAnUJjtOmFIPjT1tuuUjhaHcfasdPxYZTZuVc9-y_vvijYwbWUUB09Pt8x2gXog1FDP0KqMohZ7_yOK-FercgJ0GHfZ_5GKTgaQprvNOAgoJO-1UjnpBSg7WUz5otBA"
+    },
+    {
+      "name": "expiry-and-purpose",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "invoice",
+      "value": {"page": 3, "id": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6", "min": 1.5},
+      "expiresAt": 1767229200,
+      "random": "000102030405060708090a0b0c0d0e0f",
+      "content": "1a6955c710a3626964d825500190a6e27c3b7d4e8f5061728394a5b6636d696efb3ff8000000000000647061676503",
+      "token": "IAABAgMEBQYHCAkKCwwNDg_0CWfShs_vj9Gr05QMkhC61w8rv2uMG7f8l7-JxBawhXELLAodzFDYl47_N_hljS2aEUSir46L1VuL4Vh1oKA"
+    },
+    {
+      "name": "purpose-not-ascii",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "facturaci\u00f3n",
+      "value": {"status": ["active", "pending"], "price": {"min": 20, "max": 150.5}, "page": 3, "search": null, "inStock": true, "owner": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "random": "647bec9d6af9381a9be22f3371991d34",
+      "content": "f6a6647061676503656f776e6572d825500190a6e27c3b7d4e8f5061728394a5b6657072696365a2636d6178fb4062d00000000000636d696e1466736561726368f66673746174757382666163746976656770656e64696e6767696e53746f636bf5",
+      "token": "IGR77J1q-Tgam-IvM3GZHTQ5Vhcpm6r5E2fFOYkgd0fWGzpMYaK9Y0M0tNqs2TY9ZXg0JsGbTMEO7ioael4GWZ4h7Qa6TNYRADPUtefu7cdRudqLOeQn8ulj7UZ_8iauOjmY8nwRc_SQo0r6YtUIY14Q3kWre5d1y7kwRwFRkqU87SY"
+    },
+    {
+      "name": "passphrase-not-ascii",
+      "passphrase": "cafe\u0301-\u00f1and\u00fa-\ud83d\udd11\ud83c\udf0a\ud83d\udddd!",
+      "value": {"status": ["active", "pending"], "price": {"min": 20, "max": 150.5}, "page": 3, "search": null, "inStock": true, "owner": "0190a6e2-7c3b-7d4e-8f50-61728394a5b6"},
+      "random": "2f5132a60a13d0ba633033000018222c",
+      "content": "f6a6647061676503656f776e6572d825500190a6e27c3b7d4e8f5061728394a5b6657072696365a2636d6178fb4062d00000000000636d696e1466736561726368f66673746174757382666163746976656770656e64696e6767696e53746f636bf5",
+      "token": "IC9RMqYKE9C6YzAzAAAYIizL1_AycQXVDiEnsoIlDNXFnERuAISiTmhTjXiKtgzHsQwD-LV4cFoD3MEbZcN-PU6tL2zeHxkuxzXq5bquhRkLUt1hjFmvLCFUHjHd-1A25TXUDxR4xyni0lvS1RTOwkydak_xudmRqaTcjWlw_f1mAo0"
+    },
+    {
+      "name": "uuid-inside-64-lists",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["0190a6e2-7c3b-7d4e-8f50-61728394a5b6"]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],
+      "random": "585282917e514154d60e91305ef5a40d",
+      "content": "f681818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181d825500190a6e27c3b7d4e8f5061728394a5b6",
+      "token": "IFhSgpF-UUFU1g6RMF71pA15COdvLrtK4hLjSVvbL6-ObhxMDXhmXlPvR5t877RtqYz1BaQe0t2d19vDHp-PF4QD_anbk030wZ48mda_01Vu4_nLKzExANq9SoDPVlxkJOrYnKK-39RjXciUtaoasLmkbFjG"
+    },
+    {
+      "name": "passphrase-with-outer-spaces",
+      "passphrase": " Test-Vectors-Only-Passphrase ",
+      "value": 3,
+      "random": "7c2db6db4a4bf74ec4e514f31e9abc5e",
+      "content": "f603",
+      "token": "IHwttttKS_dOxOUU8x6avF5SaECqx8umq-p2gvP5hJK_22I"
+    },
+    {
+      "name": "purpose-not-normalized",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "cafe\u0301",
+      "value": 3,
+      "random": "868f76be3a91ace839ba2791601a8847",
+      "content": "f603",
+      "token": "IIaPdr46kazoObonkWAaiEf_iZcapOlFrJRIyim46Ea-jUs"
+    },
+    {
+      "name": "float-negative-zero",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": -0.0,
+      "random": "e89079afff4f0504cf40e15f8458aaaa",
+      "content": "f600",
+      "token": "IOiQea__TwUEz0DhX4RYqqpFWUphCMu4_YJkkKTmvUkUwGY"
+    },
+    {
+      "name": "expiry-one-byte",
+      "passphrase": "test-vectors-only-passphrase",
+      "value": 3,
+      "expiresAt": 23,
+      "random": "af6cf8dbc94689770693cc2e871c8bd1",
+      "content": "1703",
+      "token": "IK9s-NvJRol3BpPMLocci9HPYfwF2zB_GCE2B4I_592V8EM"
+    }
+  ],
+  "negative": [
+    {
+      "name": "version-bit-changed",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "MAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "VersionError"
+    },
+    {
+      "name": "version-1",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "FAEBAAECAwQFBgcICQoL8MciuQo05jomfnXQ1S5osPhAgQ",
+      "error": "VersionError"
+    },
+    {
+      "name": "version-1-alone",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "EA",
+      "error": "VersionError"
+    },
+    {
+      "name": "reserved-bit-changed",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IQVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "reserved-bits-genuine",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IYyTrCAShOOwLtxYjWQUAYDK82rjy6fFGo2HIL7FNP9K436OJ6vb4ho",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "random-bit-changed",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IARKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-bit-changed",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6XYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "tag-bit-changed",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MMgBUq6l-VcqhqtNyoNyVERPpZhwBhycS36lzqUTsBDIZ3HR1QsIzrkwg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "cut-by-one-byte",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65A",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "one-byte-more",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MIA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "thirty-four-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEIH7tzlppsFP--r4s_Yk8Zh-W5mI0ENAsynfvZDn08Vvw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "version-byte-alone",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-empty",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-padded",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI=",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-loose-final-bits",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MJ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-newline",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI\n",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-standard-alphabet",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAyiHaUJac6pFD9LahsFOxzinYnQOFVndlOwx+TWrcfAdnvQuggn3SWJCULsbMn4bBIOF7yu3rKytaS4wIO9bHZtgy4ZsHTmnLOWqPX1vSpQvDrEtj7OrGsGFATkPHMdl3CMIANKg3kfxzj88FJVJx/hZQdCtusq3zhfuYT8pRw1tJZD29WWVBe0E36Uh0PobXz4TZfQ/3Eesr38sMEpn1iGqH2SeUSy74BRSWelxzhyCv7Zf+b9mHIDUlWD7tzKXCDGn/zAcTU4BccbTWH1tpT61TN3sIeVCLp/G7vaXcODF8Y6W8uW6BGnjtWcvThjMQDKEG+Hf7i8lheSkzX7JqyU7Cy4PH878Ra7eYGNQNFe77pGAi6Qp3+qsO6QjaW7HiWKIfA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "text-length-1-modulo-4",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MIAA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "passphrase-wrong",
+      "passphrase": "test-vectors-only-passphrasf",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "purpose-wrong",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "favorites",
+      "token": "IO5YYYUPRCMFycHKZhErtnSuWqH-V94IJLygbeuvgUaf44g31UfgIX3lSNDZZDq98MH3bKofjbrwNTnamc9Qep4O9KBGD-BiOV--RhtvzhC01_S2nOTiSc87zqmHl-Nb3-4QG5sfew712brtUsXrNUDOb7ejhq-gHJN3FWsIs2oZ4GY",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "purpose-missing",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IO5YYYUPRCMFycHKZhErtnSuWqH-V94IJLygbeuvgUaf44g31UfgIX3lSNDZZDq98MH3bKofjbrwNTnamc9Qep4O9KBGD-BiOV--RhtvzhC01_S2nOTiSc87zqmHl-Nb3-4QG5sfew712brtUsXrNUDOb7ejhq-gHJN3FWsIs2oZ4GY",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "purpose-unexpected",
+      "passphrase": "test-vectors-only-passphrase",
+      "purpose": "invoice",
+      "token": "IAVKupflXKoarTcqDclRET6WYcAYcnEt-pc6lE7AQyGdx0dULCM65MI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "expired-by-one-second",
+      "passphrase": "test-vectors-only-passphrase",
+      "now": 1767229201,
+      "token": "ILbqQOFRKSPiulD4QwEe7ejSskLb5RgXExPdNQNaX9plrBuJrewr3DwW-hY__MFnjhlZpD4b-sRi9GkS4ho1BuhJQgQFZhvBuBmLkF_LxwIqfFFfZVkiRj8ynQVGjSQOOiYVmkC8wLK4veUa3pBvbx1e-LUyPXIBioTBYuuVoG9-Spx_D1ym",
+      "error": "ExpiredError"
+    },
+    {
+      "name": "expired-and-altered",
+      "passphrase": "test-vectors-only-passphrase",
+      "now": 1767229201,
+      "token": "ILbqQOFRKSPiulD4QwEe7ejSskLb5RgXExPdNQNaX9plrBuJrewr3DwW-hY__MFnjhlZpD4b-sRi9GkS4ho1BuhJQgQFZhvBuBmLkF_LxwIqfFFfZVkiRj8ynQVGjSQOOiYVmkC8wLK4veUa3pBvbx1e-LUyPXIBioTBYuuVoG9-Spx_D1ynILbqQOFRKSPiulD4QwEe7ejSskLb5RgXExPdNQNaX9plrBuJrewr3DwW-hY__MFnjhlZpD4b-sRi9GkS4ho1BuhJQgQFZhvBuBmLkF_LxwIqfFFfZVkiRj8ynQVGjSQOOiYVmkC8wLK4veUa3pBvbx1e-LUyPXIBioTBYuuVoG9-Spx_D1ym",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "expired-and-malformed",
+      "passphrase": "test-vectors-only-passphrase",
+      "now": 1767229201,
+      "token": "INZTfTP_aAZtpg65HTheULqVOmpU_jgnlINpl3IPEEEEmT5ZNN6aNg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-long",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IBY_1NHZTENT9hpSD3dZ8GzCxL4idm5CPr9eYoT93tWt2v2z",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-long-two-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IIu_DunxFrlotD4VG8c5pVjTT--iWb0JfOjX_g5j4EjA551oVA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-long-four-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IFWIDe9oS2Uy8usEoWvXS5ebSZ3QaMvAH_ynmWegj1mQ8cFZeIfX",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-long-eight-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKqthWNE1lBn-pBhZanzDq9WisTgwicbjLX6bF940QzhPjb9MbZq6By4yQ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-too-large",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IB2rC-7TxAjz_MMpIYOREDv19hE27S-AYFuAZXyRi2CTmpLZ4JbF4dbtIw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-integer-too-small",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEeDmKLdt3dBQP2E3YQLpmQMQTXEyTc0xAE33nzVq1yDWnF-gKzecbSArQ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-holding-integer",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IJT0ahSjblO5_GOAtfh3WHPUmsCPZlrFiJ4oU6rOk3mX5EJqY1d9y-ZPdw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-holding-largest-integer",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IPpBmVI3w5c_P67oIDPcSSL8foKA9PGPM0fP35VqycBg_bp1GvqLSAiOig",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-negative-zero",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IM_NCKHgHHXbZT5tHtgEkfen1s1EwxyGAFqpMRr1-tDg7sWG4M-Nx04y-w",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-half",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IN8_C6UFJHLmXzRdwqCf66AX8wMzyq4gCAOO5jn8S7Trb9Si5w",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-single",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IFl_b7OIjqLYq2BBtE9vbDzN9tSJugiB_kJCy9dwLCGRW10ejJe8",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-nan",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IK8fdpsNX1NTX7gHZt8CBURFHbvTr6TwpO1f_mz-euv3zwDWuGjE4XLgTg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-float-infinity",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKlBhFhqTkhHdQ5TLdykoTBaK52llP3POQEetKJQkeF9by6p26s5QkWzRg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-keys-unsorted",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKkJUDM1nxBCLdq9XGDfRjEn6JBI3MR2HXmpNCeBUvP3n40xZIEBxKI",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-keys-sorted-as-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IN2iLIAlbE5LMO4vAAY--KAL8lIYV0bYx7zGv1KHfjR8HV6pRaZUEWvh",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-key-repeated",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IObAtUtom8ckJI4j3DcK99BywHXbQjciZhNO348M_wZLY2y3gy2QrWA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-key-integer",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "INNi79GyUU6aEzOODhRWA9fj7S3AkCOflOhu-KEzsQJKCNlhTQ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-key-uuid-tag",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IJ1fEptxZsBDGB6zmxahXdHz-2E7UcOP1No_28dqZRnzheEApRgVh0pM6_IIyW0lTALj--TtTA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-uuid-as-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IP_HH4F_R-MHSnphcwxPGa6LU7EyslixoOvFxImnIPuz5JMHiyzt5j4tdeCWM4l5zsV0Ay3VlMP7oKSa9BBLyif3TOf7Lo1w",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-uuid-short",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IPdsPmIh9iTt7S7-V8E7RWOTCACYuCuAUfUSTt5hoDHDg0vYn_3Q3SwkW-k-6caaufB63Q",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-uuid-long-tag",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IOMT378PhZxSiCKP0XDTZ97cm6trRbfLD54qydK8A4oXxC7YCoTX7h18xgCYQrxd9tOAGWEx",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-uuid-tag-over-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IAyCcQOaBCwFK2H0XluTpoZfSPEkebzHofEqfV-og-bpYJKvG1oVxQA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-tag-unknown",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "ICeBj67VsHsqj_-EHBDbHbPuI26tmUAkdloLzDKjCx_J8GNe",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IE5f5L_QblYYgb7rJfEDk7PuFpotyIkgtkwssOjQTe8_Wc7F",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-undefined",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEKprasX1kwDVR1sUYDfF16a149G7oM8ayZQAhyOMeDPGWw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-list-indefinite",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "ICvxPJtVw7pjbr1NDDBQVoJVpRSk91mBYbI4RdVG-18dLHpgrg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-indefinite",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "INGGqt8DyPfG2KhitlKatE_ULf6sACKDzP2KxlohxW692gEQxkM",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-reserved-length",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IC1oqTHXVKYAcVbG7RvRTmM-ShttupxMA7AhAdLQ2cCT17k",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-long-length",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IDUUhzeCImW878l-Y_BIs7fvtPyDMboMDSNrdxfsUE4orEly8g",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-not-utf-8",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "INY5032ompLiD23ZT6kAMSB69IW_j1FCFlNz23YPJLq6ejrQtg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-surrogate",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IPi-0qQ5XnketI0GGTXg56aU-jtvnppQYgFU4QryRH-ll6SZT3U",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-overlong",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "INCywPNatm1Hk7CpFRySrRytLnZqY42LT9kcLPELqnWSNc1Rjw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-key-not-utf-8",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IGE1OVaq2QS355h1EWEKu-0bOlIh2zQd2TNen_3bj384EavHhulY",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-nested-65",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKYZN9Tm2BB3xh4BPCpOUhE7ytYpTN4CRVGHfCg5C1A_VxG3ynxLxJnrJpjhjlE5tZ2qr--R3NDBtWMsyc2kNGxKQxsyvoKkd8iCeUiFynsxgROSn-hI9hdTJXXH6eRXz19jOv2s3HmV6uoGzhy3zz_7MRvwN28iW8YE9iSPusVczjrof3odlqZqfcA82qVsU3zU7k6xPDwyajR8-05hBUiKUw",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-list-cut",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IJ0J_DpijsW0uiKOp81MwryR_v9kBR1ZGulQuR9jnU4tY949",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-object-without-last-value",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "INRKw2THpTFsmzwM6DSYCGuYBZ4q2nLZOoW6TGx07SjKbFNFGg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-cut",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IJ_c26V80yoo_PjiS_bq8RjUKKjUqNhT-Z9a5l5dlw7Wd9N7",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-list-claims-2-53",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IFsjP7d7hTtKHpt7wxSjTUvw0KoXxqfSXLzv0iRyUCoV_r-AzAyOrt4CrQ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-object-claims-2-53",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IGko5dvpzAUJMrYx00MhGJvXg-70Rhxh3XFrl1MjydtFow7jP--GST0gHQ",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-claims-2-64",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "ICqdu8J_iwT8L5wCLlBmA1sCyk4V-JLvTzigmdeUJXqHdnqhyKsjlwOHdA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-bytes-left-over",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEqe9rPtHngeM2HFVMFUlwc05MPGUVMMcGuSakWq2W1aoane",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-without-value",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKuYNT-7VOABB5znI83pXNfVkMTICgML19u4iKoyI1X7vEAUfCo",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-negative",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IGobxKBUPvW9QDelfL81U5l67bC2T_aQbA3Z1jHouc7Tr4k",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-float",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IFYRy-sQMUpap8-L43sZ25rLIO9AYAmn-9s5CIRqyl-137UiEnyJKbuM1g",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-long",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "ILZQuRwbyGVeNVK-Vo01oiFFfs8bBrYinlRKHO2tskyo7_2JV01H3B3Wig",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-too-large",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IIaIk659OPt-dZjJ0MqRPWvpCZNrcKGIVuODcbn4C06dRZaa_5cBFloIig",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-text",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEtupfs9n-ijKU3FlmUrfA1LPE5j2d1Clp0NBj1uGr-UPanrGcWWyF9jBwLt",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-expiry-false",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IBAHXtqU3xEP6fqrs_MiHKXEGCbNfcQbZ8BvKKbKby9WMvc",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-negative-integer-long",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IEGBa5jWktspXByoZNl5BARJR7erw5kwo6-zsaKc2h-XnPBT",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-list-long-count",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IMzUIk3fgvlyBa8L4BWSWbTYjnuFaeYI9dZaPPQsNZWOm1v1PA",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-object-long-count",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IKzeyrewh0BgktTt8nha8QEg7elcRL5raqKSnTuCIai-Oga1-s4m",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-simple-value",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IM1cjwc1IfaPBDV3lQJlYJwGkykSCgk_7ecTZMNO4BvxuXg",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-simple-value-two-bytes",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IO9vnzLs3xiB4xoXqEIyTiw-VQai5WQ5-R_-bR5M-hHsesMn",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-uuid-long-length",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IDVWyT6pohB52besty7YMA9qRiFl3uQeWHLeSQTRzYaA4--vGyNQY4M5PtAFxzhZhoGn5Axf",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-above-unicode",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "ILKFtbOIwh4ky24UlC4P7OylydqV_8c9-xUSp9EyYiMhGz7E73SG",
+      "error": "InvalidTokenError"
+    },
+    {
+      "name": "content-text-ends-inside-character",
+      "passphrase": "test-vectors-only-passphrase",
+      "token": "IJxeApiM29cTm6458YkmpXEyWzq_W6tpsyCN1wsetXJNpHY55g",
+      "error": "InvalidTokenError"
+    }
+  ]
+}

@@ -1,52 +1,55 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { encodeToken } from '#lacre/envelope.js'
-import { ExpiredError, LacreError, UnknownCodecError } from '#lacre/errors.js'
-import { Mode } from '#lacre/lacre.model.js'
-import { AlterationOutcome } from './fixtures.model.js'
-import type { AlterationCheck, FavoriteValues, FlagCombinationCase } from './fixtures.model.js'
-import { FIXTURES } from './lacre.fixtures.js'
-import { allRejected, bitFlips, lengthChanges, outcomeOf, verdictsOf } from './tokens.utils.js'
+import { fromBase64Url, toBase64Url } from '#lacre/base64url.js'
+import { concatBytes } from '#lacre/concat-bytes.js'
+import { LacreErrorName } from '#lacre/lacre.model.js'
+import { openWith, sealWith } from '#lacre/token.js'
+import { mainKeyOf } from './token.adapter.js'
+import { NOW, PASSPHRASE } from './token.fixtures.js'
 
-const { context } = FIXTURES
+const mainKey = mainKeyOf(PASSPHRASE)
 
-const { ids, favorites, favoritesDecoding } = FIXTURES.envelope
+const expiredToken = await sealWith(
+  { id: '0190a6e2-7c3b-7d4e-8f50-61728394a5b6', page: 3 },
+  { expiresIn: 1, purpose: 'invoice' },
+  { mainKey, random: new Uint8Array(16).fill(7), now: NOW - 60 },
+)
 
-const { flagCombinations, failureStages } = FIXTURES.tampering
+const bytes = fromBase64Url(expiredToken)
 
-const modes = Object.values(Mode)
+const failureOf = (altered: Uint8Array) =>
+  openWith(toBase64Url(altered), { purpose: 'invoice' }, { mainKey, now: NOW }).then(
+    () => 'opened',
+    (error: Error) => error.name,
+  )
 
-const failuresPastTheTag = `${ExpiredError.name}, ${UnknownCodecError.name} or a codec failure`
-
-const issue = (mode: Mode, { options }: FlagCombinationCase) =>
-  encodeToken(ids, { ...favorites, mode, ...options }, context)
-
-const checkIn = (mode: Mode) => {
-  const check: AlterationCheck<FavoriteValues> = {
-    options: { ...favoritesDecoding, mode },
-    now: context.now,
-    outcomes: failureStages.outcomes,
-  }
-  return check
+const flipBit = (bit: number) => {
+  const offset = Math.floor(bit / 8)
+  return bytes.with(offset, (bytes.at(offset) ?? 0) ^ (1 << (bit % 8)))
 }
 
-describe('tampering', () => {
-  describe.each(modes)('a %s token', (mode) => {
-    describe.each(flagCombinations)('$label', (flagCombination) => {
-      it(`is accepted unaltered, so the rejections below come from the alterations (${flagCombination.source})`, async () => {
-        expect(await outcomeOf(await issue(mode, flagCombination), checkIn(mode))).toBe(
-          AlterationOutcome.Accepted,
-        )
-      })
+describe('a token that is altered and expired', () => {
+  it('fails as expired when nothing is altered', async () => {
+    expect(await failureOf(bytes)).toBe(LacreErrorName.Expired)
+  })
 
-      it(`is rejected with a ${LacreError.name} after a flip of any one of its bits, never by ${failuresPastTheTag}, which come after its tag (${flagCombination.source}, and the decode order of the ${failureStages.source})`, async () => {
-        const alterations = bitFlips(await issue(mode, flagCombination))
-        expect(await verdictsOf(alterations, checkIn(mode))).toEqual(allRejected(alterations))
-      })
+  it('fails with a version error when any of its four version bits is flipped', async () => {
+    const failures = await Promise.all([4, 5, 6, 7].map((bit) => failureOf(flipBit(bit))))
+    expect(new Set(failures)).toEqual(new Set([LacreErrorName.Version]))
+  })
 
-      it(`is rejected with a ${LacreError.name} when cut to any shorter length, down to no byte, or given one more byte, never by ${failuresPastTheTag}, which come after its tag (${flagCombination.source}, and the decode order of the ${failureStages.source})`, async () => {
-        const alterations = lengthChanges(await issue(mode, flagCombination))
-        expect(await verdictsOf(alterations, checkIn(mode))).toEqual(allRejected(alterations))
-      })
-    })
+  it('is an invalid token when any other of its bits is flipped', async () => {
+    const otherBits = Array.from({ length: bytes.length * 8 }, (_entry, bit) => bit).filter(
+      (bit) => bit < 4 || bit > 7,
+    )
+    const failures = await Promise.all(otherBits.map((bit) => failureOf(flipBit(bit))))
+    expect(new Set(failures)).toEqual(new Set([LacreErrorName.InvalidToken]))
+  })
+
+  it('is an invalid token when it is cut at any byte, or is one byte longer', async () => {
+    const cuts = Array.from({ length: bytes.length }, (_entry, end) => bytes.subarray(0, end))
+    const failures = await Promise.all(
+      [...cuts, concatBytes(bytes, new Uint8Array(1))].map(failureOf),
+    )
+    expect(new Set(failures)).toEqual(new Set([LacreErrorName.InvalidToken]))
   })
 })

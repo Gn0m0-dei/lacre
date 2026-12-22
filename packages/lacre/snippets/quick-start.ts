@@ -1,26 +1,19 @@
 // #region quick-start
-import { Buffer } from 'node:buffer'
-import { decode, encode, idSet, keyring, Mode } from '@gn0m0-dei/lacre'
+import { createLacre } from '@gn0m0-dei/lacre'
 // #endregion
 
 export const quickStart = async () => {
   // #region quick-start
-  const masterKey = Buffer.from(process.env.LACRE_MASTER_KEY ?? '', 'base64url')
-  const keys = keyring({ active: 1, keys: { 1: masterKey } })
+  const lacre = createLacre({ passphrase: process.env.LACRE_PASSPHRASE })
 
-  const token = await encode([5, 12, 87], {
-    codec: idSet,
-    mode: Mode.Seal,
-    keys,
-    purpose: 'favorites',
+  const token = await lacre.seal({
+    status: ['active', 'pending'],
+    minPrice: 20,
+    search: 'lamp',
+    page: 3,
   })
 
-  const result = await decode(token, {
-    codecs: { favorites: idSet },
-    mode: Mode.Seal,
-    keys,
-    purpose: 'favorites',
-  })
+  const { value } = await lacre.open(token)
   // #endregion
-  return result
+  return value
 }

@@ -1,17 +1,10 @@
-// #region expiry
-import { encode, idSet, Mode } from '@gn0m0-dei/lacre'
-// #endregion
-import type { Keyring } from '@gn0m0-dei/lacre'
+import type { Lacre } from '@gn0m0-dei/lacre'
 
-export const expiry = async (keys: Keyring) => {
+export const expiry = async (lacre: Lacre) => {
   // #region expiry
-  const token = await encode([5, 12, 87], {
-    codec: idSet,
-    mode: Mode.Seal,
-    keys,
-    purpose: 'favorites',
-    expiresIn: 7 * 24 * 60 * 60,
-  })
+  const token = await lacre.seal({ invoice: 1042 }, { expiresIn: 7 * 24 * 60 * 60 })
+
+  const { value, expiresAt } = await lacre.open(token)
   // #endregion
-  return token
+  return { value, expiresAt }
 }

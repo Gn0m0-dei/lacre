@@ -34,7 +34,7 @@ export default defineConfig({
               patterns: [
                 {
                   regex: '^\\.\\./',
-                  message: 'Import through #lacre, #test or #scripts; only ./ is relative.',
+                  message: 'Import through a # alias of package.json; only ./ is relative.',
                 },
               ],
             },
@@ -77,7 +77,10 @@ export default defineConfig({
         },
       },
       { files: ['**/test/**'], plugins: ['vitest'], rules: { 'no-magic-numbers': 'off' } },
-      { files: ['packages/lacre/snippets/**'], rules: { 'no-magic-numbers': 'off' } },
+      {
+        files: ['packages/lacre/snippets/**'],
+        rules: { 'no-magic-numbers': 'off', 'no-console': ['error', { allow: ['log'] }] },
+      },
       {
         files: ['**/vite.config.ts', 'lint/lacre.plugin.ts', 'site/astro.config.ts'],
         rules: { 'no-restricted-exports': 'off' },

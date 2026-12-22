@@ -4,3 +4,4 @@ coverage/
 .astro/
 packages/lacre/README.md
 packages/lacre/LICENSE
+.vitest/

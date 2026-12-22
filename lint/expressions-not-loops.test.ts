@@ -51,8 +51,8 @@ const valid: RuleTester.ValidTestCase[] = [
     code: 'function keysOf(record) { const keys = []; let key; for (key in record) { if (Object.hasOwn(record, key)) { keys.push(key) } } return keys }',
   },
   {
-    name: 'the generic codec walk of envelope.ts',
-    code: 'const ownCodecNames = <Values>(codecs: CodecRecord<Values>) => { const names: CodecName<Values>[] = []; for (const name in codecs) { if (Object.hasOwn(codecs, name)) { names.push(name) } } return names }',
+    name: 'a generic for...in collecting own keys of a typed record',
+    code: 'const ownNames = <Entry>(record: NamedRecord<Entry>) => { const names: EntryName<Entry>[] = []; for (const name in record) { if (Object.hasOwn(record, name)) { names.push(name) } } return names }',
   },
   { name: 'forEach', code: 'items.forEach((item) => { handle(item) })' },
   { name: 'map', code: 'const doubled = items.map((item) => item * 2)' },

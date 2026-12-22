@@ -1,16 +1,17 @@
 {
   "name": "@gn0m0-dei/lacre",
-  "version": "1.0.0",
-  "description": "Tamper-proof, compact links with no database: sign or seal small payloads such as id sets into URL-safe tokens with HMAC-SHA256 or AES-256-GCM.",
+  "version": "2.0.0",
+  "description": "Any value in a URL, encrypted with one passphrase: seal filters, lists of ids or any JSON-like value into a compact token with AES-256-GCM, and open it again, with an optional expiry and purpose.",
   "keywords": [
     "aes-gcm",
-    "compact",
-    "hmac",
-    "id-set",
-    "signed-urls",
+    "cbor",
+    "encryption",
+    "expiring-links",
+    "passphrase",
     "stateless",
-    "tamper-proof",
-    "url-state"
+    "url-state",
+    "url-token",
+    "web-crypto"
   ],
   "license": "MIT",
   "repository": {
@@ -26,7 +27,6 @@
   "types": "./dist/index.d.ts",
   "imports": {
     "#lacre/*": "./src/*",
-    "#scripts/*": "./scripts/*",
     "#snippets/*": "./snippets/*",
     "#test/*": "./test/*"
   },
@@ -38,7 +38,6 @@
     "build": "vp pack",
     "smoke": "node scripts/smoke.mjs",
     "test": "vp test run --coverage",
-    "vectors": "vpx ./scripts/generate-vectors.ts",
     "prepack": "vp pack && node -e \"['README.md', 'LICENSE'].forEach((file) => require('node:fs').copyFileSync('../../' + file, file))\""
   },
   "devDependencies": {

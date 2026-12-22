@@ -4,7 +4,7 @@ import java.util.Base64;
 
 final class Base64Url {
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
-  static final Base64.Decoder DECODER = Base64.getUrlDecoder();
+  private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
   private Base64Url() {}
 
@@ -13,16 +13,14 @@ final class Base64Url {
   }
 
   static byte[] decode(String text) {
-    if (!text.chars().allMatch(Base64Url::isUrlSymbol)) {
-      throw new TamperedException();
-    }
-    if (text.length() % Config.Base64Rules.QUANTUM_LENGTH
-        == Config.Base64Rules.REJECTED_REMAINDER) {
-      throw new TamperedException();
+    if (!text.chars().allMatch(Base64Url::isUrlSymbol)
+        || text.length() % Config.Base64Rules.QUANTUM_LENGTH
+            == Config.Base64Rules.REJECTED_REMAINDER) {
+      throw new InvalidTokenException();
     }
     byte[] data = DECODER.decode(text);
     if (!encode(data).equals(text)) {
-      throw new TamperedException();
+      throw new InvalidTokenException();
     }
     return data;
   }

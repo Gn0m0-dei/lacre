@@ -1,189 +1,122 @@
 package io.github.gn0m0_dei.lacre;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 
-import io.github.gn0m0_dei.lacre.SharedCases.PlanEnvelope;
-import io.github.gn0m0_dei.lacre.SharedCases.SpecSection11;
-import io.github.gn0m0_dei.lacre.SharedCases.SpecSection5;
 import io.github.gn0m0_dei.lacre.VectorFile.NegativeVector;
 import io.github.gn0m0_dei.lacre.VectorFile.PositiveVector;
+import io.github.gn0m0_dei.lacre.VectorFile.Vectors;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 final class VectorsTest {
-  private static final String POSITIVE = "io.github.gn0m0_dei.lacre.VectorCases#positive";
-  private static final String NEGATIVE = "io.github.gn0m0_dei.lacre.VectorCases#negative";
+  private static final Vectors VECTORS = VectorFile.load();
+  private static final Map<String, Class<? extends LacreException>> ERRORS =
+      Map.of(
+          "InvalidTokenError", InvalidTokenException.class,
+          "ExpiredError", ExpiredException.class,
+          "VersionError", VersionException.class);
+  private static final Map<String, String> MESSAGES =
+      Map.of(
+          "InvalidTokenError", "lacre: invalid token",
+          "ExpiredError", "lacre: token expired",
+          "VersionError", "lacre: unsupported token version");
 
-  @Test
-  void theSpecSection11FileHasVersion1AndUniqueNames() {
-    assertEquals(SpecSection11.VERSION, VectorCases.VECTORS.version());
-    List<String> names = names();
-    assertEquals(names.size(), Set.copyOf(names).size());
+  static List<PositiveVector> positive() {
+    return VECTORS.positive();
+  }
+
+  static List<NegativeVector> negative() {
+    return VECTORS.negative();
+  }
+
+  static Stream<NegativeVector> negativeWithAnyClock() {
+    return VECTORS.negative().stream().filter(vector -> vector.now().isEmpty());
   }
 
   @Test
-  void theFileHoldsAtLeastTheLesson78CountsOf14PositiveAnd37NegativeVectors() {
-    assertTrue(
-        VectorCases.VECTORS.positive().size() >= SpecSection11.LESSON_78_MIN_POSITIVE,
-        Integer.toString(VectorCases.VECTORS.positive().size()));
-    assertTrue(
-        VectorCases.VECTORS.negative().size() >= SpecSection11.LESSON_78_MIN_NEGATIVE,
-        Integer.toString(VectorCases.VECTORS.negative().size()));
+  void theFileHoldsVersion2With28PositiveAnd81NegativeVectors() {
+    assertEquals(2, VECTORS.version());
+    assertEquals(28, VECTORS.positive().size());
+    assertEquals(81, VECTORS.negative().size());
   }
 
-  @Test
-  void theFileHoldsTheVectorsThatLesson78AndPlan65Name() {
-    Set<String> positive =
-        VectorCases.VECTORS.positive().stream()
-            .map(PositiveVector::name)
-            .collect(Collectors.toSet());
-    Set<String> negative =
-        VectorCases.VECTORS.negative().stream()
-            .map(NegativeVector::name)
-            .collect(Collectors.toSet());
-    assertTrue(positive.containsAll(SpecSection11.LESSON_78_POSITIVE_NAMES), positive.toString());
-    assertTrue(negative.containsAll(SpecSection11.LESSON_78_NEGATIVE_NAMES), negative.toString());
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("positive")
+  void aPositiveVectorHasItsContent(PositiveVector vector) {
+    ValueWriter content = new ValueWriter();
+    content.write(vector.expiresAt().orElse(null));
+    content.write(vector.value());
+    assertEquals(vector.content(), Fixtures.hex(content.toByteArray()));
   }
 
-  @Test
-  void theLesson78PurposesAreReadAsUtf8AndNeverNormalized() {
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("positive")
+  void aPositiveVectorIsSealedToItsToken(PositiveVector vector) {
+    SealOptions options = SealOptions.defaults().withPurpose(vector.purpose().orElse(null));
+    SealOptions sealed =
+        vector.expiresAt().isPresent() ? options.withExpiresIn(Duration.ofSeconds(1)) : options;
+    long now = vector.expiresAt().orElse(Fixtures.NOW) - 1;
+    byte[] mainKey = Fixtures.mainKey(vector.passphrase());
+    assertEquals(vector.token(), Token.seal(vector.value(), sealed, mainKey, vector.random(), now));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("positive")
+  void aPositiveVectorOpensUpToTheSecondOfItsExpiry(PositiveVector vector) {
+    Opened opened =
+        Token.open(
+            vector.token(),
+            OpenOptions.defaults().withPurpose(vector.purpose().orElse(null)),
+            Fixtures.mainKey(vector.passphrase()),
+            vector.expiresAt().orElse(Fixtures.NOW));
+    assertEquals(VectorFile.opened(vector.value()), opened.value());
+    assertEquals(vector.expiresAt().map(Instant::ofEpochSecond), opened.expiresAt());
+  }
+
+  // The date of the expired error proves that the key was right, without a clock to fix.
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("positive")
+  void aPositiveVectorOpensThroughThePublicClassOrSaysWhenItExpired(PositiveVector vector) {
+    OpenOptions options = OpenOptions.defaults().withPurpose(vector.purpose().orElse(null));
+    Lacre lacre = Fixtures.lacre(vector.passphrase());
+    Optional<Instant> expiry = vector.expiresAt().map(Instant::ofEpochSecond);
+    if (expiry.isPresent() && expiry.get().isBefore(Instant.now())) {
+      ExpiredException error =
+          assertThrowsExactly(ExpiredException.class, () -> lacre.open(vector.token(), options));
+      assertEquals(expiry.get(), error.expiresAt());
+      return;
+    }
     assertEquals(
-        SpecSection11.SPACES_AND_CASE_PURPOSE,
-        positiveNamed(SpecSection11.SPACES_AND_CASE_VECTOR).purpose());
-    assertEquals(SpecSection11.NFD_PURPOSE, positiveNamed(SpecSection11.NFD_VECTOR).purpose());
-  }
-
-  @Test
-  void noAllowedCodecsHasAnEmptyCodecListPerSpecSection8() {
-    NegativeVector vector =
-        VectorCases.VECTORS.negative().stream()
-            .filter(candidate -> candidate.name().equals(SpecSection11.NO_ALLOWED_CODECS))
-            .findFirst()
-            .orElseThrow();
-    assertEquals(List.of(), vector.codecs());
-  }
-
-  @Test
-  void everySealVectorAndNoSignVectorCarriesANonce() {
-    for (PositiveVector vector : VectorCases.VECTORS.positive()) {
-      assertEquals(vector.mode() == Mode.SEAL, vector.nonce().isPresent(), vector.name());
-      vector.nonce().ifPresent(nonce -> assertEquals(SpecSection5.NONCE_LENGTH, nonce.length));
-    }
+        new Opened(VectorFile.opened(vector.value()), expiry), lacre.open(vector.token(), options));
   }
 
   @ParameterizedTest(name = "{0}")
-  @MethodSource(POSITIVE)
-  void encodeTokenGivesTheExactSpecSection11Token(PositiveVector vector) {
-    Supplier<byte[]> nonces =
-        () -> vector.nonce().orElseGet(() -> fail("sign mode drew a nonce: " + vector.name()));
-    String token =
-        vector
-            .input()
-            .fold(
-                ids -> encode(vector, ids, Lacre.ID_SET, nonces),
-                bytes -> encode(vector, bytes, Lacre.BYTES, nonces));
-    assertEquals(vector.token(), token);
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @MethodSource(POSITIVE)
-  void decodeTokenGivesBackTheSpecSection11InputKeyIdAndExpiry(PositiveVector vector) {
-    vector
-        .input()
-        .accept(
-            ids -> assertEquals(ids, decode(vector, Lacre.ID_SET).value()),
-            bytes -> assertArrayEquals(bytes, decode(vector, Lacre.BYTES).value()));
-    Decoded<Object> decoded = decode(vector, VectorCases.codec(vector.codec()));
-    assertEquals(vector.codec(), decoded.codec());
-    assertEquals(vector.activeKeyId(), decoded.keyId());
-    Optional<Instant> expiresAt =
-        vector.expiresIn().isPresent()
-            ? Optional.of(Instant.ofEpochSecond(vector.now() + vector.expiresIn().getAsLong()))
-            : Optional.empty();
-    assertEquals(expiresAt, decoded.expiresAt());
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @MethodSource(NEGATIVE)
-  void decodeTokenRaisesTheSpecSection11ErrorWithItsMessage(NegativeVector vector) {
-    Class<? extends LacreException> expected = VectorCases.error(vector.error());
-    List<RuntimeException> codecFailures = new ArrayList<>();
+  @MethodSource("negative")
+  void aNegativeVectorFailsWithItsError(NegativeVector vector) {
+    OpenOptions options = OpenOptions.defaults().withPurpose(vector.purpose().orElse(null));
+    byte[] mainKey = Fixtures.mainKey(vector.passphrase());
+    long now = vector.now().orElse(Fixtures.NOW);
     LacreException error =
-        assertThrows(
-            LacreException.class,
-            () ->
-                Envelope.decodeToken(
-                    vector.token(),
-                    VectorCases.recordingAllowed(vector.codecs(), codecFailures),
-                    vector.mode(),
-                    SharedKeyrings.vectorKeys(VectorCases.VECTORS, PlanEnvelope.ACTIVE_KEY_ID),
-                    vector.purpose(),
-                    Duration.ofSeconds(vector.clockTolerance().orElse(0)),
-                    vector.now()));
-    assertSame(expected, error.getClass());
-    assertEquals(VectorCases.MESSAGES.get(expected), error.getMessage());
-    assertTrue(codecFailures.size() <= 1, codecFailures::toString);
-    assertSame(codecFailures.stream().findFirst().orElse(null), error.getCause());
+        assertThrowsExactly(
+            ERRORS.get(vector.error()), () -> Token.open(vector.token(), options, mainKey, now));
+    assertEquals(MESSAGES.get(vector.error()), error.getMessage());
+    assertNull(error.getCause());
   }
 
-  private static <I> String encode(
-      PositiveVector vector, I value, Codec<? super I, ?> codec, Supplier<byte[]> nonces) {
-    EncodeOptions options = EncodeOptions.defaults();
-    if (vector.expiresIn().isPresent()) {
-      options = options.withExpiresIn(Duration.ofSeconds(vector.expiresIn().getAsLong()));
-    }
-    if (vector.pad().isPresent()) {
-      options = options.withPad(SharedCases.ints(vector.pad().orElseThrow()));
-    }
-    return Envelope.encodeToken(
-        value,
-        codec,
-        vector.mode(),
-        SharedKeyrings.vectorKeys(VectorCases.VECTORS, vector.activeKeyId()),
-        vector.purpose(),
-        options,
-        nonces,
-        vector.now());
-  }
-
-  private static <V> Decoded<V> decode(PositiveVector vector, Codec<?, ? extends V> codec) {
-    return Envelope.decodeToken(
-        vector.token(),
-        Map.of(vector.codec(), codec),
-        vector.mode(),
-        SharedKeyrings.vectorKeys(VectorCases.VECTORS, vector.activeKeyId()),
-        vector.purpose(),
-        Duration.ZERO,
-        vector.now());
-  }
-
-  private static PositiveVector positiveNamed(String name) {
-    return VectorCases.VECTORS.positive().stream()
-        .filter(vector -> vector.name().equals(name))
-        .findFirst()
-        .orElseThrow();
-  }
-
-  private static List<String> names() {
-    return Stream.concat(
-            VectorCases.VECTORS.positive().stream().map(PositiveVector::name),
-            VectorCases.VECTORS.negative().stream().map(NegativeVector::name))
-        .toList();
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("negativeWithAnyClock")
+  void aNegativeVectorFailsThroughThePublicOpen(NegativeVector vector) {
+    OpenOptions options = OpenOptions.defaults().withPurpose(vector.purpose().orElse(null));
+    Lacre lacre = Fixtures.lacre(vector.passphrase());
+    assertThrowsExactly(ERRORS.get(vector.error()), () -> lacre.open(vector.token(), options));
   }
 }

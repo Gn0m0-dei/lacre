@@ -1,45 +1,30 @@
 #[derive(Clone, Copy)]
 pub(crate) struct Lacre {
-    pub(crate) header: Header,
-    pub(crate) padding: Padding,
+    pub(crate) token: Token,
     pub(crate) crypto: Crypto,
+    pub(crate) passphrase_min_code_points: usize,
     pub(crate) purpose: PurposeLength,
+    pub(crate) max_expiry: u64,
     pub(crate) base64url: Base64Url,
-    pub(crate) varint: Varint,
-    pub(crate) codec_ids: CodecIds,
+    pub(crate) value: Value,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Header {
+pub(crate) struct Token {
     pub(crate) version: u8,
     pub(crate) version_shift: u32,
-    pub(crate) mode_shift: u32,
-    pub(crate) mode_mask: u8,
-    pub(crate) expires_flag: u8,
-    pub(crate) padded_flag: u8,
-    pub(crate) wire_sign: u8,
-    pub(crate) wire_seal: u8,
-    pub(crate) base_length: usize,
-    pub(crate) expiry_length: usize,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct Padding {
-    pub(crate) marker: u8,
-    pub(crate) fill: u8,
-    pub(crate) marker_length: usize,
-    pub(crate) min_bucket: usize,
-    pub(crate) max_bucket: usize,
+    pub(crate) version_byte: u8,
+    pub(crate) version_length: usize,
+    pub(crate) random_length: usize,
+    pub(crate) min_length: usize,
 }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Crypto {
-    pub(crate) info_prefix: &'static [u8],
-    pub(crate) info_separator: u8,
-    pub(crate) master_key_length: usize,
-    pub(crate) subkey_length: usize,
-    pub(crate) tag_length: usize,
-    pub(crate) nonce_length: usize,
+    pub(crate) label: &'static [u8],
+    pub(crate) label_end: u8,
+    pub(crate) iterations: u32,
+    pub(crate) main_key_length: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -57,69 +42,71 @@ pub(crate) struct Base64Url {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Varint {
-    pub(crate) group_bits: u32,
-    pub(crate) group_mask: u8,
-    pub(crate) continuation_bit: u8,
-    pub(crate) max_bytes: u32,
-    pub(crate) max_id: u64,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct CodecIds {
-    pub(crate) reserved: u8,
-    pub(crate) id_set: u8,
-    pub(crate) bytes: u8,
+pub(crate) struct Value {
+    pub(crate) max_integer: i64,
+    pub(crate) max_levels: usize,
+    pub(crate) shown_key_characters: usize,
+    pub(crate) min_entry_bytes: u64,
 }
 
 pub(crate) const LACRE: Lacre = Lacre {
-    header: Header {
-        version: 1,
+    token: Token {
+        version: 2,
         version_shift: 4,
-        mode_shift: 2,
-        mode_mask: 0b11,
-        expires_flag: 0b10,
-        padded_flag: 0b01,
-        wire_sign: 0,
-        wire_seal: 1,
-        base_length: 3,
-        expiry_length: 4,
-    },
-    padding: Padding {
-        marker: 0x80,
-        fill: 0x00,
-        marker_length: 1,
-        min_bucket: 1,
-        max_bucket: 65_536,
+        version_byte: 0x20,
+        version_length: 1,
+        random_length: 16,
+        min_length: 35,
     },
     crypto: Crypto {
-        info_prefix: b"lacre-v1",
-        info_separator: 0x00,
-        master_key_length: 32,
-        subkey_length: 32,
-        tag_length: 16,
-        nonce_length: 12,
+        label: b"lacre-v2",
+        label_end: 0x00,
+        iterations: 600_000,
+        main_key_length: 32,
     },
+    passphrase_min_code_points: 16,
     purpose: PurposeLength {
         min_bytes: 1,
         max_bytes: 255,
     },
+    max_expiry: 253_402_300_799,
     base64url: Base64Url {
         symbol_62: b'-',
         symbol_63: b'_',
         quantum_length: 4,
         rejected_remainder: 1,
     },
-    varint: Varint {
-        group_bits: 7,
-        group_mask: 0x7f,
-        continuation_bit: 0x80,
-        max_bytes: 8,
-        max_id: (1 << 53) - 1,
-    },
-    codec_ids: CodecIds {
-        reserved: 0,
-        id_set: 1,
-        bytes: 2,
+    value: Value {
+        max_integer: (1 << 53) - 1,
+        max_levels: 64,
+        shown_key_characters: 64,
+        min_entry_bytes: 2,
     },
 };
+
+pub(crate) mod cbor {
+    pub(crate) const MAJOR_SHIFT: u32 = 5;
+    pub(crate) const INFO_MASK: u8 = 0b1_1111;
+
+    pub(crate) const UNSIGNED: u8 = 0;
+    pub(crate) const NEGATIVE: u8 = 1;
+    pub(crate) const BYTES: u8 = 2;
+    pub(crate) const TEXT: u8 = 3;
+    pub(crate) const LIST: u8 = 4;
+    pub(crate) const OBJECT: u8 = 5;
+    pub(crate) const TAG: u8 = 6;
+
+    pub(crate) const MAX_DIRECT: u8 = 23;
+    pub(crate) const ONE_BYTE: u8 = 24;
+    pub(crate) const TWO_BYTES: u8 = 25;
+    pub(crate) const FOUR_BYTES: u8 = 26;
+    pub(crate) const EIGHT_BYTES: u8 = 27;
+
+    pub(crate) const FALSE: u8 = 0xf4;
+    pub(crate) const TRUE: u8 = 0xf5;
+    pub(crate) const NULL: u8 = 0xf6;
+    pub(crate) const FLOAT: u8 = 0xfb;
+
+    pub(crate) const UUID_TAG: u64 = 37;
+    pub(crate) const UUID_LENGTH: u64 = 16;
+}

@@ -1,332 +1,131 @@
-/// The core, its vector entry points and its helpers are not exported.
+/// The core and the entry points that take the random bytes and the clock are
+/// not exported.
 ///
 /// ```
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
+/// use lacre::Lacre;
 /// ```
 ///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::crypto;
+/// ```compile_fail,E0603
+/// use lacre::token::seal_with;
 /// ```
 ///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::header;
+/// ```compile_fail,E0603
+/// use lacre::crypto::MainKey;
 /// ```
 ///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::envelope;
+/// ```compile_fail,E0432
+/// use lacre::seal_with;
 /// ```
 ///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::Environment;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::encode_token;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::decode_token;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::encode_token_async;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::decode_token_async;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::known_key;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::pad;
-/// ```
-///
-/// ```compile_fail
-/// use lacre::{IdSet, IdSetCodec, StaticKeyring, decode, encode};
-/// let _ = (encode::<IdSetCodec, StaticKeyring>, decode::<IdSet, StaticKeyring>);
-/// use lacre::unpad;
+/// ```compile_fail,E0432
+/// use lacre::open_with;
 /// ```
 struct TheCoreIsNotExported;
 
-/// `ArgumentError` is `#[non_exhaustive]`: a match outside the crate needs a
+/// A `Lacre` gives neither its key nor its passphrase back.
+///
+/// ```compile_fail,E0616
+/// fn key_of(lacre: &lacre::Lacre) {
+///     let _ = &lacre.main_key;
+/// }
+/// ```
+struct LacreHasNoKeyAccessor;
+
+/// A `Lacre` cannot be copied, compared or made without a passphrase.
+///
+/// ```compile_fail,E0277
+/// fn is_clone<T: Clone>() {}
+/// is_clone::<lacre::Lacre>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// fn is_partial_eq<T: PartialEq>() {}
+/// is_partial_eq::<lacre::Lacre>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// fn has_default<T: Default>() {}
+/// has_default::<lacre::Lacre>();
+/// ```
+struct LacreIsMadeOnce;
+
+/// The errors are `#[non_exhaustive]`: a match outside the crate needs a
 /// wildcard arm.
 ///
 /// ```
+/// use lacre::{Error, TokenError};
+/// fn status(error: &Error) -> u16 {
+///     match error {
+///         Error::Token(TokenError::Expired { .. }) => 410,
+///         Error::Token(_) => 404,
+///         _ => 500,
+///     }
+/// }
+/// assert_eq!(status(&Error::Token(TokenError::Version)), 404);
+/// ```
+///
+/// ```compile_fail,E0004
+/// use lacre::Error;
+/// fn status(error: &Error) -> u16 {
+///     match error {
+///         Error::Token(_) | Error::Argument(_) | Error::Platform(_) => 500,
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail,E0004
+/// use lacre::TokenError;
+/// fn status(error: &TokenError) -> u16 {
+///     match error {
+///         TokenError::Invalid | TokenError::Expired { .. } | TokenError::Version => 404,
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail,E0004
 /// use lacre::ArgumentError;
-/// fn named(error: ArgumentError) -> bool {
+/// fn is_about_the_value(error: &ArgumentError) -> bool {
 ///     match error {
-///         ArgumentError::Purpose
-///         | ArgumentError::ExpiresIn
-///         | ArgumentError::Pad
-///         | ArgumentError::CodecId
-///         | ArgumentError::DuplicateCodecIds
-///         | ArgumentError::MasterKeyLength
-///         | ArgumentError::ActiveKeyMissing
-///         | ArgumentError::IdsOutOfRange => true,
-///         _ => false,
+///         ArgumentError::Passphrase | ArgumentError::Purpose | ArgumentError::ExpiresIn => false,
+///         ArgumentError::IntegerOutOfRange { .. }
+///         | ArgumentError::NotFinite { .. }
+///         | ArgumentError::TooDeep { .. } => true,
 ///     }
 /// }
-/// assert!(named(ArgumentError::Pad));
+/// ```
+struct ErrorsAreNonExhaustive;
+
+/// `Opened` is `#[non_exhaustive]`: only lacre builds one, and a pattern needs
+/// `..`.
+///
+/// ```
+/// fn value_of(opened: lacre::Opened) -> lacre::Value {
+///     let lacre::Opened { value, .. } = opened;
+///     value
+/// }
 /// ```
 ///
-/// ```compile_fail
-/// use lacre::ArgumentError;
-/// fn named(error: ArgumentError) -> bool {
-///     match error {
-///         ArgumentError::Purpose
-///         | ArgumentError::ExpiresIn
-///         | ArgumentError::Pad
-///         | ArgumentError::CodecId
-///         | ArgumentError::DuplicateCodecIds
-///         | ArgumentError::MasterKeyLength
-///         | ArgumentError::ActiveKeyMissing
-///         | ArgumentError::IdsOutOfRange => true,
+/// ```compile_fail,E0638
+/// fn value_of(opened: lacre::Opened) -> lacre::Value {
+///     let lacre::Opened { value, expires_at: _ } = opened;
+///     value
+/// }
+/// ```
+struct OpenedIsNonExhaustive;
+
+/// A value can be matched whole, without a wildcard arm, and its parts moved
+/// out of it.
+///
+/// ```
+/// use lacre::Value;
+/// fn text_of(value: Value) -> String {
+///     match value {
+///         Value::Text(text) => text,
+///         Value::List(list) => list.into_iter().map(text_of).collect(),
+///         Value::Object(object) => object.into_iter().map(|(_, value)| text_of(value)).collect(),
+///         Value::Null | Value::Bool(_) | Value::Integer(_) | Value::Float(_) => String::new(),
 ///     }
 /// }
-/// assert!(named(ArgumentError::Pad));
+/// assert_eq!(text_of(Value::from(["a", "b"])), "ab");
 /// ```
-struct ArgumentErrorIsNonExhaustive;
-
-/// `IdSetError` is `#[non_exhaustive]`: a match outside the crate needs a
-/// wildcard arm.
-///
-/// ```
-/// use lacre::IdSetError;
-/// fn named(error: IdSetError) -> bool {
-///     match error {
-///         IdSetError::InvalidVarint
-///         | IdSetError::NonMinimalVarint
-///         | IdSetError::TruncatedVarint
-///         | IdSetError::IdAboveMax => true,
-///         _ => false,
-///     }
-/// }
-/// assert!(named(IdSetError::IdAboveMax));
-/// ```
-///
-/// ```compile_fail
-/// use lacre::IdSetError;
-/// fn named(error: IdSetError) -> bool {
-///     match error {
-///         IdSetError::InvalidVarint
-///         | IdSetError::NonMinimalVarint
-///         | IdSetError::TruncatedVarint
-///         | IdSetError::IdAboveMax => true,
-///     }
-/// }
-/// assert!(named(IdSetError::IdAboveMax));
-/// ```
-struct IdSetErrorIsNonExhaustive;
-
-/// `IdSet`, `Padding` and `MasterKey` are not `Copy`.
-///
-/// ```
-/// fn is_copy<T: Copy>() {}
-/// is_copy::<lacre::Mode>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_copy<T: Copy>() {}
-/// is_copy::<lacre::Mode>();
-/// is_copy::<lacre::IdSet>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_copy<T: Copy>() {}
-/// is_copy::<lacre::Mode>();
-/// is_copy::<lacre::Padding>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_copy<T: Copy>() {}
-/// is_copy::<lacre::Mode>();
-/// is_copy::<lacre::MasterKey>();
-/// ```
-struct NotCopy;
-
-/// `MasterKey` and `StaticKeyring` are not `Clone`.
-///
-/// ```
-/// fn is_clone<T: Clone>() {}
-/// is_clone::<lacre::Purpose>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_clone<T: Clone>() {}
-/// is_clone::<lacre::Purpose>();
-/// is_clone::<lacre::MasterKey>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_clone<T: Clone>() {}
-/// is_clone::<lacre::Purpose>();
-/// is_clone::<lacre::StaticKeyring>();
-/// ```
-struct NotClone;
-
-/// `MasterKey` and `StaticKeyring` have no equality.
-///
-/// ```
-/// fn is_partial_eq<T: PartialEq>() {}
-/// is_partial_eq::<lacre::Purpose>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_partial_eq<T: PartialEq>() {}
-/// is_partial_eq::<lacre::Purpose>();
-/// is_partial_eq::<lacre::MasterKey>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_partial_eq<T: PartialEq>() {}
-/// is_partial_eq::<lacre::Purpose>();
-/// is_partial_eq::<lacre::StaticKeyring>();
-/// ```
-struct NoEquality;
-
-/// `MasterKey` is not `Hash`.
-///
-/// ```
-/// fn is_hash<T: std::hash::Hash>() {}
-/// is_hash::<lacre::Purpose>();
-/// ```
-///
-/// ```compile_fail
-/// fn is_hash<T: std::hash::Hash>() {}
-/// is_hash::<lacre::Purpose>();
-/// is_hash::<lacre::MasterKey>();
-/// ```
-struct NotHash;
-
-/// `Mode`, `Padding`, `Purpose`, `MasterKey` and `StaticKeyring` have no
-/// `Default`, so no implied mode, empty bucket list, empty purpose, all-zero
-/// key or empty keyring is one call away.
-///
-/// ```
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// ```
-///
-/// ```compile_fail
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// has_default::<lacre::Mode>();
-/// ```
-///
-/// ```compile_fail
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// has_default::<lacre::Padding>();
-/// ```
-///
-/// ```compile_fail
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// has_default::<lacre::Purpose>();
-/// ```
-///
-/// ```compile_fail
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// has_default::<lacre::MasterKey>();
-/// ```
-///
-/// ```compile_fail
-/// fn has_default<T: Default>() {}
-/// has_default::<lacre::IdSet>();
-/// has_default::<lacre::StaticKeyring>();
-/// ```
-struct NoDefault;
-
-/// `IdSet`, `Purpose` and `Padding` are built only through their checking
-/// constructors, and their fields are private.
-///
-/// ```
-/// let ids = lacre::IdSet::new([5, 12, 87]).unwrap();
-/// let purpose = lacre::Purpose::new("favorites").unwrap();
-/// let padding = lacre::Padding::new([16, 32]).unwrap();
-/// let _ = (ids, purpose, padding);
-/// ```
-///
-/// ```compile_fail
-/// let ids = lacre::IdSet::new([5, 12, 87]).unwrap();
-/// let purpose = lacre::Purpose::new("favorites").unwrap();
-/// let padding = lacre::Padding::new([16, 32]).unwrap();
-/// let _ = (ids, purpose, padding);
-/// let _ = lacre::IdSet(vec![1 << 53]);
-/// ```
-///
-/// ```compile_fail
-/// let ids = lacre::IdSet::new([5, 12, 87]).unwrap();
-/// let purpose = lacre::Purpose::new("favorites").unwrap();
-/// let padding = lacre::Padding::new([16, 32]).unwrap();
-/// let _ = (ids, purpose, padding);
-/// let _ = lacre::Purpose(Box::from(""));
-/// ```
-///
-/// ```compile_fail
-/// let ids = lacre::IdSet::new([5, 12, 87]).unwrap();
-/// let purpose = lacre::Purpose::new("favorites").unwrap();
-/// let padding = lacre::Padding::new([16, 32]).unwrap();
-/// let _ = (ids, purpose, padding);
-/// let _ = lacre::Padding(vec![0]);
-/// ```
-struct ValidatedValuesHavePrivateFields;
-
-/// A `MasterKey` never gives its bytes back.
-///
-/// ```
-/// let key = lacre::MasterKey::from([7; 32]);
-/// let _ = format!("{key:?}");
-/// ```
-///
-/// ```compile_fail
-/// let key = lacre::MasterKey::from([7; 32]);
-/// let _ = format!("{key:?}");
-/// let bytes: [u8; 32] = key.0;
-/// ```
-///
-/// ```compile_fail
-/// let key = lacre::MasterKey::from([7; 32]);
-/// let _ = format!("{key:?}");
-/// let bytes = key.as_bytes();
-/// ```
-struct MasterKeyHasNoByteAccessor;
-
-/// `Mode` has no public wire byte.
-///
-/// ```
-/// let mode = lacre::Mode::Seal;
-/// let _ = format!("{mode:?}");
-/// ```
-///
-/// ```compile_fail
-/// let mode = lacre::Mode::Seal;
-/// let _ = format!("{mode:?}");
-/// let byte: u8 = mode.wire_mode();
-/// ```
-struct ModeHasNoPublicWireByte;
+struct ValuesAreExhaustive;

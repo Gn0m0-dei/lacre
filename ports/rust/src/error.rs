@@ -1,151 +1,174 @@
 use std::fmt;
+use std::time::SystemTime;
 
-/// A codec's own failure to read an authenticated payload, carried unchanged
-/// as the cause of [`TokenError::Tampered`] at decode step 9.
-pub type CodecFailure = Box<dyn std::error::Error + Send + Sync + 'static>;
-
-/// A token that lacre refuses: the six token kinds of SPEC section 9.
-///
-/// Every kind displays its fixed SPEC message and nothing else, so an
-/// application can answer all of them the same way. The enum is exhaustive,
-/// because format v1 fixes the six kinds.
-#[derive(Debug)]
+/// A token that lacre refuses. Every kind displays its fixed message and
+/// nothing else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TokenError {
-    /// The token is not a canonical, authentic lacre token. It never says
-    /// which check failed. It carries a cause only when a codec could not
-    /// read an authenticated payload: `Tampered(None)` is every other failure.
-    Tampered(Option<CodecFailure>),
-    /// The token's expiry, plus the clock tolerance, has passed.
-    Expired,
-    /// The keyring has no master key for the token's key id, or for the
-    /// active key id on encode.
-    UnknownKey,
-    /// The token's codec id is not among the allowed codecs.
-    UnknownCodec,
-    /// The token was produced by an unsupported format version.
+    /// The token does not open. A wrong passphrase, a wrong purpose and an
+    /// altered or malformed token all give this error, and it never says
+    /// which one happened.
+    Invalid,
+    /// The token is genuine, and its expiry has passed.
+    Expired {
+        /// The last second in which the token was valid.
+        expires_at: SystemTime,
+    },
+    /// The token has a version that this crate does not read. Tokens of
+    /// lacre 1.x give this error.
     Version,
-    /// On encode only, the payload and its marker do not fit the largest
-    /// padding bucket.
-    PaddingOverflow,
 }
 
 impl fmt::Display for TokenError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Tampered(_) => "lacre: invalid token",
-            Self::Expired => "lacre: token expired",
-            Self::UnknownKey => "lacre: unknown key",
-            Self::UnknownCodec => "lacre: codec not allowed",
+            Self::Invalid => "lacre: invalid token",
+            Self::Expired { .. } => "lacre: token expired",
             Self::Version => "lacre: unsupported token version",
-            Self::PaddingOverflow => "lacre: payload larger than the largest padding bucket",
         })
     }
 }
 
-impl std::error::Error for TokenError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Tampered(Some(cause)) => Some(cause.as_ref()),
-            Self::Tampered(None)
-            | Self::Expired
-            | Self::UnknownKey
-            | Self::UnknownCodec
-            | Self::Version
-            | Self::PaddingOverflow => None,
-        }
-    }
-}
+impl std::error::Error for TokenError {}
 
-/// A programming error: an argument or a master key that lacre does not
-/// accept. It is never a token error, and it is raised before any key is
-/// resolved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// An argument that lacre does not accept: a mistake of the caller, never of
+/// the token.
+///
+/// The errors about a value say where it is, as in `filters.from`. That path
+/// holds names of keys, cut at 64 characters, and never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ArgumentError {
+    /// The passphrase has fewer than 16 characters, counted as Unicode code
+    /// points.
+    Passphrase,
     /// The purpose is not 1 to 255 UTF-8 bytes.
     Purpose,
-    /// The lifetime is zero, or the expiry it gives does not fit in 32-bit
-    /// Unix time.
+    /// The lifetime is zero, has a fraction of a second, or ends after the
+    /// year 9999.
     ExpiresIn,
-    /// The padding buckets are empty, or a bucket is outside 1 to 65,536
-    /// bytes.
-    Pad,
-    /// A codec id is 0: on encode, or for an allowed codec on decode.
-    CodecId,
-    /// Two allowed codecs share the same id.
-    DuplicateCodecIds,
-    /// A master key is not 32 bytes.
-    MasterKeyLength,
-    /// The static keyring's active key id is not among its keys.
-    ActiveKeyMissing,
-    /// An idSet id is above 2^53 - 1.
-    IdsOutOfRange,
+    /// An integer is outside -(2^53 - 1) to 2^53 - 1.
+    IntegerOutOfRange {
+        /// Where the integer is, empty when it is the whole value.
+        path: String,
+    },
+    /// A float is infinite or not a number.
+    NotFinite {
+        /// Where the float is, empty when it is the whole value.
+        path: String,
+    },
+    /// A list or an object is inside 64 others.
+    TooDeep {
+        /// Where the list or the object is.
+        path: String,
+    },
 }
 
 impl fmt::Display for ArgumentError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
-            Self::Purpose => "lacre: purpose must be well-formed Unicode of 1 to 255 UTF-8 bytes",
-            Self::ExpiresIn => {
-                "lacre: expires_in must be a positive whole number of seconds within 32-bit time"
+        let (path, problem) = match self {
+            Self::Passphrase => {
+                return formatter
+                    .write_str("lacre: the passphrase must have at least 16 characters");
             }
-            Self::Pad => "lacre: pad must be one or more whole byte sizes from 1 to 65536",
-            Self::CodecId => "lacre: codec ids must be integers from 1 to 255",
-            Self::DuplicateCodecIds => "lacre: two allowed codecs share the same id",
-            Self::MasterKeyLength => "lacre: master keys must be 32 bytes",
-            Self::ActiveKeyMissing => "lacre: the active key must be in the keyring",
-            Self::IdsOutOfRange => "lacre: ids must be integers from 0 to 2^53 - 1",
-        })
+            Self::Purpose => {
+                return formatter.write_str("lacre: the purpose must have 1 to 255 UTF-8 bytes");
+            }
+            Self::ExpiresIn => {
+                return formatter.write_str(
+                    "lacre: expires_in must be a whole number of seconds, at least 1, that ends by the year 9999",
+                );
+            }
+            Self::IntegerOutOfRange { path } => (
+                path,
+                "must be an integer from -(2^53 - 1) to 2^53 - 1; larger ones fit as text",
+            ),
+            Self::NotFinite { path } => (path, "must be a finite number"),
+            Self::TooDeep { path } => (path, "is nested deeper than 64 levels"),
+        };
+        if path.is_empty() {
+            write!(formatter, "lacre: the value {problem}")
+        } else {
+            write!(formatter, "lacre: the value at {path} {problem}")
+        }
     }
 }
 
 impl std::error::Error for ArgumentError {}
 
-/// The error of every encode and decode: a token error, an argument error,
-/// or the resolver's own failure.
-///
-/// The wrapper is transparent: it displays the inner value's message, and its
-/// [`source`](std::error::Error::source) is the inner value's source, so an
-/// error report never prints the resolver's message twice.
+/// A failure of the platform and not of the token: its random source, its
+/// clock or its cryptography. The cause is its
+/// [`source`](std::error::Error::source).
 #[derive(Debug)]
-pub enum Error<E> {
-    /// A token that lacre refuses.
+pub struct PlatformError(Box<dyn std::error::Error + Send + Sync>);
+
+impl PlatformError {
+    pub(crate) fn new(cause: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self(Box::new(cause))
+    }
+}
+
+impl fmt::Display for PlatformError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("lacre: the platform's random source, clock or cryptography failed")
+    }
+}
+
+impl std::error::Error for PlatformError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(self.0.as_ref())
+    }
+}
+
+/// The error of [`Lacre::seal`](crate::Lacre::seal) and
+/// [`Lacre::open`](crate::Lacre::open). It displays the message of the error
+/// it holds.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum Error {
+    /// A token that lacre refuses. Only opening gives it.
     Token(TokenError),
     /// An argument that lacre does not accept.
     Argument(ArgumentError),
-    /// The resolver's failure, exactly as the resolver returned it.
-    Resolver(E),
+    /// A failure of the platform.
+    Platform(PlatformError),
 }
 
-impl<E: fmt::Display> fmt::Display for Error<E> {
+impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Token(error) => fmt::Display::fmt(error, formatter),
-            Self::Argument(error) => fmt::Display::fmt(error, formatter),
-            Self::Resolver(error) => fmt::Display::fmt(error, formatter),
+            Self::Token(error) => error.fmt(formatter),
+            Self::Argument(error) => error.fmt(formatter),
+            Self::Platform(error) => error.fmt(formatter),
         }
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for Error<E> {
+impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Token(error) => error.source(),
-            Self::Argument(_) => None,
-            Self::Resolver(error) => error.source(),
+            Self::Token(_) | Self::Argument(_) => None,
+            Self::Platform(error) => error.source(),
         }
     }
 }
 
-impl<E> From<TokenError> for Error<E> {
+impl From<TokenError> for Error {
     fn from(error: TokenError) -> Self {
         Self::Token(error)
     }
 }
 
-impl<E> From<ArgumentError> for Error<E> {
+impl From<ArgumentError> for Error {
     fn from(error: ArgumentError) -> Self {
         Self::Argument(error)
+    }
+}
+
+impl From<PlatformError> for Error {
+    fn from(error: PlatformError) -> Self {
+        Self::Platform(error)
     }
 }
 

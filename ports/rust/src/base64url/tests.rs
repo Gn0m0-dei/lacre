@@ -5,7 +5,7 @@ use super::{
     TOKEN_ENGINE, decode, encode, has_canonical_alphabet, has_decodable_length, re_encodes_to,
 };
 use crate::error::TokenError;
-use crate::test_support::strategies::property_config;
+use crate::test_support::property_config;
 
 const RFC_4648_SECTION_10: [(&str, &str, &[u8]); 7] = [
     ("rfc4648-section10-empty", "", b""),
@@ -22,34 +22,34 @@ const RFC_4648_SECTION_5_ACCEPTED: [(&str, &str, &[u8]); 2] = [
     ("rfc4648-section5-hyphen-is-62", "-w", &[0xfb]),
 ];
 
-const SPEC_SECTION_2_REJECTED: [(&str, &str); 24] = [
-    ("spec-section2-padding-two", "Zg=="),
-    ("spec-section2-padding-one", "Zm9v="),
-    ("spec-section2-non-zero-four-trailing-bits", "Zh"),
-    ("spec-section2-non-zero-two-trailing-bits", "Zm9"),
-    ("spec-section2-length-one", "Z"),
-    ("spec-section2-length-five", "Zm9vY"),
-    ("spec-section2-trailing-line-feed", "Zm9v\n"),
-    ("spec-section2-trailing-carriage-return", "Zm9v\r"),
-    ("spec-section2-trailing-crlf", "Zm9v\r\n"),
-    ("spec-section2-leading-line-feed", "\nZm9v"),
-    ("spec-section2-trailing-line-feed-length-four", "Zm8\n"),
+const SPEC_SECTION_3_REJECTED: [(&str, &str); 24] = [
+    ("spec-section3-padding-two", "Zg=="),
+    ("spec-section3-padding-one", "Zm9v="),
+    ("spec-section3-non-zero-four-trailing-bits", "Zh"),
+    ("spec-section3-non-zero-two-trailing-bits", "Zm9"),
+    ("spec-section3-length-one", "Z"),
+    ("spec-section3-length-five", "Zm9vY"),
+    ("spec-section3-trailing-line-feed", "Zm9v\n"),
+    ("spec-section3-trailing-carriage-return", "Zm9v\r"),
+    ("spec-section3-trailing-crlf", "Zm9v\r\n"),
+    ("spec-section3-leading-line-feed", "\nZm9v"),
+    ("spec-section3-trailing-line-feed-length-four", "Zm8\n"),
     (
-        "spec-section2-trailing-carriage-return-length-three",
+        "spec-section3-trailing-carriage-return-length-three",
         "Zg\r",
     ),
-    ("spec-section2-inner-carriage-return-length-four", "Z\rm8"),
-    ("spec-section2-inner-space", "Zm 9v"),
-    ("spec-section2-inner-tab", "Zm\t9v"),
-    ("spec-section2-standard-plus", "+w"),
-    ("spec-section2-standard-slash", "/w"),
-    ("spec-section2-fullwidth-digit-nine", "Zm\u{FF19}v"),
-    ("spec-section2-kelvin-sign", "\u{212A}"),
-    ("spec-section2-kelvin-sign-length-four", "\u{212A}w"),
-    ("spec-section2-arabic-indic-digit-zero", "Zm\u{0660}"),
-    ("spec-section2-nul-byte", "Zm9v\0"),
-    ("spec-section2-nul-byte-length-four", "Zm8\0"),
-    ("spec-section2-latin-small-e-acute", "Zm\u{E9}"),
+    ("spec-section3-inner-carriage-return-length-four", "Z\rm8"),
+    ("spec-section3-inner-space", "Zm 9v"),
+    ("spec-section3-inner-tab", "Zm\t9v"),
+    ("spec-section3-standard-plus", "+w"),
+    ("spec-section3-standard-slash", "/w"),
+    ("spec-section3-fullwidth-digit-nine", "Zm\u{FF19}v"),
+    ("spec-section3-kelvin-sign", "\u{212A}"),
+    ("spec-section3-kelvin-sign-length-four", "\u{212A}w"),
+    ("spec-section3-arabic-indic-digit-zero", "Zm\u{0660}"),
+    ("spec-section3-nul-byte", "Zm9v\0"),
+    ("spec-section3-nul-byte-length-four", "Zm8\0"),
+    ("spec-section3-latin-small-e-acute", "Zm\u{E9}"),
 ];
 
 const RFC_4648_SECTION_5_ALPHABET: &str =
@@ -68,9 +68,9 @@ const LENIENT_DECODER_CHARACTERS: [char; 12] = [
     '=', '+', '/', ' ', '\n', '\r', '\t', '\0', '\u{FF19}', '\u{212A}', '\u{0660}', '\u{FF21}',
 ];
 
-const SPEC_SECTION_2_DECODABLE_LENGTHS: [usize; 7] = [0, 2, 3, 4, 6, 7, 8];
+const SPEC_SECTION_3_DECODABLE_LENGTHS: [usize; 7] = [0, 2, 3, 4, 6, 7, 8];
 
-const SPEC_SECTION_2_REJECTED_LENGTHS: [usize; 3] = [1, 5, 9];
+const SPEC_SECTION_3_REJECTED_LENGTHS: [usize; 3] = [1, 5, 9];
 
 const RFC_4648_SECTION_4_QUANTUM: usize = 4;
 
@@ -99,8 +99,8 @@ fn canonical_by_rfc4648_section_3_5(text: &str) -> bool {
     }
 }
 
-fn is_tampered_without_cause(result: &Result<Vec<u8>, TokenError>) -> bool {
-    matches!(result, Err(TokenError::Tampered(None)))
+fn is_invalid(result: &Result<Vec<u8>, TokenError>) -> bool {
+    matches!(result, Err(TokenError::Invalid))
 }
 
 #[test]
@@ -125,16 +125,16 @@ fn decode_accepts_the_rfc4648_section5_symbols_62_and_63() {
 }
 
 #[test]
-fn decode_rejects_every_spec_section2_non_canonical_text_as_tampered_without_cause() {
-    for (name, text) in SPEC_SECTION_2_REJECTED {
+fn decode_rejects_every_spec_section3_non_canonical_text_as_invalid() {
+    for (name, text) in SPEC_SECTION_3_REJECTED {
         let result = decode(text);
-        assert!(is_tampered_without_cause(&result), "{name}: {result:?}");
+        assert!(is_invalid(&result), "{name}: {result:?}");
     }
 }
 
 #[test]
-fn engine_strictness_characterization_token_engine_rejects_every_spec_section2_case() {
-    for (name, text) in SPEC_SECTION_2_REJECTED {
+fn engine_strictness_characterization_token_engine_rejects_every_spec_section3_case() {
+    for (name, text) in SPEC_SECTION_3_REJECTED {
         let result = TOKEN_ENGINE.decode(text);
         assert!(result.is_err(), "{name}: {result:?}");
     }
@@ -174,7 +174,7 @@ fn has_canonical_alphabet_accepts_the_empty_text_and_the_whole_alphabet() {
 
 #[test]
 fn has_decodable_length_is_false_for_lengths_one_modulo_four() {
-    for length in SPEC_SECTION_2_REJECTED_LENGTHS {
+    for length in SPEC_SECTION_3_REJECTED_LENGTHS {
         assert!(
             !has_decodable_length(&"A".repeat(length)),
             "length {length}"
@@ -184,7 +184,7 @@ fn has_decodable_length_is_false_for_lengths_one_modulo_four() {
 
 #[test]
 fn has_decodable_length_is_true_for_every_other_length() {
-    for length in SPEC_SECTION_2_DECODABLE_LENGTHS {
+    for length in SPEC_SECTION_3_DECODABLE_LENGTHS {
         assert!(has_decodable_length(&"A".repeat(length)), "length {length}");
     }
 }
@@ -237,7 +237,7 @@ proptest! {
                 prop_assert!(canonical, "accepted a non-canonical text");
                 prop_assert_eq!(encode(&bytes), text);
             }
-            Err(TokenError::Tampered(None)) => prop_assert!(!canonical, "rejected a canonical text"),
+            Err(TokenError::Invalid) => prop_assert!(!canonical, "rejected a canonical text"),
             Err(other) => return Err(TestCaseError::fail(format!("{other:?}"))),
         }
     }
@@ -245,6 +245,6 @@ proptest! {
     #[test]
     fn decode_rejects_any_text_with_a_lenient_decoder_character(text in text_with_a_lenient_character()) {
         let result = decode(&text);
-        prop_assert!(is_tampered_without_cause(&result), "{:?}", result);
+        prop_assert!(is_invalid(&result), "{:?}", result);
     }
 }

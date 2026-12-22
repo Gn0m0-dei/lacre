@@ -4,11 +4,11 @@
 
   <groupId>io.github.gn0m0-dei</groupId>
   <artifactId>lacre</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <packaging>jar</packaging>
 
   <name>lacre</name>
-  <description>Short, opaque, tamper-proof tokens: the Java port of the lacre v1 format.</description>
+  <description>Any value, encrypted with one passphrase into a short text for a URL: the Java port of the lacre v2 format.</description>
   <url>https://gn0m0-dei.github.io/lacre/</url>
 
   <licenses>
@@ -215,7 +215,7 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <environmentVariables>
-            <LACRE_MASTER_KEY>AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8</LACRE_MASTER_KEY>
+            <LACRE_PASSPHRASE>AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8</LACRE_PASSPHRASE>
           </environmentVariables>
         </configuration>
       </plugin>

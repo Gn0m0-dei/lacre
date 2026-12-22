@@ -1,180 +1,138 @@
 package io.github.gn0m0_dei.lacre;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import io.github.gn0m0_dei.lacre.SharedCases.SpecSection11;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.StreamSupport;
 
 final class VectorFile {
-  static final Path PATH = Path.of("..", "..", "spec", "vectors", "v1.json");
-  private static final Map<String, Mode> MODES =
-      Map.of(SpecSection11.SIGN, Mode.SIGN, SpecSection11.SEAL, Mode.SEAL);
-  private static final Map<String, Function<JsonElement, VectorInput>> INPUTS =
-      Map.of(
-          SpecSection11.ID_SET,
-          input -> new IdSetInput(elements(input).stream().map(VectorFile::exactLong).toList()),
-          SpecSection11.BYTES,
-          input -> new BytesInput(SharedCases.hex(input.getAsString())));
-
-  sealed interface VectorInput permits IdSetInput, BytesInput {
-    <R> R fold(Function<List<Long>, R> onIds, Function<byte[], R> onBytes);
-
-    void accept(Consumer<List<Long>> onIds, Consumer<byte[]> onBytes);
-  }
-
-  record IdSetInput(List<Long> ids) implements VectorInput {
-    @Override
-    public <R> R fold(Function<List<Long>, R> onIds, Function<byte[], R> onBytes) {
-      return onIds.apply(ids);
-    }
-
-    @Override
-    public void accept(Consumer<List<Long>> onIds, Consumer<byte[]> onBytes) {
-      onIds.accept(ids);
-    }
-  }
-
-  record BytesInput(byte[] bytes) implements VectorInput {
-    @Override
-    public <R> R fold(Function<List<Long>, R> onIds, Function<byte[], R> onBytes) {
-      return onBytes.apply(bytes.clone());
-    }
-
-    @Override
-    public void accept(Consumer<List<Long>> onIds, Consumer<byte[]> onBytes) {
-      onBytes.accept(bytes.clone());
-    }
-  }
+  static final Path PATH = Path.of("..", "..", "spec", "vectors", "v2.json");
 
   record PositiveVector(
       String name,
-      Mode mode,
-      String purpose,
-      long now,
-      String token,
-      int activeKeyId,
-      String codec,
-      VectorInput input,
-      OptionalLong expiresIn,
-      Optional<List<Integer>> pad,
-      Optional<byte[]> nonce)
-      implements SharedCases.NamedCase {}
+      String passphrase,
+      Optional<String> purpose,
+      Object value,
+      Optional<Long> expiresAt,
+      byte[] random,
+      String content,
+      String token) {
+    @Override
+    public String toString() {
+      return name;
+    }
+  }
 
   record NegativeVector(
       String name,
-      Mode mode,
-      String purpose,
-      long now,
+      String passphrase,
+      Optional<String> purpose,
+      Optional<Long> now,
       String token,
-      List<String> codecs,
-      OptionalLong clockTolerance,
-      String error)
-      implements SharedCases.NamedCase {}
+      String error) {
+    @Override
+    public String toString() {
+      return name;
+    }
+  }
 
-  record Vectors(
-      int version,
-      Map<Integer, byte[]> keys,
-      List<PositiveVector> positive,
-      List<NegativeVector> negative) {}
+  record Vectors(int version, List<PositiveVector> positive, List<NegativeVector> negative) {}
 
   private VectorFile() {}
 
   static Vectors load() {
     JsonObject file = JsonParser.parseString(read()).getAsJsonObject();
-    Map<Integer, byte[]> keys = new HashMap<>();
-    for (Map.Entry<String, JsonElement> key : file.getAsJsonObject("keys").entrySet()) {
-      keys.put(Integer.parseInt(key.getKey()), SharedCases.hex(key.getValue().getAsString()));
-    }
     return new Vectors(
-        required(file, "version").getAsInt(),
-        Map.copyOf(keys),
-        elements(required(file, "positive")).stream()
-            .map(JsonElement::getAsJsonObject)
-            .map(VectorFile::positive)
-            .toList(),
-        elements(required(file, "negative")).stream()
-            .map(JsonElement::getAsJsonObject)
-            .map(VectorFile::negative)
-            .toList());
+        file.get("version").getAsInt(),
+        vectors(file, "positive", VectorFile::positive),
+        vectors(file, "negative", VectorFile::negative));
+  }
+
+  private static <V> List<V> vectors(JsonObject file, String list, Function<JsonObject, V> vector) {
+    return StreamSupport.stream(file.getAsJsonArray(list).spliterator(), false)
+        .map(JsonElement::getAsJsonObject)
+        .map(vector)
+        .toList();
   }
 
   private static PositiveVector positive(JsonObject vector) {
-    String codec = required(vector, "codec").getAsString();
     return new PositiveVector(
-        required(vector, "name").getAsString(),
-        mode(vector),
-        required(vector, "purpose").getAsString(),
-        exactLong(required(vector, "now")),
-        required(vector, "token").getAsString(),
-        Math.toIntExact(exactLong(required(vector, "activeKeyId"))),
-        codec,
-        Optional.ofNullable(INPUTS.get(codec)).orElseThrow().apply(required(vector, "input")),
-        optionalLong(vector, "expiresIn"),
-        optional(vector, "pad")
-            .map(pad ->
-                elements(pad).stream().map(size -> Math.toIntExact(exactLong(size))).toList()),
-        optional(vector, "nonce").map(nonce -> SharedCases.hex(nonce.getAsString())));
+        vector.get("name").getAsString(),
+        vector.get("passphrase").getAsString(),
+        optional(vector, "purpose", JsonElement::getAsString),
+        value(vector.get("value")),
+        optional(vector, "expiresAt", JsonElement::getAsLong),
+        Fixtures.hex(vector.get("random").getAsString()),
+        vector.get("content").getAsString(),
+        vector.get("token").getAsString());
   }
 
   private static NegativeVector negative(JsonObject vector) {
     return new NegativeVector(
-        required(vector, "name").getAsString(),
-        mode(vector),
-        required(vector, "purpose").getAsString(),
-        exactLong(required(vector, "now")),
-        required(vector, "token").getAsString(),
-        elements(required(vector, "codecs")).stream().map(JsonElement::getAsString).toList(),
-        optionalLong(vector, "clockTolerance"),
-        required(vector, "error").getAsString());
+        vector.get("name").getAsString(),
+        vector.get("passphrase").getAsString(),
+        optional(vector, "purpose", JsonElement::getAsString),
+        optional(vector, "now", JsonElement::getAsLong),
+        vector.get("token").getAsString(),
+        vector.get("error").getAsString());
   }
 
-  private static Mode mode(JsonObject vector) {
-    return Optional.ofNullable(MODES.get(required(vector, "mode").getAsString())).orElseThrow();
+  private static <F> Optional<F> optional(
+      JsonObject vector, String field, Function<JsonElement, F> read) {
+    return Optional.ofNullable(vector.get(field)).map(read);
   }
 
-  private static JsonElement required(JsonObject object, String field) {
-    JsonElement value = object.get(field);
-    assertTrue(value != null && !value.isJsonNull(), field);
+  private static Object value(JsonElement json) {
+    if (json.isJsonNull()) {
+      return null;
+    }
+    if (json.isJsonArray()) {
+      List<Object> items = new ArrayList<>();
+      json.getAsJsonArray().forEach(item -> items.add(value(item)));
+      return items;
+    }
+    if (json.isJsonObject()) {
+      Map<String, Object> fields = new LinkedHashMap<>();
+      json.getAsJsonObject()
+          .entrySet()
+          .forEach(field -> fields.put(field.getKey(), value(field.getValue())));
+      return fields;
+    }
+    if (json.getAsJsonPrimitive().isBoolean()) {
+      return json.getAsBoolean();
+    }
+    return json.getAsJsonPrimitive().isNumber() ? (Object) json.getAsDouble() : json.getAsString();
+  }
+
+  /** The value as opening gives it: a whole number inside the integer limits is a Long. */
+  static Object opened(Object value) {
+    if (value instanceof Double number) {
+      boolean isInteger =
+          number % 1 == 0 && number >= -Fixtures.MAX_INTEGER && number <= Fixtures.MAX_INTEGER;
+      return isInteger ? (Object) number.longValue() : number;
+    }
+    if (value instanceof List<?> list) {
+      List<Object> items = new ArrayList<>();
+      list.forEach(item -> items.add(opened(item)));
+      return items;
+    }
+    if (value instanceof Map<?, ?> map) {
+      Map<Object, Object> fields = new LinkedHashMap<>();
+      map.forEach((key, field) -> fields.put(key, opened(field)));
+      return fields;
+    }
     return value;
-  }
-
-  private static Optional<JsonElement> optional(JsonObject object, String field) {
-    Optional<JsonElement> value = Optional.ofNullable(object.get(field));
-    value.ifPresent(present -> assertFalse(present.isJsonNull(), field));
-    return value;
-  }
-
-  private static OptionalLong optionalLong(JsonObject object, String field) {
-    return optional(object, field)
-        .map(value -> OptionalLong.of(exactLong(value)))
-        .orElse(OptionalLong.empty());
-  }
-
-  private static long exactLong(JsonElement number) {
-    long value = number.getAsLong();
-    assertEquals(number.getAsString(), Long.toString(value));
-    return value;
-  }
-
-  private static List<JsonElement> elements(JsonElement array) {
-    return StreamSupport.stream(array.getAsJsonArray().spliterator(), false).toList();
   }
 
   private static String read() {

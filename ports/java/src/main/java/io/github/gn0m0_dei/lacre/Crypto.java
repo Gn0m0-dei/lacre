@@ -3,99 +3,97 @@ package io.github.gn0m0_dei.lacre;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.util.Arrays;
+import java.util.Objects;
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
-import javax.crypto.Mac;
+import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import org.bouncycastle.crypto.digests.SHA256Digest;
 import org.bouncycastle.crypto.generators.HKDFBytesGenerator;
 import org.bouncycastle.crypto.params.HKDFParameters;
 
 final class Crypto {
-  private static final SecureRandom NONCES = new SecureRandom();
+  private static final SecureRandom RANDOM = new SecureRandom();
 
   private Crypto() {}
 
-  static byte[] subkeyInfo(WireMode wireMode, byte[] purpose) {
+  static byte[] newRandom() {
+    byte[] random = new byte[Config.TokenLayout.RANDOM_LENGTH];
+    RANDOM.nextBytes(random);
+    return random;
+  }
+
+  static byte[] deriveMainKey(String passphrase) {
+    Objects.requireNonNull(passphrase, Config.ArgumentMessages.PASSPHRASE_NULL);
+    if (!Text.isWellFormed(passphrase)
+        || passphrase.codePointCount(0, passphrase.length())
+            < Config.ArgumentRules.MIN_PASSPHRASE_CODE_POINTS) {
+      throw new IllegalArgumentException(Config.ArgumentMessages.PASSPHRASE);
+    }
+    // The JDK encodes the characters of a PBEKeySpec as UTF-8 for this algorithm.
+    PBEKeySpec spec =
+        new PBEKeySpec(
+            passphrase.toCharArray(),
+            Config.CryptoRules.LABEL.getBytes(StandardCharsets.US_ASCII),
+            Config.CryptoRules.ITERATIONS,
+            Config.CryptoRules.MAIN_KEY_BITS);
+    byte[] mainKey;
+    try {
+      mainKey =
+          SecretKeyFactory.getInstance(Config.CryptoRules.PBKDF2).generateSecret(spec).getEncoded();
+    } catch (GeneralSecurityException platform) {
+      throw new IllegalStateException(platform);
+    }
+    // A provider that keeps its keys to itself, as one over hardware, gives null.
+    if (mainKey == null) {
+      throw new IllegalStateException(Config.CryptoRules.KEY_NOT_GIVEN);
+    }
+    return mainKey;
+  }
+
+  static byte[] deriveKeyAndNonce(byte[] mainKey, byte[] random, byte[] purpose) {
     ByteArrayOutputStream info = new ByteArrayOutputStream();
-    info.writeBytes(Config.CryptoRules.INFO_PREFIX.getBytes(StandardCharsets.US_ASCII));
-    info.write(Config.CryptoRules.INFO_SEPARATOR);
-    info.write(wireMode.value());
+    info.writeBytes(Config.CryptoRules.LABEL.getBytes(StandardCharsets.US_ASCII));
+    info.write(Config.CryptoRules.LABEL_END);
     info.writeBytes(purpose);
-    return info.toByteArray();
-  }
-
-  static byte[] hkdfSha256(byte[] keyMaterial, byte[] info) {
     HKDFBytesGenerator generator = new HKDFBytesGenerator(SHA256Digest.newInstance());
-    generator.init(new HKDFParameters(keyMaterial, null, info));
-    byte[] subkey = new byte[Config.CryptoRules.SUBKEY_LENGTH];
-    generator.generateBytes(subkey, 0, subkey.length);
-    return subkey;
+    generator.init(new HKDFParameters(mainKey, random, info.toByteArray()));
+    byte[] keyAndNonce = new byte[Config.CryptoRules.KEY_LENGTH + Config.CryptoRules.NONCE_LENGTH];
+    generator.generateBytes(keyAndNonce, 0, keyAndNonce.length);
+    return keyAndNonce;
   }
 
-  static byte[] deriveSubkey(byte[] masterKey, WireMode wireMode, byte[] purpose) {
-    return hkdfSha256(masterKey, subkeyInfo(wireMode, purpose));
-  }
-
-  static byte[] signTag(byte[] subkey, byte[] signed) {
-    return Arrays.copyOf(hmacSha256(subkey).doFinal(signed), Config.CryptoRules.TAG_LENGTH);
-  }
-
-  static boolean tagMatches(byte[] subkey, byte[] signed, byte[] tag) {
-    return MessageDigest.isEqual(signTag(subkey, signed), tag);
-  }
-
-  static byte[] seal(byte[] subkey, byte[] nonce, byte[] plaintext, byte[] header) {
-    Cipher cipher = aesGcm(Cipher.ENCRYPT_MODE, subkey, nonce, header);
+  static byte[] encrypt(byte[] keyAndNonce, byte[] version, byte[] content) {
     try {
-      return cipher.doFinal(plaintext);
+      return aesGcm(Cipher.ENCRYPT_MODE, keyAndNonce, version).doFinal(content);
     } catch (GeneralSecurityException platform) {
       throw new IllegalStateException(platform);
     }
   }
 
-  static byte[] openSealed(byte[] subkey, byte[] nonce, byte[] sealed, byte[] header) {
-    Cipher cipher = aesGcm(Cipher.DECRYPT_MODE, subkey, nonce, header);
+  static byte[] decrypt(byte[] keyAndNonce, byte[] version, byte[] sealed) {
     try {
-      return cipher.doFinal(sealed);
+      return aesGcm(Cipher.DECRYPT_MODE, keyAndNonce, version).doFinal(sealed);
     } catch (AEADBadTagException failedTag) {
-      throw new TamperedException();
+      throw new InvalidTokenException();
     } catch (GeneralSecurityException platform) {
       throw new IllegalStateException(platform);
     }
   }
 
-  static byte[] newNonce() {
-    byte[] nonce = new byte[Config.CryptoRules.NONCE_LENGTH];
-    NONCES.nextBytes(nonce);
-    return nonce;
-  }
-
-  private static Mac hmacSha256(byte[] key) {
-    try {
-      Mac mac = Mac.getInstance(Config.CryptoRules.HMAC_SHA256);
-      mac.init(new SecretKeySpec(key, Config.CryptoRules.HMAC_SHA256));
-      return mac;
-    } catch (GeneralSecurityException platform) {
-      throw new IllegalStateException(platform);
-    }
-  }
-
-  private static Cipher aesGcm(int operation, byte[] subkey, byte[] nonce, byte[] header) {
-    try {
-      Cipher cipher = Cipher.getInstance(Config.CryptoRules.AES_GCM);
-      cipher.init(
-          operation,
-          new SecretKeySpec(subkey, Config.CryptoRules.AES),
-          new GCMParameterSpec(Config.CryptoRules.GCM_TAG_BITS, nonce));
-      cipher.updateAAD(header);
-      return cipher;
-    } catch (GeneralSecurityException platform) {
-      throw new IllegalStateException(platform);
-    }
+  private static Cipher aesGcm(int operation, byte[] keyAndNonce, byte[] version)
+      throws GeneralSecurityException {
+    int keyLength = Config.CryptoRules.KEY_LENGTH;
+    Cipher cipher = Cipher.getInstance(Config.CryptoRules.AES_GCM);
+    cipher.init(
+        operation,
+        new SecretKeySpec(keyAndNonce, 0, keyLength, Config.CryptoRules.AES),
+        new GCMParameterSpec(
+            Config.CryptoRules.TAG_BITS, keyAndNonce, keyLength, Config.CryptoRules.NONCE_LENGTH));
+    cipher.updateAAD(version);
+    return cipher;
   }
 }

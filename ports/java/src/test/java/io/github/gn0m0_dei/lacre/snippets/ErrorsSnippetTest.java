@@ -1,57 +1,43 @@
 package io.github.gn0m0_dei.lacre.snippets;
 
 // #region errors
-import io.github.gn0m0_dei.lacre.Keyring;
+import io.github.gn0m0_dei.lacre.ExpiredException;
 import io.github.gn0m0_dei.lacre.Lacre;
 import io.github.gn0m0_dei.lacre.LacreException;
-import io.github.gn0m0_dei.lacre.Mode;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 // #endregion
+import io.github.gn0m0_dei.lacre.SealOptions;
+import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 final class ErrorsSnippetTest {
-  private static final String OUTAGE = "key store unreachable";
-
   // #region errors
-  static Optional<List<Long>> openFavorites(String token, Keyring keys) {
+  record Response(int status, Object body) {}
+
+  static Response openFilters(Lacre lacre, String token) {
     try {
-      return Optional.of(
-          Lacre.decode(token, Map.of("favorites", Lacre.ID_SET), Mode.SEAL, keys, "favorites")
-              .value());
+      return new Response(200, lacre.open(token).value());
+    } catch (ExpiredException expired) {
+      return new Response(410, "This link has expired");
     } catch (LacreException invalid) {
-      return Optional.empty();
+      return new Response(404, "Not found");
     }
   }
 
   // #endregion
 
   @Test
-  void errorsAnswersATokenErrorWithNothingAndLetsAnOutageThrough() {
-    var keys = SnippetKeys.keyring(SnippetKeys.KEY_ID_1);
-    var token = SnippetKeys.sealedFavorites(keys);
-    var outage = new IllegalStateException(OUTAGE);
-    Keyring unreachable =
-        new Keyring() {
-          @Override
-          public int activeKeyId() {
-            return SnippetKeys.KEY_ID_1;
-          }
+  void errorsAnswers200Or410Or404AndLetsAnyOtherFailureThrough() throws InterruptedException {
+    var lacre = SnippetLacre.LACRE;
+    var second = SealOptions.defaults().withExpiresIn(Duration.ofSeconds(1));
+    var token = lacre.seal(Map.of("page", 3));
+    var expiring = lacre.seal(Map.of("page", 3), second);
 
-          @Override
-          public Optional<byte[]> resolve(int keyId) {
-            throw outage;
-          }
-        };
-
-    Assertions.assertEquals(Optional.of(SnippetKeys.FAVORITE_IDS), openFavorites(token, keys));
-    Assertions.assertEquals(
-        Optional.empty(), openFavorites(SnippetKeys.changedLastCharacter(token), keys));
-    Assertions.assertSame(
-        outage,
-        Assertions.assertThrowsExactly(
-            IllegalStateException.class, () -> openFavorites(token, unreachable)));
+    Assertions.assertEquals(new Response(200, Map.of("page", 3L)), openFilters(lacre, token));
+    Assertions.assertEquals(404, openFilters(lacre, token.substring(1)).status());
+    Assertions.assertThrows(NullPointerException.class, () -> openFilters(lacre, null));
+    Thread.sleep(2_100);
+    Assertions.assertEquals(410, openFilters(lacre, expiring).status());
   }
 }

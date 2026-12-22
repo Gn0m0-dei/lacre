@@ -27,7 +27,7 @@
     "@astrojs/check": "0.9.12",
     "@types/node": "26.6.11",
     "typescript": "6.0.3",
-    "vite-plus": "1.9.0"
+    "vite-plus": "1.10.0"
   },
   "engines": {
     "node": ">=22.23.4"

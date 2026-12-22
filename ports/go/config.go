@@ -1,99 +1,103 @@
 package lacre
 
-import "math"
+import "regexp"
 
 const (
-	msgToken           = "lacre: token error"
-	msgTampered        = "lacre: invalid token"
-	msgExpired         = "lacre: token expired"
-	msgUnknownKey      = "lacre: unknown key"
-	msgUnknownCodec    = "lacre: codec not allowed"
-	msgVersion         = "lacre: unsupported token version"
-	msgPaddingOverflow = "lacre: payload larger than the largest padding bucket"
+	msgToken        = "lacre: token error"
+	msgInvalidToken = "lacre: invalid token"
+	msgExpired      = "lacre: token expired"
+	msgVersion      = "lacre: unsupported token version"
 )
 
 const (
-	base64QuantumLength     = 4
-	base64RejectedRemainder = 1
+	msgMissingPassphrase = "lacre: the passphrase is missing: it must be text of at least 16 characters"
+	msgPassphrase        = "lacre: the passphrase must be valid UTF-8 text of at least 16 characters"
+	msgPurpose           = "lacre: the purpose must be valid UTF-8 text of 1 to 255 bytes"
+	msgExpiresIn         = "lacre: ExpiresIn must be a whole number of seconds, at least 1, that ends by the year 9999"
+	msgExpiresInOnOpen   = "lacre: ExpiresIn is an option of Seal, not of Open"
+	msgNotMade           = "lacre: a Lacre must be made with New"
 )
 
 const (
-	msgInvalidVarint    = "lacre: invalid varint"
-	msgNonMinimalVarint = "lacre: non-minimal varint"
-	msgTruncatedVarint  = "lacre: truncated varint"
-	msgIDAboveMax       = "lacre: id above 2^53 - 1"
-	msgIDsOutOfRange    = "lacre: ids must be integers from 0 to 2^53 - 1"
+	formatValueError     = "lacre: %s %s"
+	rootPlace            = "the value"
+	nestedPlacePrefix    = "the value at "
+	formatTypeProblem    = "is of type %s, which a token cannot carry: use nil, a boolean, a number, a string, a slice or a map with string keys, and write a date as text"
+	msgIntegerProblem    = "is an integer beyond 2^53 - 1 in either direction: write it as text"
+	msgFiniteProblem     = "must be a finite number"
+	msgTextProblem       = "must be valid UTF-8 text"
+	msgKeyProblem        = "has a key that is not valid UTF-8 text"
+	msgLevelsProblem     = "is nested deeper than 64 levels"
+	formatItemStep       = "[%d]"
+	formatQuotedStep     = "[%q]"
+	fieldStepSeparator   = "."
+	cutKeyMark           = "..."
+	maxKeyCharsInMessage = 64
+)
+
+var plainFieldName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+const (
+	minPassphraseCodePoints       = 16
+	minPurposeBytes               = 1
+	maxPurposeBytes               = 255
+	maxExpiry               int64 = 253_402_300_799
 )
 
 const (
-	codecIDIDSet uint8 = 1
-	codecIDBytes uint8 = 2
+	tokenVersion        = 2
+	versionShift        = 4
+	versionByte    byte = tokenVersion << versionShift
+	versionEnd          = 1
+	randomLength        = 16
+	randomEnd           = versionEnd + randomLength
+	minTokenLength      = 35
 )
 
 const (
-	maxID                 uint64 = 1<<53 - 1
-	varintMaxBytes               = 8
-	varintGroupBits              = 7
-	varintGroupMask              = 0x7f
-	varintContinuationBit        = 0x80
+	keyLabel       = "lacre-v2"
+	keyLabelEnd    = "\x00"
+	iterations     = 600_000
+	mainKeyLength  = 32
+	tokenKeyLength = 32
+	nonceLength    = 12
 )
 
 const (
-	subkeyInfoPrefix         = "lacre-v1"
-	subkeyInfoSeparator byte = 0x00
-	subkeyLength             = 32
-	masterKeyLength          = 32
-	signTagLength            = 16
-	nonceLength              = 12
-	constantTimeEqual        = 1
-)
+	majorUnsigned byte = 0
+	majorNegative byte = 1
+	majorBytes    byte = 2
+	majorText     byte = 3
+	majorList     byte = 4
+	majorObject   byte = 5
+	majorTag      byte = 6
+	majorShift         = 5
+	infoMask      byte = 0b11111
 
-const (
-	msgMasterKeyLength  = "lacre: master keys must be 32 bytes"
-	msgActiveKeyMissing = "lacre: the active key must be in the keyring"
-	staticKeyringFormat = "lacre.StaticKeyring{ActiveKeyID: %d}"
-	modeFormat          = "lacre.Mode(%d)"
-	modeNameSign        = "sign"
-	modeNameSeal        = "seal"
-)
+	byteFalse byte = 0xf4
+	byteTrue  byte = 0xf5
+	byteNull  byte = 0xf6
+	byteFloat byte = 0xfb
 
-const (
-	formatVersion           = 1
-	versionShift            = 4
-	modeShift               = 2
-	modeMask                = 0b11
-	flagExpires        byte = 0b10
-	flagPadded         byte = 0b01
-	headerFirstIndex        = 0
-	headerKeyIDIndex        = 1
-	headerCodecIDIndex      = 2
-	headerExpiryIndex       = 3
-	baseHeaderLength        = 3
-	expiryLength            = 4
-	gcmTagLength            = 16
-)
+	info8Bits  byte = 24
+	info16Bits byte = 25
+	info32Bits byte = 26
+	info64Bits byte = 27
 
-const (
-	paddingMarker       byte = 0x80
-	paddingFill         byte = 0x00
-	paddingMarkerLength      = 1
-	minBucketSize            = 1
-	maxBucketSize            = 65_536
-	msgPad                   = "lacre: pad must be one or more whole byte sizes from 1 to 65536"
-)
+	min8Bits  uint64 = 24
+	min16Bits uint64 = 1 << 8
+	min32Bits uint64 = 1 << 16
+	min64Bits uint64 = 1 << 32
 
-const (
-	minPurposeBytes          = 1
-	maxPurposeBytes          = 255
-	reservedCodecID    uint8 = 0
-	minExpiresAt       int64 = 0
-	maxExpiresAt       int64 = math.MaxUint32
-	msgMode                  = "lacre: mode must be lacre.Sign or lacre.Seal"
-	msgNilKeys               = "lacre: keys must not be nil"
-	msgNilCodec              = "lacre: codec must not be nil"
-	msgPurpose               = "lacre: purpose must be well-formed Unicode of 1 to 255 UTF-8 bytes"
-	msgExpiresIn             = "lacre: ExpiresIn must be a positive whole number of seconds within 32-bit time"
-	msgCodecID               = "lacre: codec ids must be integers from 1 to 255"
-	msgClockTolerance        = "lacre: ClockTolerance must be a non-negative whole number of seconds"
-	msgDuplicateCodecs       = "lacre: two allowed codecs share the same id"
+	floatLength            = 8
+	maxWhole               = 1<<53 - 1
+	maxLevels              = 64
+	minEntryBytes   uint64 = 2
+	bitsPerByte            = 8
+	uuidTag         uint64 = 37
+	uuidLength             = 16
+	uuidTextLength         = 36
+	uuidHyphen             = "-"
+	uuidTypeName           = "UUID"
+	uuidGroupFormat        = "%x-%x-%x-%x-%x"
 )

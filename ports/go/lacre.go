@@ -1,66 +1,63 @@
 package lacre
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
-// Encode issues a lacre v1 token that carries value, turned into bytes by
-// codec, signed or sealed as opts.Mode says, under the keyring's active key and
-// opts.Purpose. Seal draws 12 fresh bytes from crypto/rand for the nonce of
-// every token, so sealing one value twice gives two different tokens; there is
-// no way to pass a nonce or a clock. The clock is read once, before anything
-// else.
+// Lacre seals values into tokens and opens them, with the key of one
+// passphrase. New makes it; its zero value is refused by Seal and Open. It
+// keeps the derived key and not the passphrase, no fmt verb prints either, and
+// any number of goroutines may share it.
+type Lacre struct{ keys tokenKeys }
+
+// New derives the key of passphrase, which must be valid UTF-8 of at least 16
+// characters, counted as Unicode code points. The derivation is slow on
+// purpose, so make one Lacre when the program starts and keep it.
 //
-// Encode checks its arguments first, starting with the mode, and returns an
-// *ArgumentError for a wrong one: Mode, a nil opts.Keys or codec, Purpose,
-// ExpiresIn, Pad, or a codec id of 0. Only then does it read
-// opts.Keys.ActiveKeyID and call codec.Encode, whose error it returns
-// unchanged. It returns ErrPaddingOverflow when no bucket of opts.Pad holds the
-// payload and its marker byte. Then it calls opts.Keys.Resolve once, for the
-// active key id, with ctx; ctx reaches nothing else, and Encode never reads
-// it, so cancellation is the resolver's to honor. A non-nil error from Resolve
-// is returned as that same value, ErrUnknownKey reports a nil key, and a key
-// that is not 32 bytes is an *ArgumentError. A panic in the keyring or the
-// codec reaches the caller with its own value. A typed nil pointer inside
-// opts.Keys or codec is not detected. Under GODEBUG=fips140=only, Go refuses
-// AES-GCM with a given nonce, and a Seal-mode Encode that reaches AES-GCM
-// returns that error unchanged.
-func Encode[In any](ctx context.Context, value In, codec Encoder[In], opts EncodeOptions) (string, error) {
-	return encodeToken(ctx, value, codec, opts, newNonce, time.Now().Unix())
+// Use a generated passphrase, such as 32 bytes of crypto/rand as base64url:
+// whoever holds one token can test guesses against it without limit.
+//
+// A wrong passphrase, an empty one included, gives an *ArgumentError. A failure
+// of the platform's cryptography is returned unchanged; under
+// GODEBUG=fips140=only, Go refuses this derivation.
+func New(passphrase string) (*Lacre, error) {
+	if err := checkPassphrase(passphrase); err != nil {
+		return nil, err
+	}
+	keys, err := deriveTokenKeys(passphrase)
+	if err != nil {
+		return nil, err
+	}
+	return &Lacre{keys: keys}, nil
 }
 
-// Decode opens a lacre v1 token issued with opts.Mode and opts.Purpose and
-// returns its value, the name in codecs of the codec that read it, the key id
-// it was issued under and its expiry. The clock is read once, before the key
-// is resolved.
+// Seal encrypts value into a new token. The options are ExpiresIn and Purpose.
 //
-// Decode checks its options before it reads the token, starting with the mode,
-// and returns an *ArgumentError for a wrong one: Mode, a nil opts.Keys,
-// Purpose, ClockTolerance, or a codecs entry that is nil, has codec id 0 or
-// shares its id with another entry. A nil or empty codecs map is valid, and
-// every token that reaches the codec check then gives ErrUnknownCodec. Codecs
-// of different value types share one Out, which the application provides
-// through an adapter, such as a Decoder[any] that wraps each codec.
+// A value is nil, a bool, any integer or float type, a string, a slice of
+// values or a map with string keys and values of these same types, named types
+// included, up to 64 levels deep. A nil slice is an empty list and a nil map an
+// empty object. Type [16]byte under the name UUID, as in the standard library
+// and in the usual packages, is sealed as its lowercase text. Whole numbers go
+// from -(2^53 - 1) to 2^53 - 1; larger ones are accepted only in a float type.
 //
-// Every token error matches ErrToken. A token that is not canonical, not
-// authentic, issued for another mode or purpose, or badly padded gives
-// ErrTampered itself, which never says which check failed; a token of another
-// format version gives ErrVersion. Once the token's header is well formed,
-// Decode calls opts.Keys.Resolve once, for the key id the token carries, with
-// ctx; ctx reaches nothing else, Decode never reads it and never calls
-// ActiveKeyID. A non-nil error from Resolve is returned as that same value,
-// ErrUnknownKey reports a nil key, and a key that is not 32 bytes is an
-// *ArgumentError. After the tag passes, Decode returns ErrExpired once the
-// expiry plus ClockTolerance has passed, and ErrUnknownCodec when no entry of
-// codecs has the token's codec id. When the codec's Decode fails, the error
-// matches ErrTampered, has its message and unwraps to the codec's own error, so
-// errors.Is also matches whatever the codec returned, a lacre sentinel
-// included. A panic in the keyring or a codec reaches the caller with its own
-// value. A typed nil pointer inside opts.Keys or a codecs entry is not
-// detected. Under GODEBUG=fips140=only, Go refuses AES-GCM with a given nonce,
-// and a Seal-mode Decode that reaches AES-GCM returns that error unchanged,
-// never as a token error.
-func Decode[Out any](ctx context.Context, token string, codecs map[string]Decoder[Out], opts DecodeOptions) (Decoded[Out], error) {
-	return decodeToken(ctx, token, codecs, opts, time.Now().Unix())
+// Structs, pointers, arrays, []byte, time.Time, time.Duration, json.Number and
+// types with a JSON or text form of their own are refused, because what they
+// should become is not lacre's to guess: write them as one of the types above.
+//
+// A value or an option that lacre does not accept gives an *ArgumentError,
+// which names where in the value the problem is and does not quote it.
+func (l *Lacre) Seal(value any, given ...Option) (string, error) {
+	return l.sealWith(value, optionsOf(given), newRandom(), time.Now().Unix())
+}
+
+// Open decrypts a token that Seal, of any lacre implementation, made with the
+// same passphrase and purpose. The only option is Purpose.
+//
+// The errors of the token match ErrToken: ErrInvalidToken when it does not
+// open, whatever the reason, an *ExpiredError when it is genuine and its expiry
+// has passed, and ErrVersion when it is of another version. A wrong option
+// gives an *ArgumentError, before the token is read.
+//
+// An opened token proves that a holder of the passphrase made it. It can be
+// presented any number of times, and its value still has to be checked.
+func (l *Lacre) Open(token string, given ...Option) (Opened, error) {
+	return l.openWith(token, optionsOf(given), time.Now().Unix())
 }

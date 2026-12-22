@@ -4,67 +4,42 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
-	"crypto/hmac"
+	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 )
 
-var constantTimeCompare = subtle.ConstantTimeCompare
+// tokenKeys derives the key and the nonce of one token, together, from its
+// random bytes and its purpose. It is a closure over the main key because no
+// printer or dumper that walks the fields of a value can look inside one.
+type tokenKeys func(random []byte, purpose string) ([]byte, error)
 
-func subkeyInfo(wire wireMode, purpose string) string {
-	return subkeyInfoPrefix + string([]byte{subkeyInfoSeparator, byte(wire)}) + purpose
-}
-
-func hkdfSHA256(keyMaterial []byte, info string) ([]byte, error) {
-	return hkdf.Key(sha256.New, keyMaterial, nil, info, subkeyLength)
-}
-
-func deriveSubkey(masterKey []byte, wire wireMode, purpose string) ([]byte, error) {
-	return hkdfSHA256(masterKey, subkeyInfo(wire, purpose))
-}
-
-func signTag(subkey, signed []byte) []byte {
-	mac := hmac.New(sha256.New, subkey)
-	mac.Write(signed)
-	return mac.Sum(nil)[:signTagLength]
-}
-
-func tagMatches(subkey, signed, tag []byte) bool {
-	return constantTimeCompare(signTag(subkey, signed), tag) == constantTimeEqual
-}
-
-func sealPayload(subkey, nonce, plaintext, header []byte) ([]byte, error) {
-	aead, err := newAEAD(subkey)
+func deriveTokenKeys(passphrase string) (tokenKeys, error) {
+	mainKey, err := pbkdf2.Key(sha256.New, passphrase, []byte(keyLabel), iterations, mainKeyLength)
 	if err != nil {
 		return nil, err
 	}
-	return aead.Seal(nil, nonce, plaintext, header), nil
+	return func(random []byte, purpose string) ([]byte, error) {
+		return hkdf.Key(sha256.New, mainKey, random, keyLabel+keyLabelEnd+purpose, tokenKeyLength+nonceLength)
+	}, nil
 }
 
-func openSealed(subkey, nonce, sealed, header []byte) ([]byte, error) {
-	aead, err := newAEAD(subkey)
+func (keys tokenKeys) cipher(random []byte, purpose string) (cipher.AEAD, []byte, error) {
+	keyAndNonce, err := keys(random, purpose)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	plaintext, err := aead.Open(nil, nonce, sealed, header)
+	block, err := aes.NewCipher(keyAndNonce[:tokenKeyLength])
 	if err != nil {
-		return nil, ErrTampered
+		return nil, nil, err
 	}
-	return plaintext, nil
+	aead, err := cipher.NewGCM(block)
+	return aead, keyAndNonce[tokenKeyLength:], err
 }
 
-func newAEAD(subkey []byte) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(subkey)
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(block)
-}
-
-func newNonce() []byte {
-	nonce := make([]byte, nonceLength)
-	// Since Go 1.24 rand.Read never returns an error: it crashes the program instead (go.mod requires 1.26).
-	rand.Read(nonce)
-	return nonce
+func newRandom() []byte {
+	random := make([]byte, randomLength)
+	// rand.Read never returns an error: when the source fails, it ends the program.
+	rand.Read(random)
+	return random
 }

@@ -2,158 +2,202 @@ package lacre
 
 import (
 	"bytes"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
-	"slices"
+	"sync"
 	"testing"
 	"time"
 )
 
-func encodeVector(t *testing.T, vector positiveVector, keys Keyring, nonce func() []byte) (string, error) {
+const (
+	vectorFileVersion   = 2
+	positiveVectorCount = 28
+	negativeVectorCount = 81
+	passphraseCount     = 4
+)
+
+type vectorFile struct {
+	Version  int              `json:"version"`
+	Positive []positiveVector `json:"positive"`
+	Negative []negativeVector `json:"negative"`
+}
+
+type positiveVector struct {
+	Name       string          `json:"name"`
+	Passphrase string          `json:"passphrase"`
+	Purpose    *string         `json:"purpose"`
+	Value      json.RawMessage `json:"value"`
+	ExpiresAt  *int64          `json:"expiresAt"`
+	Random     string          `json:"random"`
+	Content    string          `json:"content"`
+	Token      string          `json:"token"`
+}
+
+type negativeVector struct {
+	Name       string  `json:"name"`
+	Passphrase string  `json:"passphrase"`
+	Purpose    *string `json:"purpose"`
+	Now        *int64  `json:"now"`
+	Token      string  `json:"token"`
+	Error      string  `json:"error"`
+}
+
+var errorsByVectorName = map[string]error{
+	"InvalidTokenError": ErrInvalidToken,
+	"ExpiredError":      ErrExpired,
+	"VersionError":      ErrVersion,
+}
+
+var readVectorFile = sync.OnceValues(func() (vectorFile, error) {
+	file, err := os.Open(filepath.Join("..", "..", "spec", "vectors", "v2.json"))
+	if err != nil {
+		return vectorFile{}, err
+	}
+	defer file.Close()
+	decoder := json.NewDecoder(file)
+	decoder.DisallowUnknownFields()
+	var vectors vectorFile
+	err = decoder.Decode(&vectors)
+	return vectors, err
+})
+
+func loadVectors(t testing.TB) vectorFile {
 	t.Helper()
-	opts := EncodeOptions{Mode: modeOf(t, vector.Mode), Keys: keys, Purpose: vector.Purpose}
-	if vector.ExpiresIn != nil {
-		opts.ExpiresIn = lifetime(*vector.ExpiresIn)
+	vectors, err := readVectorFile()
+	if err != nil {
+		t.Fatalf("spec/vectors/v2.json: %v", err)
 	}
-	if vector.Pad != nil {
-		opts.Pad = slices.Clone(*vector.Pad)
-	}
-	switch vector.Codec {
-	case specSection11CodecIDSet:
-		return encodeToken(t.Context(), idSetInput(t, vector), IDSet, opts, nonce, vector.Now)
-	case specSection11CodecBytes:
-		return encodeToken(t.Context(), bytesInput(t, vector), Bytes, opts, nonce, vector.Now)
-	default:
-		t.Fatalf("codec %q is neither %q nor %q", vector.Codec, specSection11CodecIDSet, specSection11CodecBytes)
-		return "", nil
-	}
+	return vectors
 }
 
-func vectorNonce(t *testing.T, vector positiveVector) *nonceRecorder {
+func (v positiveVector) value(t testing.TB) any {
 	t.Helper()
-	recorder := &nonceRecorder{}
-	if vector.Nonce != nil {
-		recorder.nonce = fromHex(t, *vector.Nonce)
+	var value any
+	if err := json.Unmarshal(v.Value, &value); err != nil {
+		t.Fatalf("%s: value: %v", v.Name, err)
 	}
-	return recorder
+	return value
 }
 
-func expectedNonceDraws(mode Mode) int {
-	if mode == Seal {
-		return 1
+func purposeOptions(purpose *string) []Option {
+	if purpose == nil {
+		return nil
 	}
-	return 0
+	return []Option{Purpose(*purpose)}
 }
 
-func expectedExpiry(vector positiveVector) time.Time {
-	if vector.ExpiresIn == nil {
-		return time.Time{}
+func TestVectorFileIsComplete(t *testing.T) {
+	vectors := loadVectors(t)
+	if vectors.Version != vectorFileVersion {
+		t.Errorf("version = %d, want %d", vectors.Version, vectorFileVersion)
 	}
-	return time.Unix(vector.Now+*vector.ExpiresIn, 0).UTC()
+	if got := len(vectors.Positive); got != positiveVectorCount {
+		t.Errorf("positive vectors = %d, want %d", got, positiveVectorCount)
+	}
+	if got := len(vectors.Negative); got != negativeVectorCount {
+		t.Errorf("negative vectors = %d, want %d", got, negativeVectorCount)
+	}
+	names, passphrases := map[string]bool{}, map[string]bool{}
+	for _, vector := range vectors.Positive {
+		names["positive/"+vector.Name] = true
+		passphrases[vector.Passphrase] = true
+	}
+	for _, vector := range vectors.Negative {
+		names["negative/"+vector.Name] = true
+		passphrases[vector.Passphrase] = true
+	}
+	if got := len(names); got != positiveVectorCount+negativeVectorCount {
+		t.Errorf("distinct names = %d, want %d", got, positiveVectorCount+negativeVectorCount)
+	}
+	if got := len(passphrases); got != passphraseCount {
+		t.Errorf("distinct passphrases = %d, want %d", got, passphraseCount)
+	}
 }
 
-func TestPositiveVectorsEncodeToTheirTokens(t *testing.T) {
-	keys := vectorKeys(t)
-	for _, kind := range keyringKinds() {
-		t.Run(kind.name, func(t *testing.T) {
-			for _, vector := range loadVectors(t).Positive {
-				t.Run("v1-vectors/"+vector.Name, func(t *testing.T) {
-					nonce := vectorNonce(t, vector)
-					got, err := encodeVector(t, vector, kind.build(t, vector.ActiveKeyID, keys), nonce.draw)
-					if err != nil || got != vector.Token {
-						t.Errorf("encodeToken = %q, %v; want %q, nil", got, err, vector.Token)
-					}
-					if want := expectedNonceDraws(modeOf(t, vector.Mode)); nonce.calls != want {
-						t.Errorf("nonce drawn %d times in mode %q, want %d", nonce.calls, vector.Mode, want)
-					}
-				})
+func TestPositiveVectorsAreSealedToTheirTokens(t *testing.T) {
+	ran := 0
+	for _, vector := range loadVectors(t).Positive {
+		ran++
+		t.Run(vector.Name, func(t *testing.T) {
+			sealed := content{value: vector.value(t)}
+			given, now := purposeOptions(vector.Purpose), testNow
+			if vector.ExpiresAt != nil {
+				sealed.expires, sealed.expiresAt = true, *vector.ExpiresAt
+				given, now = append(given, ExpiresIn(time.Second)), *vector.ExpiresAt-1
+			}
+			if got, err := encodeContent(sealed); err != nil || hex.EncodeToString(got) != vector.Content {
+				t.Errorf("content = %x, %v; want %s", got, err, vector.Content)
+			}
+			got, err := lacreOf(t, vector.Passphrase).sealWith(sealed.value, optionsOf(given), fromHex(t, vector.Random), now)
+			if err != nil || got != vector.Token {
+				t.Errorf("token = %q, %v; want %q", got, err, vector.Token)
+			}
+		})
+	}
+	if ran != positiveVectorCount {
+		t.Errorf("ran %d positive vectors, want %d", ran, positiveVectorCount)
+	}
+}
+
+func TestPositiveVectorsOpenToTheirValues(t *testing.T) {
+	for _, vector := range loadVectors(t).Positive {
+		t.Run(vector.Name, func(t *testing.T) {
+			want, clocks := Opened{Value: vector.value(t)}, []int64{0, testNow, lastSecond}
+			if vector.ExpiresAt != nil {
+				want.ExpiresAt = time.Unix(*vector.ExpiresAt, 0).UTC()
+				clocks = []int64{0, *vector.ExpiresAt - 1, *vector.ExpiresAt}
+			}
+			for _, now := range clocks {
+				got, err := lacreOf(t, vector.Passphrase).openWith(vector.Token, optionsOf(purposeOptions(vector.Purpose)), now)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Errorf("at %d: opened = %#v, %v; want %#v", now, got, err, want)
+				}
 			}
 		})
 	}
 }
 
-func TestPositiveVectorsDecodeToTheirInputKeyIDAndExpiry(t *testing.T) {
-	keys := vectorKeys(t)
-	for _, kind := range keyringKinds() {
-		t.Run(kind.name, func(t *testing.T) {
-			for _, vector := range loadVectors(t).Positive {
-				t.Run("v1-vectors/"+vector.Name, func(t *testing.T) {
-					opts := DecodeOptions{Mode: modeOf(t, vector.Mode), Keys: kind.build(t, vector.ActiveKeyID, keys), Purpose: vector.Purpose}
-					switch vector.Codec {
-					case specSection11CodecIDSet:
-						got, err := decodeToken(t.Context(), vector.Token, map[string]Decoder[[]uint64]{vector.Codec: IDSet}, opts, vector.Now)
-						if err != nil {
-							t.Fatalf("decodeToken error = %v", err)
-						}
-						assertIDs(t, got, vector.Codec, idSetInput(t, vector), vector.ActiveKeyID, expectedExpiry(vector))
-					case specSection11CodecBytes:
-						got, err := decodeToken(t.Context(), vector.Token, map[string]Decoder[[]byte]{vector.Codec: Bytes}, opts, vector.Now)
-						if err != nil {
-							t.Fatalf("decodeToken error = %v", err)
-						}
-						want := bytesInput(t, vector)
-						if got.Codec != vector.Codec || !bytes.Equal(got.Value, want) || got.KeyID != vector.ActiveKeyID {
-							t.Errorf("Decoded = {%q %x %d}, want {%q %x %d}", got.Codec, got.Value, got.KeyID, vector.Codec, want, vector.ActiveKeyID)
-						}
-						assertExpiresAt(t, got.ExpiresAt, expectedExpiry(vector))
-					default:
-						t.Fatalf("codec %q is neither %q nor %q", vector.Codec, specSection11CodecIDSet, specSection11CodecBytes)
-					}
-				})
+func TestNegativeVectorsAreRefused(t *testing.T) {
+	ran := 0
+	for _, vector := range loadVectors(t).Negative {
+		ran++
+		t.Run(vector.Name, func(t *testing.T) {
+			want, known := errorsByVectorName[vector.Error]
+			if !known {
+				t.Fatalf("unknown error name %q", vector.Error)
+			}
+			clocks := []int64{0, testNow, lastSecond}
+			if vector.Now != nil {
+				clocks = []int64{*vector.Now}
+			}
+			for _, now := range clocks {
+				got, err := lacreOf(t, vector.Passphrase).openWith(vector.Token, optionsOf(purposeOptions(vector.Purpose)), now)
+				if !errors.Is(err, want) || !errors.Is(err, ErrToken) || err.Error() != want.Error() {
+					t.Errorf("at %d: error = %v, want %v", now, err, want)
+				}
+				if got != (Opened{}) {
+					t.Errorf("at %d: opened = %#v, want nothing", now, got)
+				}
 			}
 		})
 	}
-}
-
-func TestNegativeVectorsFailWithTheirErrorKind(t *testing.T) {
-	keys := vectorKeys(t)
-	for _, kind := range keyringKinds() {
-		t.Run(kind.name, func(t *testing.T) {
-			for _, vector := range loadVectors(t).Negative {
-				t.Run("v1-vectors/"+vector.Name, func(t *testing.T) {
-					want, ok := vectorErrorSentinels()[vector.Error]
-					if !ok {
-						t.Fatalf("error %q names no lacre sentinel", vector.Error)
-					}
-					var codecFailed error
-					decoders := vectorDecoders()
-					codecs := map[string]Decoder[any]{}
-					for _, name := range vector.Codecs {
-						codecs[name] = failureRecordingDecoder{inner: decoders[name], failed: &codecFailed}
-					}
-					opts := DecodeOptions{Mode: modeOf(t, vector.Mode), Keys: kind.build(t, lowestKeyID(keys), keys), Purpose: vector.Purpose}
-					if vector.ClockTolerance != nil {
-						opts.ClockTolerance = time.Duration(*vector.ClockTolerance) * time.Second
-					}
-					got, err := decodeToken(t.Context(), vector.Token, codecs, opts, vector.Now)
-					assertVectorError(t, got, err, want, codecFailed)
-				})
-			}
-		})
+	if ran != negativeVectorCount {
+		t.Errorf("ran %d negative vectors, want %d", ran, negativeVectorCount)
 	}
 }
 
-func assertVectorError(t *testing.T, got Decoded[any], err, want, codecFailed error) {
-	t.Helper()
-	if !errors.Is(err, want) {
-		t.Fatalf("error = %#v, want errors.Is(err, %v)", err, want)
+func TestSpecWorkedExampleKeys(t *testing.T) {
+	keys, err := deriveTokenKeys(testPassphrase)
+	if err != nil {
+		t.Fatalf("deriveTokenKeys error = %v", err)
 	}
-	if !reflect.ValueOf(got).IsZero() {
-		t.Errorf("decode returned %+v with its error, want the zero Decoded", got)
-	}
-	if codecFailed == nil {
-		if err != want {
-			t.Errorf("no codec failed, error = %#v, want the sentinel %v itself, with no cause", err, want)
-		}
-		return
-	}
-	if want != ErrTampered {
-		t.Errorf("a codec failed with %v, but the vector expects %v", codecFailed, want)
-	}
-	if _, ok := err.(*codecFailure); !ok {
-		t.Errorf("a codec failed with %v, error = %#v, want a codec failure", codecFailed, err)
-	}
-	if cause := errors.Unwrap(err); cause != codecFailed {
-		t.Errorf("errors.Unwrap(err) = %#v, want exactly the codec's own error %#v", cause, codecFailed)
+	got, err := keys(testRandom, "invoice")
+	want := fromHex(t, "703486f8970035b6210d2605507f515ca3acc262f918f0633bdc2861382a91fd4d78a3deb80d260c768036da")
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("key || nonce = %x, %v; want %x", got, err, want)
 	}
 }

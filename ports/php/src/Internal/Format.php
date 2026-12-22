@@ -5,65 +5,56 @@ declare(strict_types=1);
 namespace Lacre\Internal;
 
 /**
+ * The numbers of SPEC.md. The typed constants above 2^31 do not load in a 32-bit PHP, which so refuses to start.
+ *
  * @internal
  */
 final class Format
 {
-    public const string BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-    public const string BASE64URL_SYMBOLS = '-_';
-    public const string BASE64_STANDARD_SYMBOLS = '+/';
-    public const string BASE64_PAD = '=';
-    public const int BASE64_QUANTUM = 4;
-    public const int BASE64_REJECTED_REMAINDER = 1;
-    public const int ID_SET_CODEC_ID = 1;
-    public const int BYTES_CODEC_ID = 2;
-    public const int MIN_ID = 0;
-    public const int MAX_ID = 9_007_199_254_740_991;
-    public const int VARINT_MAX_BYTES = 8;
-    public const int VARINT_GROUP_MASK = 0x7f;
-    public const int VARINT_GROUP_SHIFT = 7;
-    public const int VARINT_CONTINUATION_BIT = 0x80;
-    public const int VARINT_SINGLE_BYTE = 1;
-    public const int VARINT_NON_MINIMAL_LAST_BYTE = 0x00;
-    public const int MIN_KEY_ID = 0;
-    public const int MAX_KEY_ID = 255;
-    public const int MASTER_KEY_BYTES = 32;
-    public const int SUBKEY_BYTES = 32;
-    public const string INFO_LABEL = 'lacre-v1';
-    public const string INFO_SEPARATOR = "\x00";
-    public const string HKDF_SALT = '';
+    public const string LABEL = 'lacre-v2';
+    public const string LABEL_END = "\0";
     public const string HASH = 'sha256';
-    public const int TAG_BYTES = 16;
-    public const string GCM_CIPHER = 'aes-256-gcm';
-    public const int GCM_TAG_BYTES = 16;
+    public const string CIPHER = 'aes-256-gcm';
+    public const int ITERATIONS = 600_000;
+    public const int KEY_BYTES = 32;
     public const int NONCE_BYTES = 12;
-    public const int SIGN_NONCE_BYTES = 0;
-    public const int VERSION = 1;
-    public const int VERSION_SHIFT = 4;
-    public const int MODE_SHIFT = 2;
-    public const int MODE_MASK = 0b11;
-    public const int EXPIRES_FLAG = 0b10;
-    public const int PADDED_FLAG = 0b01;
-    public const int NO_FLAGS = 0;
-    public const int HEADER_BYTES = 3;
-    public const int HEADER_WITH_EXPIRY_BYTES = 7;
-    public const int KEY_ID_OFFSET = 1;
-    public const int CODEC_ID_OFFSET = 2;
-    public const int EXPIRY_OFFSET = 3;
-    public const string EXPIRY_FORMAT = 'N';
-    public const int UNPACKED_EXPIRY = 1;
-    public const int MIN_BUCKET = 1;
-    public const int MAX_BUCKET = 65_536;
-    public const string PADDING_MARKER = "\x80";
-    public const string PADDING_FILL = "\x00";
-    public const string UTF8_PATTERN = '//u';
+    public const int TAG_BYTES = 16;
+
+    public const int VERSION = 2;
+    public const string VERSION_BYTE = "\x20";
+    public const int RANDOM_BYTES = 16;
+    public const int MIN_TOKEN_BYTES = 35;
+
     public const int MIN_PURPOSE_BYTES = 1;
     public const int MAX_PURPOSE_BYTES = 255;
-    public const int MIN_EXPIRES_IN = 1;
-    public const int MIN_EXPIRY = 0;
-    public const int MAX_EXPIRY = 4_294_967_295;
-    public const int MIN_CLOCK_TOLERANCE = 0;
-    public const int MIN_CODEC_ID = 1;
-    public const int MAX_CODEC_ID = 255;
-    public const string TIMESTAMP_PREFIX = '@';
+    public const int MAX_EXPIRY = 253_402_300_799;
+
+    public const int MAX_INTEGER = 9_007_199_254_740_991;
+    public const int MAX_LEVELS = 64;
+
+    public const int UNSIGNED = 0;
+    public const int NEGATIVE = 1;
+    public const int TEXT = 3;
+    public const int LIST = 4;
+    public const int OBJECT = 5;
+    public const int TAG = 6;
+
+    /** A head is a major type in 3 bits and, in 5, a small argument or how many bytes hold a larger one. */
+    public const int INFO_BITS = 5;
+    public const int INFO_MASK = 0b11111;
+    public const int ONE_BYTE = 24;
+    public const int TWO_BYTES = 25;
+    public const int FOUR_BYTES = 26;
+    public const int EIGHT_BYTES = 27;
+
+    public const int FALSE = 0xf4;
+    public const int TRUE = 0xf5;
+    public const int NULL = 0xf6;
+    public const int FLOAT = 0xfb;
+    public const int FLOAT_BYTES = 8;
+
+    public const int UUID_TAG = 37;
+    public const string UUID_HEAD = "\xd8\x25\x50";
+    public const string UUID_LENGTH = "\x50";
+    public const int UUID_BYTES = 16;
 }

@@ -7,13 +7,10 @@ namespace Lacre;
 use Lacre\Internal\Messages;
 
 /**
- * The token's version is not 1.
+ * The token says that it has another version of the format, such as one issued by lacre 1.x.
  */
 final class VersionException extends LacreException
 {
-    /**
-     * Creates the error with its fixed message, "lacre: unsupported token version", and no previous throwable.
-     */
     public function __construct()
     {
         parent::__construct(Messages::VERSION);

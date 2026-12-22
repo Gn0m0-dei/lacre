@@ -1,50 +1,44 @@
 <?php
 
-// #region expiry
 declare(strict_types=1);
-// #endregion
 
 namespace Lacre\Tests\Snippets;
 
-// #region expiry
-use Lacre\IdSetCodec;
 use Lacre\Lacre;
-use Lacre\Mode;
-// #endregion
+use Lacre\Opened;
+use Lacre\Tests\Support\MainKeys;
+use Lacre\Tests\Support\Platform;
 use PHPUnit\Framework\TestCase;
 
 final class ExpirySnippetTest extends TestCase
 {
-    private const int SEVEN_DAYS_IN_SECONDS = 604_800;
+    private const int NOW = 1_796_731_200;
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        Platform::reset();
+    }
 
     public function testExpiryGivesTheTokenAnExpirySevenDaysAhead(): void
     {
-        $keys = SnippetKeys::keyring(SnippetKeys::KEY_ID_1);
-        $before = time();
+        Platform::$now = self::NOW;
 
-        $token = self::expiry($keys);
+        $opened = self::expiry(new Lacre(MainKeys::PASSPHRASE));
 
-        $after = time();
-        $result = SnippetKeys::openFavorites($token, $keys);
-        self::assertSame(SnippetKeys::FAVORITE_IDS, $result->value);
-        self::assertNotNull($result->expiresAt);
-        self::assertGreaterThanOrEqual($before + self::SEVEN_DAYS_IN_SECONDS, $result->expiresAt->getTimestamp());
-        self::assertLessThanOrEqual($after + self::SEVEN_DAYS_IN_SECONDS, $result->expiresAt->getTimestamp());
+        self::assertEquals((object) ['invoice' => 1042], $opened->value);
+        self::assertSame('2026-12-15T12:00:00+00:00', $opened->expiresAt?->format(DATE_ATOM));
     }
 
-    private static function expiry(\Lacre\Keyring $keys): string
+    private static function expiry(Lacre $lacre): Opened
     {
         // #region expiry
-        $token = Lacre::encode(
-            mode: Mode::Seal,
-            value: [5, 12, 87],
-            codec: new IdSetCodec(),
-            keys: $keys,
-            purpose: 'favorites',
-            expiresIn: 7 * 24 * 60 * 60,
-        );
+        $token = $lacre->seal(['invoice' => 1042], expiresIn: 7 * 24 * 60 * 60);
+
+        $opened = $lacre->open($token);
+        // $opened->value and $opened->expiresAt
         // #endregion
 
-        return $token;
+        return $opened;
     }
 }

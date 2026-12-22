@@ -4,22 +4,36 @@ declare(strict_types=1);
 
 namespace Lacre\Tests;
 
-use Lacre\BytesCodec;
-use Lacre\IdSetCodec;
-use Lacre\Internal\Envelope;
-use Lacre\TamperedException;
-use Lacre\Tests\Support\Doubles\RecordingCodec;
-use Lacre\Tests\Support\Known;
+use Lacre\Internal\Token;
+use Lacre\Internal\ValueWriter;
+use Lacre\Lacre;
+use Lacre\Tests\Support\MainKeys;
 use Lacre\Tests\Support\NegativeVector;
+use Lacre\Tests\Support\Platform;
 use Lacre\Tests\Support\PositiveVector;
+use Lacre\Tests\Support\Values;
 use Lacre\Tests\Support\Vectors;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class VectorsTest extends TestCase
 {
-    private const string UTC = '+00:00';
-    private const int NO_CLOCK_TOLERANCE = 0;
+    private const int VERSION = 2;
+    private const int POSITIVE_VECTORS = 28;
+    private const int NEGATIVE_VECTORS = 81;
+    private const int PASSPHRASES = 4;
+    private const int ANY_CLOCK = 1_800_000_000;
+
+    /**
+     * @var array<string, Lacre>
+     */
+    private static array $instances = [];
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        Platform::reset();
+    }
 
     /**
      * @return iterable<string, array{PositiveVector}>
@@ -27,7 +41,7 @@ final class VectorsTest extends TestCase
     public static function positiveVectors(): iterable
     {
         foreach (Vectors::positive() as $vector) {
-            yield 'spec-section11-' . $vector->name => [$vector];
+            yield $vector->name => [$vector];
         }
     }
 
@@ -37,132 +51,73 @@ final class VectorsTest extends TestCase
     public static function negativeVectors(): iterable
     {
         foreach (Vectors::negative() as $vector) {
-            yield 'spec-section11-' . $vector->name => [$vector];
+            yield $vector->name => [$vector];
         }
     }
 
-    public function testTheFileIsVersion1(): void
+    public function testTheFileHoldsEveryVectorOfVersion2(): void
     {
-        self::assertSame(Known::SPEC_SECTION11_VERSION, Vectors::version());
-    }
-
-    public function testEveryVectorNameIsUnique(): void
-    {
-        $names = [
-            ...array_map(static fn(PositiveVector $vector): string => $vector->name, Vectors::positive()),
-            ...array_map(static fn(NegativeVector $vector): string => $vector->name, Vectors::negative()),
-        ];
-
-        self::assertSame(array_values(array_unique($names)), $names);
-    }
-
-    public function testTheFileHoldsAtLeastThe14PositiveAnd37NegativeVectorsOfTheV1Release(): void
-    {
-        self::assertGreaterThanOrEqual(Known::LESSON_78_MIN_POSITIVE_VECTORS, count(Vectors::positive()));
-        self::assertGreaterThanOrEqual(Known::LESSON_78_MIN_NEGATIVE_VECTORS, count(Vectors::negative()));
+        self::assertSame(self::VERSION, Vectors::version());
+        self::assertCount(self::POSITIVE_VECTORS, iterator_to_array(self::positiveVectors()));
+        self::assertCount(self::NEGATIVE_VECTORS, iterator_to_array(self::negativeVectors()));
+        self::assertCount(self::PASSPHRASES, array_unique(array_map(
+            static fn(PositiveVector|NegativeVector $vector): string => $vector->passphrase,
+            [...Vectors::positive(), ...Vectors::negative()],
+        )));
     }
 
     #[DataProvider('positiveVectors')]
-    public function testAPositiveVectorEncodesToExactlyItsTokenWithItsNonceAndNow(PositiveVector $vector): void
+    public function testAPositiveVectorSealsToItsContentAndItsToken(PositiveVector $vector): void
     {
-        $nonce = $vector->nonce;
-        $nonceSource = $nonce === null
-            ? static fn(): string => throw new \LogicException(sprintf('the sign vector %s drew a nonce', $vector->name))
-            : static fn(): string => $nonce;
-        $input = $vector->input;
-
-        $token = is_array($input)
-            ? Envelope::encodeToken(
-                mode: $vector->mode,
-                value: $input,
-                codec: new IdSetCodec(),
-                keys: Vectors::keyring($vector->activeKeyId),
-                purpose: $vector->purpose,
-                expiresIn: $vector->expiresIn,
-                pad: $vector->pad,
-                nonceSource: $nonceSource,
-                now: $vector->now,
-            )
-            : Envelope::encodeToken(
-                mode: $vector->mode,
-                value: $input,
-                codec: new BytesCodec(),
-                keys: Vectors::keyring($vector->activeKeyId),
-                purpose: $vector->purpose,
-                expiresIn: $vector->expiresIn,
-                pad: $vector->pad,
-                nonceSource: $nonceSource,
-                now: $vector->now,
+        foreach ([$vector->value, Values::withFloats($vector->value)] as $value) {
+            self::assertSame(
+                bin2hex($vector->content),
+                bin2hex(ValueWriter::encode($vector->expiresAt) . ValueWriter::encode($value)),
             );
-
-        self::assertSame($vector->token, $token);
+            self::assertSame($vector->token, Token::seal(
+                MainKeys::of($vector->passphrase),
+                $value,
+                $vector->expiresAt === null ? null : 1,
+                $vector->purpose,
+                $vector->random,
+                ($vector->expiresAt ?? self::ANY_CLOCK) - 1,
+            ));
+        }
     }
 
     #[DataProvider('positiveVectors')]
-    public function testAPositiveVectorDecodesToItsCodecInputActiveKeyIdAndExpiry(PositiveVector $vector): void
+    public function testAPositiveVectorOpensToItsValueAndItsExpiry(PositiveVector $vector): void
     {
-        $decoded = Envelope::decodeToken(
-            mode: $vector->mode,
-            token: $vector->token,
-            codecs: [$vector->codec => Vectors::codec($vector->codec)],
-            keys: Vectors::keyring(Vectors::anyKeyId()),
-            purpose: $vector->purpose,
-            clockTolerance: self::NO_CLOCK_TOLERANCE,
-            now: $vector->now,
-        );
+        foreach ([0, $vector->expiresAt ?? self::ANY_CLOCK] as $now) {
+            $opened = Token::open(MainKeys::of($vector->passphrase), $vector->token, $vector->purpose, $now);
 
-        self::assertSame($vector->codec, $decoded->codec);
-        self::assertSame($vector->input, $decoded->value);
-        self::assertSame($vector->activeKeyId, $decoded->keyId);
-        if ($vector->expiresIn === null) {
-            self::assertNull($decoded->expiresAt);
-
-            return;
+            self::assertSame(Values::describe($vector->value), Values::describe($opened->value));
+            self::assertSame($vector->expiresAt, $opened->expiresAt?->getTimestamp());
         }
-        self::assertNotNull($decoded->expiresAt);
-        self::assertSame($vector->now + $vector->expiresIn, $decoded->expiresAt->getTimestamp());
-        self::assertSame(self::UTC, $decoded->expiresAt->format('P'));
+    }
+
+    #[DataProvider('positiveVectors')]
+    public function testAPositiveVectorOpensThroughThePublicClass(PositiveVector $vector): void
+    {
+        $lacre = self::$instances[$vector->passphrase] ??= new Lacre($vector->passphrase);
+        Platform::$now = $vector->expiresAt ?? self::ANY_CLOCK;
+
+        $opened = $lacre->open($vector->token, $vector->purpose);
+
+        self::assertSame(Values::describe($vector->value), Values::describe($opened->value));
+        self::assertSame($vector->expiresAt, $opened->expiresAt?->getTimestamp());
     }
 
     #[DataProvider('negativeVectors')]
-    public function testANegativeVectorFailsWithExactlyItsKindNoSuccessfulCodecDecodeAndOnlyACodecFailureAsItsPrevious(NegativeVector $vector): void
+    public function testANegativeVectorFailsWithItsError(NegativeVector $vector): void
     {
-        $codecs = [];
-        foreach ($vector->codecs as $name) {
-            $codecs[$name] = new RecordingCodec(Vectors::codec($name));
-        }
-
-        try {
-            Envelope::decodeToken(
-                mode: $vector->mode,
-                token: $vector->token,
-                codecs: $codecs,
-                keys: Vectors::keyring(Vectors::anyKeyId()),
-                purpose: $vector->purpose,
-                clockTolerance: $vector->clockTolerance,
-                now: $vector->now,
-            );
-        } catch (\Throwable $error) {
-            $failures = array_merge(...array_values(array_map(
-                static fn(RecordingCodec $codec): array => $codec->failures(),
-                $codecs,
-            )));
-            self::assertSame($vector->error, $error::class);
-            self::assertSame(0, array_sum(array_map(
-                static fn(RecordingCodec $codec): int => $codec->successfulDecodes(),
-                $codecs,
-            )));
-            if ($failures === []) {
-                self::assertNull($error->getPrevious());
-
-                return;
+        foreach ($vector->now === null ? [0, self::ANY_CLOCK] : [$vector->now] as $now) {
+            try {
+                Token::open(MainKeys::of($vector->passphrase), $vector->token, $vector->purpose, $now);
+                self::fail('the token opened');
+            } catch (\Lacre\LacreException $error) {
+                self::assertSame($vector->error, $error::class);
             }
-            self::assertSame(TamperedException::class, $error::class);
-            self::assertCount(1, $failures);
-            self::assertSame($failures[0], $error->getPrevious());
-
-            return;
         }
-        self::fail(sprintf('the negative vector %s decoded', $vector->name));
     }
 }

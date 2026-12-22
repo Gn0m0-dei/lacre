@@ -2,106 +2,60 @@
 
 // #region quick-start
 declare(strict_types=1);
+
 // #endregion
 
 namespace Lacre\Tests\Snippets;
 
 // #region quick-start
-use Lacre\IdSetCodec;
 use Lacre\Lacre;
-use Lacre\Mode;
-use Lacre\StaticKeyring;
 // #endregion
-use PHPUnit\Framework\Attributes\DataProvider;
+use Lacre\Tests\Support\MainKeys;
 use PHPUnit\Framework\TestCase;
 
 final class QuickStartSnippetTest extends TestCase
 {
-    private const string KEY_ERROR = 'LACRE_MASTER_KEY must hold a 32-byte key as base64url';
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function badKeys(): iterable
-    {
-        yield 'lesson-76-not-base64url' => [\Lacre\Tests\Support\Known::LESSON_76_NOT_BASE64URL_KEY_TEXT];
-        yield 'lesson-76-31-bytes' => [\Lacre\Tests\Support\Known::LESSON_76_31_BYTE_KEY_TEXT];
-    }
+    private const string VARIABLE = 'LACRE_PASSPHRASE';
 
     #[\Override]
     protected function tearDown(): void
     {
-        putenv(SnippetKeys::MASTER_KEY_VARIABLE);
+        putenv(self::VARIABLE);
     }
 
-    public function testQuickStartLoadsTheMasterKeyAndOpensTheFavoriteIdsAgain(): void
+    public function testQuickStartSealsTheFiltersAndOpensThemAgain(): void
     {
-        putenv(SnippetKeys::MASTER_KEY_VARIABLE . '=' . SnippetKeys::MASTER_KEY_TEXT);
+        putenv(self::VARIABLE . '=' . MainKeys::PASSPHRASE);
 
-        $result = self::quickStart();
-
-        self::assertSame(
-            [SnippetKeys::FAVORITES, SnippetKeys::FAVORITE_IDS, SnippetKeys::KEY_ID_1, null],
-            [$result->codec, $result->value, $result->keyId, $result->expiresAt],
+        self::assertEquals(
+            (object) ['status' => ['active', 'pending'], 'minPrice' => 20, 'search' => 'lamp', 'page' => 3],
+            self::quickStart(),
         );
     }
 
-    public function testQuickStartFailsWhenTheKeyIsUnset(): void
+    public function testQuickStartSaysWhatIsWrongWhenThePassphraseIsNotSet(): void
     {
-        putenv(SnippetKeys::MASTER_KEY_VARIABLE);
+        $this->expectException(\TypeError::class);
+        $this->expectExceptionMessage('the passphrase is missing');
 
-        $failure = SnippetKeys::caught(self::quickStart(...));
-
-        self::assertSame(
-            [\RuntimeException::class, self::KEY_ERROR, null],
-            [$failure::class, $failure->getMessage(), $failure->getPrevious()],
-        );
+        self::quickStart();
     }
 
-    #[DataProvider('badKeys')]
-    public function testQuickStartFailsOnABadKeyWithoutShowingIt(string $keyText): void
-    {
-        putenv(SnippetKeys::MASTER_KEY_VARIABLE . '=' . $keyText);
-
-        $failure = SnippetKeys::caught(self::quickStart(...));
-
-        self::assertSame(
-            [\RuntimeException::class, self::KEY_ERROR, null],
-            [$failure::class, $failure->getMessage(), $failure->getPrevious()],
-        );
-        self::assertStringNotContainsString($keyText, (string) $failure);
-    }
-
-    /**
-     * @return \Lacre\Decoded<list<int>>
-     */
-    private static function quickStart(): \Lacre\Decoded
+    private static function quickStart(): mixed
     {
         // #region quick-start
-        $encodedKey = getenv('LACRE_MASTER_KEY');
-        $masterKey = is_string($encodedKey) ? base64_decode(strtr($encodedKey, '-_', '+/'), true) : false;
-        if ($masterKey === false || strlen($masterKey) !== 32) {
-            throw new \RuntimeException('LACRE_MASTER_KEY must hold a 32-byte key as base64url');
-        }
-        $keys = StaticKeyring::of(active: 1, keys: [1 => $masterKey]);
+        $lacre = new Lacre(getenv('LACRE_PASSPHRASE'));
 
-        $token = Lacre::encode(
-            mode: Mode::Seal,
-            value: [5, 12, 87],
-            codec: new IdSetCodec(),
-            keys: $keys,
-            purpose: 'favorites',
-        );
+        $token = $lacre->seal([
+            'status' => ['active', 'pending'],
+            'minPrice' => 20,
+            'search' => 'lamp',
+            'page' => 3,
+        ]);
 
-        $result = Lacre::decode(
-            mode: Mode::Seal,
-            token: $token,
-            codecs: ['favorites' => new IdSetCodec()],
-            keys: $keys,
-            purpose: 'favorites',
-        );
+        $value = $lacre->open($token)->value;
         // #endregion
 
-        return $result;
+        return $value;
     }
 }

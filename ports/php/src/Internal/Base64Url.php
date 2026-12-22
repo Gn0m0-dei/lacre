@@ -4,44 +4,31 @@ declare(strict_types=1);
 
 namespace Lacre\Internal;
 
-use Lacre\TamperedException;
-
 /**
  * @internal
  */
 final class Base64Url
 {
+    private const string STANDARD_SYMBOLS = '+/';
+    private const string URL_SYMBOLS = '-_';
+    private const string PADDING = '=';
+
     public static function encode(#[\SensitiveParameter] string $bytes): string
     {
-        return rtrim(
-            strtr(base64_encode($bytes), Format::BASE64_STANDARD_SYMBOLS, Format::BASE64URL_SYMBOLS),
-            Format::BASE64_PAD,
-        );
+        return rtrim(strtr(base64_encode($bytes), self::STANDARD_SYMBOLS, self::URL_SYMBOLS), self::PADDING);
     }
 
+    /**
+     * Comparing with the text that the bytes give refuses all that PHP lets through: line breaks, padding, the standard
+     * alphabet and loose final bits.
+     */
     public static function decode(#[\SensitiveParameter] string $text): string
     {
-        if (strspn($text, Format::BASE64URL_ALPHABET) !== strlen($text)) {
-            throw new TamperedException();
-        }
-        $tail = strlen($text) % Format::BASE64_QUANTUM;
-        if ($tail === Format::BASE64_REJECTED_REMAINDER) {
-            throw new TamperedException();
-        }
-        $padding = str_repeat(Format::BASE64_PAD, (Format::BASE64_QUANTUM - $tail) % Format::BASE64_QUANTUM);
-        $bytes = self::strictDecode(strtr($text, Format::BASE64URL_SYMBOLS, Format::BASE64_STANDARD_SYMBOLS) . $padding);
-        if ($bytes === false) {
-            throw new TamperedException();
-        }
-        if (self::encode($bytes) !== $text) {
-            throw new TamperedException();
+        $bytes = base64_decode(strtr($text, self::URL_SYMBOLS, self::STANDARD_SYMBOLS), true);
+        if ($bytes === false || self::encode($bytes) !== $text) {
+            throw new Rejection();
         }
 
         return $bytes;
-    }
-
-    public static function strictDecode(#[\SensitiveParameter] string $standard): string|false
-    {
-        return base64_decode($standard, true);
     }
 }

@@ -1,13 +1,10 @@
 import { BENCH } from './bench.config.js'
-import type { Dataset, SizedTableColumn, TableColumn } from './bench.model.js'
+import type { SizedTableColumn, TableColumn } from './bench.model.js'
 
 const { table } = BENCH
 
 export const formatNumber = (value: number, options: Intl.NumberFormatOptions) =>
   value.toLocaleString(BENCH.numberLocale, options)
-
-export const datasetLabel = ({ count, catalog }: Dataset) =>
-  `${formatNumber(count, BENCH.integerFormat)}${table.datasetSeparator}${formatNumber(catalog, BENCH.integerFormat)}`
 
 const sizedColumn = <Row>(column: TableColumn<Row>, rows: readonly Row[]) => {
   const sized: SizedTableColumn<Row> = {

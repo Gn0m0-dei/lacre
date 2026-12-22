@@ -1,7 +1,7 @@
 import { BENCH } from './bench.config.js'
-import type { Dataset } from './bench.model.js'
+import { SampleName, type Samples } from './bench.model.js'
 
-const { mulberry32 } = BENCH
+const { mulberry32, uuid } = BENCH
 
 const randomGenerator = (seed: number) => {
   let state = seed
@@ -19,11 +19,23 @@ const randomGenerator = (seed: number) => {
   }
 }
 
-export const sampleIds = ({ count, catalog }: Dataset) => {
+const randomIds = (count: number) => {
   const random = randomGenerator(BENCH.seed)
-  const ids = new Set<number>()
-  while (ids.size < count) {
-    ids.add(Math.floor(random() * catalog))
-  }
-  return [...ids].toSorted((left, right) => left - right)
+  return Array.from({ length: count }, () => Math.ceil(random() * BENCH.highestId))
 }
+
+const randomUuids = (count: number) => {
+  const random = randomGenerator(BENCH.seed)
+  const randomDigit = () => Math.floor(random() * uuid.radix).toString(uuid.radix)
+  const randomUuid = () =>
+    Array.from({ length: uuid.digits }, randomDigit).join('').replace(uuid.groups, uuid.hyphenated)
+  return Array.from({ length: count }, randomUuid)
+}
+
+export const SAMPLES: Samples = Object.freeze({
+  [SampleName.Grid]: BENCH.grid,
+  [SampleName.FewUuids]: randomUuids(BENCH.shortList),
+  [SampleName.ManyUuids]: randomUuids(BENCH.longList),
+  [SampleName.FewIds]: randomIds(BENCH.shortList),
+  [SampleName.ManyIds]: randomIds(BENCH.longList),
+})

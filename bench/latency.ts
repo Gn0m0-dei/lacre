@@ -1,72 +1,69 @@
-import { decode, encode, idSet, Mode } from '@gn0m0-dei/lacre'
+import { createLacre } from '@gn0m0-dei/lacre'
 import { BENCH } from './bench.config.js'
-import type { TableColumn } from './bench.model.js'
-import { demoKeys, demoMasterKey } from './keys.utils.js'
-import { runtimeVersion, writeOutput } from './latency.adapter.js'
+import { SampleName, type TableColumn } from './bench.model.js'
+import { machineLabels, writeOutput } from './latency.adapter.js'
 import { LATENCY } from './latency.config.js'
 import {
+  type Action,
   LatencyOperation,
   type LatencyResult,
   type TimedOperation,
   type TimedOperations,
 } from './latency.model.js'
-import { sampleIds } from './sample.utils.js'
-import { deriveSubkey } from './subkey.utils.js'
-import { datasetLabel, formatNumber, formatTable } from './table.utils.js'
+import { SAMPLES } from './sample.utils.js'
+import { formatNumber, formatTable } from './table.utils.js'
 
-const { caption } = LATENCY
+const lacre = createLacre({ passphrase: BENCH.passphrase })
 
-const keys = demoKeys()
-
-const ids = sampleIds(BENCH.latencyDataset)
-
-const encodeIds = (mode: Mode) => encode(ids, { codec: idSet, mode, keys, purpose: BENCH.purpose })
-
-const decodeIds = (token: string, mode: Mode) =>
-  decode(token, { codecs: { idSet }, mode, keys, purpose: BENCH.purpose })
-
-const repeat = async (runs: number, operation: TimedOperation) => {
+const repeat = async (runs: number, action: Action) => {
   for (const _run of Array.from({ length: runs })) {
-    await operation()
+    await action()
   }
 }
 
-const meanMicroseconds = async (operation: TimedOperation) => {
-  await repeat(LATENCY.warmupRuns, operation)
+const meanMicroseconds = async ({ action, warmupRuns, measuredRuns }: TimedOperation) => {
+  await repeat(warmupRuns, action)
   const start = performance.now()
-  await repeat(LATENCY.measuredRuns, operation)
+  await repeat(measuredRuns, action)
   const elapsed = performance.now() - start
-  return (elapsed * LATENCY.microsecondsPerMillisecond) / LATENCY.measuredRuns
+  return (elapsed * LATENCY.microsecondsPerMillisecond) / measuredRuns
 }
 
-const timedOperations = async () => {
-  const masterKey = demoMasterKey()
-  const signToken = await encodeIds(Mode.Sign)
-  const sealToken = await encodeIds(Mode.Seal)
-  const operations: TimedOperations = {
-    [LatencyOperation.EncodeSign]: async () => {
-      await encodeIds(Mode.Sign)
-    },
-    [LatencyOperation.DecodeSign]: async () => {
-      await decodeIds(signToken, Mode.Sign)
-    },
-    [LatencyOperation.EncodeSeal]: async () => {
-      await encodeIds(Mode.Seal)
-    },
-    [LatencyOperation.DecodeSeal]: async () => {
-      await decodeIds(sealToken, Mode.Seal)
-    },
-    [LatencyOperation.DeriveAndImportSignSubkey]: async () => {
-      await deriveSubkey(masterKey, Mode.Sign, BENCH.purpose)
-    },
-    [LatencyOperation.DeriveAndImportSealSubkey]: async () => {
-      await deriveSubkey(masterKey, Mode.Seal, BENCH.purpose)
-    },
-  }
-  return operations
+const fastOperation = (action: Action) => {
+  const { warmupRuns, measuredRuns } = LATENCY
+  const operation: TimedOperation = { action, warmupRuns, measuredRuns }
+  return operation
 }
 
-const measureOperations = async (operations: TimedOperations) => {
+const sealing = (name: SampleName) =>
+  fastOperation(async () => {
+    await lacre.seal(SAMPLES[name])
+  })
+
+const opening = async (name: SampleName) => {
+  const token = await lacre.seal(SAMPLES[name])
+  return fastOperation(async () => {
+    await lacre.open(token)
+  })
+}
+
+const preparing: TimedOperation = {
+  action: async () => {
+    await createLacre({ passphrase: BENCH.passphrase }).seal(null)
+  },
+  warmupRuns: 1,
+  measuredRuns: LATENCY.preparationRuns,
+}
+
+const operations: TimedOperations = {
+  [LatencyOperation.Prepare]: preparing,
+  [LatencyOperation.SealGrid]: sealing(SampleName.Grid),
+  [LatencyOperation.OpenGrid]: await opening(SampleName.Grid),
+  [LatencyOperation.SealUuids]: sealing(SampleName.ManyUuids),
+  [LatencyOperation.OpenUuids]: await opening(SampleName.ManyUuids),
+}
+
+const measureOperations = async () => {
   const results: LatencyResult[] = []
   for (const operation of Object.values(LatencyOperation)) {
     const result: LatencyResult = {
@@ -78,29 +75,14 @@ const measureOperations = async (operations: TimedOperations) => {
   return results
 }
 
-const latencyColumns = () => {
-  const columns: readonly TableColumn<LatencyResult>[] = [
-    { header: LATENCY.operationHeader, cellOf: ({ operation }) => operation },
-    {
-      header: LATENCY.meanHeader,
-      cellOf: ({ microseconds }) => formatNumber(microseconds, LATENCY.meanFormat),
-    },
-  ]
-  return columns
-}
+const columns: readonly TableColumn<LatencyResult>[] = [
+  { header: LATENCY.operationHeader, cellOf: ({ operation }) => operation },
+  {
+    header: LATENCY.meanHeader,
+    cellOf: ({ microseconds }) => formatNumber(microseconds, LATENCY.meanFormat),
+  },
+]
 
-const runsLabel = () =>
-  `${formatNumber(LATENCY.measuredRuns, BENCH.integerFormat)}${caption.runsSeparator}${formatNumber(LATENCY.warmupRuns, BENCH.integerFormat)}${caption.warmupSuffix}`
-
-const captionLine = () =>
-  [
-    caption.title,
-    `${datasetLabel(BENCH.latencyDataset)}${caption.idsSuffix}`,
-    runsLabel(),
-    `${caption.runtimePrefix}${runtimeVersion()}`,
-  ].join(caption.separator)
-
-const results = await measureOperations(await timedOperations())
-writeOutput(
-  `${captionLine()}${BENCH.paragraphBreak}${formatTable(latencyColumns(), results)}${BENCH.lineBreak}`,
-)
+const caption = [LATENCY.title, ...machineLabels()].join(LATENCY.separator)
+const results = await measureOperations()
+writeOutput(`${caption}${BENCH.paragraphBreak}${formatTable(columns, results)}${BENCH.lineBreak}`)

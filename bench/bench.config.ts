@@ -1,14 +1,18 @@
-import type { Dataset } from './bench.model.js'
+import type { SealableObject } from '@gn0m0-dei/lacre'
 
-const fiftyOfHundredThousand: Dataset = Object.freeze({ count: 50, catalog: 100_000 })
-
-const datasets: readonly Dataset[] = Object.freeze([
-  Object.freeze({ count: 10, catalog: 10_000 }),
-  fiftyOfHundredThousand,
-  Object.freeze({ count: 200, catalog: 1_000_000 }),
-])
+const grid: SealableObject = Object.freeze({
+  status: Object.freeze(['active', 'pending']),
+  category: Object.freeze(['lamps', 'desks']),
+  price: Object.freeze({ min: 20, max: 150.5 }),
+  createdFrom: '2026-01-01',
+  search: 'desk lamp',
+  sort: '-createdAt',
+  owner: '0190a6e2-7c3b-7d4e-8f50-61728394a5b6',
+  page: 3,
+})
 
 export const BENCH = Object.freeze({
+  passphrase: 'bench-only-passphrase',
   seed: 2026,
   mulberry32: Object.freeze({
     increment: 0x6d2b79f5,
@@ -19,16 +23,21 @@ export const BENCH = Object.freeze({
     secondOddMask: 61,
     range: 0x1_0000_0000,
   }),
-  datasets,
-  latencyDataset: fiftyOfHundredThousand,
-  demoKey: Object.freeze({ id: 0, length: 32 }),
-  purpose: 'favorites',
+  grid,
+  shortList: 10,
+  longList: 50,
+  highestId: 100_000,
+  uuid: Object.freeze({
+    digits: 32,
+    radix: 16,
+    groups: /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+    hyphenated: '$1-$2-$3-$4-$5',
+  }),
   numberLocale: 'en-US',
   integerFormat: Object.freeze({ maximumFractionDigits: 0 }),
   lineBreak: '\n',
   paragraphBreak: '\n\n',
   table: Object.freeze({
-    datasetSeparator: ' of ',
     rowStart: '| ',
     cellSeparator: ' | ',
     rowEnd: ' |',

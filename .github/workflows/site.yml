@@ -6,6 +6,7 @@ on:
     paths:
       - site/**
       - packages/lacre/snippets/**
+      - packages/lacre/src/**
       - ports/python/snippets/**
       - ports/go/example*_test.go
       - ports/dotnet/tests/Lacre.Tests/Snippets/**

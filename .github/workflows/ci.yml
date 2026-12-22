@@ -43,7 +43,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Check that the vectors of the newest release are unchanged
+      - name: Check that the vectors of every release are unchanged
         run: bash .github/scripts/vectors-guard.sh
 
   check:
